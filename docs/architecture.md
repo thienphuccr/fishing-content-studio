@@ -55,7 +55,7 @@ Ngày giờ lịch/analytics trên UI dùng **local calendar day** (không `toIS
 
 ## Development API watch
 
-`nest start --watch` bật `deleteOutDir`. Incremental cache **phải** nằm trong `dist` (`tsBuildInfoFile: ./dist/tsconfig.tsbuildinfo`). Nếu cache nằm cạnh `tsconfig.json`, TypeScript tưởng đã emit trong khi `dist` vừa bị xóa → `Cannot find module dist/main`.
+`nest start --watch`: `deleteOutDir` tắt trong `nest-cli.json` để tránh xóa `dist` giữa lúc incremental TSC “0 errors” nhưng không emit lại → `Cannot find module dist/main`. Incremental cache vẫn nằm trong `dist` (`tsBuildInfoFile: ./dist/tsconfig.tsbuildinfo`).
 
 ## Chưa có (Phase 2+)
 
