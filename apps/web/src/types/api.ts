@@ -49,6 +49,8 @@ export interface Idea {
   notes: string
   createdAt: string
   updatedAt: string
+  scriptCount: number
+  linkedScriptId?: string | null
 }
 
 export const SCRIPT_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'ARCHIVED'] as const

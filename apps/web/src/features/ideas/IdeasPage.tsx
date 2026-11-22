@@ -33,12 +33,13 @@ import {
   type IdeaStatus,
 } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Lightbulb, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Eye, Lightbulb, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { ideaFormSchema, type IdeaFormValues } from './schema'
 import { IdeaSuggestPanel } from './IdeaSuggestPanel'
+import { ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
 import { useIdeaMutations, useIdeas } from './hooks'
 
 export function IdeasPage() {
@@ -54,6 +55,7 @@ export function IdeasPage() {
   const [order, setOrder] = useState<'asc' | 'desc'>('desc')
   const [editing, setEditing] = useState<Idea | null | 'new'>(null)
   const [pendingDelete, setPendingDelete] = useState<Idea | null>(null)
+  const [generatingIdeaId, setGeneratingIdeaId] = useState<string | null>(null)
 
   const query = {
     page,
@@ -111,14 +113,26 @@ export function IdeasPage() {
   })
 
   const generateFromIdea = async (idea: Idea) => {
-    if (scripts.generateDraft.isPending) return
+    if (scripts.generateDraft.isPending || generatingIdeaId) return
+    setGeneratingIdeaId(idea.id)
     try {
       const script = await scripts.generateDraft.mutateAsync({ ideaId: idea.id })
       toast.success('Đã tạo bản nháp kịch bản')
       navigate(`/scripts/${script.id}`)
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Không tạo được bản nháp')
+    } finally {
+      setGeneratingIdeaId(null)
     }
+  }
+
+  const viewScriptsForIdea = (idea: Idea) => {
+    const path = ideaScriptViewPath({
+      id: idea.id,
+      scriptCount: idea.scriptCount ?? 0,
+      linkedScriptId: idea.linkedScriptId,
+    })
+    if (path) navigate(path)
   }
 
   const onSort = (key: string) => {
@@ -279,25 +293,52 @@ export function IdeasPage() {
             {
               key: 'actions',
               header: '',
-              render: (row) => (
-                <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={scripts.generateDraft.isPending}
-                    onClick={() => void generateFromIdea(row)}
-                    icon={<Sparkles className="h-4 w-4" />}
+              render: (row) => {
+                const scriptCount = row.scriptCount ?? 0
+                const statusLabel = ideaScriptStatusLabel(scriptCount)
+                const generating = generatingIdeaId === row.id
+                const viewPath = ideaScriptViewPath({
+                  id: row.id,
+                  scriptCount,
+                  linkedScriptId: row.linkedScriptId,
+                })
+                return (
+                  <div
+                    className="flex flex-wrap items-center justify-end gap-1"
+                    onClick={(event) => event.stopPropagation()}
                   >
-                    {scripts.generateDraft.isPending ? 'Đang tạo...' : 'Tạo kịch bản AI'}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(row)} icon={<Pencil className="h-4 w-4" />}>
-                    Sửa
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setPendingDelete(row)} icon={<Trash2 className="h-4 w-4" />}>
-                    Xóa
-                  </Button>
-                </div>
-              ),
+                    {statusLabel ? (
+                      <span className="px-1 text-xs text-muted">{statusLabel}</span>
+                    ) : null}
+                    {scriptCount === 0 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={Boolean(generatingIdeaId) || scripts.generateDraft.isPending}
+                        onClick={() => void generateFromIdea(row)}
+                        icon={<Sparkles className="h-4 w-4" />}
+                      >
+                        {generating ? 'Đang tạo...' : 'Tạo kịch bản AI'}
+                      </Button>
+                    ) : viewPath ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => viewScriptsForIdea(row)}
+                        icon={<Eye className="h-4 w-4" />}
+                      >
+                        Xem kịch bản
+                      </Button>
+                    ) : null}
+                    <Button variant="ghost" size="sm" onClick={() => openEdit(row)} icon={<Pencil className="h-4 w-4" />}>
+                      Sửa
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setPendingDelete(row)} icon={<Trash2 className="h-4 w-4" />}>
+                      Xóa
+                    </Button>
+                  </div>
+                )
+              },
             },
           ]}
         />

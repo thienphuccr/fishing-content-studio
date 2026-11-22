@@ -13,7 +13,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
-import { useIdeas } from '@/features/ideas/hooks'
+import { useIdea, useIdeas } from '@/features/ideas/hooks'
 import { LlmProviderBadge } from '@/features/llm/LlmProviderBadge'
 import { formatDate, formatDurationFromMs } from '@/lib/format'
 import { SCRIPT_PRODUCTION_MODE_LABEL, SCRIPT_STATUS_LABEL } from '@/lib/labels'
@@ -29,15 +29,17 @@ import {
   previewDraftPlan,
   type VisualStyle,
 } from '@fcs/shared'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useScriptMutations, useScripts } from './hooks'
 import { scriptFormSchema, type ScriptFormValues } from './schema'
 
 export function ScriptsPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const ideaIdFilter = searchParams.get('ideaId') ?? ''
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -79,9 +81,24 @@ export function ScriptsPage() {
     sort,
     order,
     status: (status || undefined) as ScriptStatus | undefined,
+    ideaId: ideaIdFilter || undefined,
   }
   const { data, isLoading, isError, error, refetch } = useScripts(query)
   const ideas = useIdeas({ page: 1, limit: 100, sort: 'title', order: 'asc' })
+  const filteredIdeaQuery = useIdea(ideaIdFilter || null)
+  const ideaFilterTitle =
+    ideaIdFilter && (ideas.data?.data.find((row) => row.id === ideaIdFilter)?.title ?? filteredIdeaQuery.data?.title)
+
+  const clearIdeaFilter = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('ideaId')
+    setSearchParams(next, { replace: true })
+    setPage(1)
+  }
+
+  useEffect(() => {
+    setPage(1)
+  }, [ideaIdFilter])
   const mutations = useScriptMutations()
   const form = useForm<ScriptFormValues>({
     resolver: zodResolver(scriptFormSchema),
@@ -181,6 +198,17 @@ export function ScriptsPage() {
       />
       <Card>
         <CardToolbar>
+          {ideaIdFilter ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm">
+              <p className="text-muted">
+                Lọc theo chủ đề:{' '}
+                <span className="font-medium text-foreground">{ideaFilterTitle ?? ideaIdFilter}</span>
+              </p>
+              <Button variant="ghost" size="sm" onClick={clearIdeaFilter}>
+                Bỏ lọc chủ đề
+              </Button>
+            </div>
+          ) : null}
           <FilterBar>
             <SearchInput
               value={search}

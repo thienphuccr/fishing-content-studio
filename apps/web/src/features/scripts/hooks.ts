@@ -37,6 +37,7 @@ export function useScriptMutations() {
   const client = useQueryClient()
   const invalidate = (scriptId?: string) => {
     void client.invalidateQueries({ queryKey: ['scripts'] })
+    void client.invalidateQueries({ queryKey: ['ideas'] })
     void client.invalidateQueries({ queryKey: ['footage'] })
     void client.invalidateQueries({ queryKey: queryKeys.dashboard })
     if (scriptId) void client.invalidateQueries({ queryKey: queryKeys.script(scriptId) })

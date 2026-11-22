@@ -46,13 +46,48 @@ export class IdeasService {
       }),
       this.prisma.idea.count({ where }),
     ])
-    return paginated(data, total, page, limit)
+    const ideaIds = data.map((row) => row.id)
+    const scripts =
+      ideaIds.length === 0
+        ? []
+        : await this.prisma.script.findMany({
+            where: { userId, ideaId: { in: ideaIds } },
+            select: { id: true, ideaId: true },
+            orderBy: { updatedAt: 'desc' },
+          })
+    const scriptsByIdea = new Map<string, string[]>()
+    for (const script of scripts) {
+      if (!script.ideaId) continue
+      const bucket = scriptsByIdea.get(script.ideaId) ?? []
+      bucket.push(script.id)
+      scriptsByIdea.set(script.ideaId, bucket)
+    }
+    const enriched = data.map((row) => {
+      const linkedIds = scriptsByIdea.get(row.id) ?? []
+      const scriptCount = linkedIds.length
+      return {
+        ...row,
+        scriptCount,
+        linkedScriptId: scriptCount === 1 ? linkedIds[0]! : null,
+      }
+    })
+    return paginated(enriched, total, page, limit)
   }
 
   async get(userId: string, id: string) {
     const row = await this.prisma.idea.findFirst({ where: { id, userId } })
     if (!row) throw new NotFoundException('Không tìm thấy ý tưởng.')
-    return row
+    const scripts = await this.prisma.script.findMany({
+      where: { userId, ideaId: id },
+      select: { id: true },
+      orderBy: { updatedAt: 'desc' },
+    })
+    const scriptCount = scripts.length
+    return {
+      ...row,
+      scriptCount,
+      linkedScriptId: scriptCount === 1 ? scripts[0]!.id : null,
+    }
   }
 
   create(userId: string, dto: CreateIdeaDto) {
