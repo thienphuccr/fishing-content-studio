@@ -3,8 +3,12 @@ import { resolveDraftPlan, CONTENT_PILLARS } from '@fcs/shared'
 import { buildFakeDraft } from '../src/modules/llm/fake-llm.adapter'
 import { parseScriptDraft } from '../src/modules/llm/llm-schema'
 
-const structuredVisual =
-  'Subject: người câu. Action: quan sát mồi. Location: ven biển. Time/lighting: chiều. Camera: cận. Equipment: cần. Avoid: hoạt hình.'
+function structuredVisual(action: string) {
+  return `Subject: người câu. Action: ${action}. Location: ven biển. Time/lighting: chiều. Camera: cận. Equipment: cần. Avoid: hoạt hình.`
+}
+
+const EN =
+  'Photorealistic vertical 9:16 documentary photograph. Vietnamese sea fishing scene. Realistic water. No text or logos on image.'
 
 function baseDraft(overrides: Record<string, unknown> = {}) {
   return {
@@ -24,43 +28,50 @@ function baseDraft(overrides: Record<string, unknown> = {}) {
     scenes: [
       {
         narration: 'Trôi chì khi dòng mạnh?',
-        visualDescription: structuredVisual,
+        visualDescription: structuredVisual('quan sát chì trôi'),
+        imagePromptEn: `${EN} Checking sinker drift.`,
         screenText: 'Trôi chì?',
         durationSeconds: 3,
       },
       {
         narration: 'Chì tròn thường cản nước khi dòng đổi.',
-        visualDescription: structuredVisual,
+        visualDescription: structuredVisual('cầm chì tròn'),
+        imagePromptEn: `${EN} Round sinker in hand.`,
         screenText: 'Chì tròn',
         durationSeconds: 4,
       },
       {
         narration: 'Dây to dễ bow — thử chì dẹt.',
-        visualDescription: structuredVisual,
+        visualDescription: structuredVisual('so sánh chì dẹt'),
+        imagePromptEn: `${EN} Flat sinker comparison.`,
         screenText: 'Giảm lực cản',
         durationSeconds: 4,
       },
       {
         narration: 'Quan sát điểm thả vài phút.',
-        visualDescription: structuredVisual,
+        visualDescription: structuredVisual('nhìn điểm thả'),
+        imagePromptEn: `${EN} Watching cast point.`,
         screenText: 'Quan sát',
         durationSeconds: 4,
       },
       {
         narration: 'Chỉnh theo phiên, không công thức chung.',
-        visualDescription: structuredVisual,
+        visualDescription: structuredVisual('chỉnh độ nặng chì'),
+        imagePromptEn: `${EN} Adjusting weight.`,
         screenText: 'Theo dõi',
         durationSeconds: 4,
       },
       {
-        narration: 'Ghi setup để so sánh lần sau.',
-        visualDescription: structuredVisual,
+        narration: 'Đánh dấu vị trí cọc trên bờ bằng đá nhỏ.',
+        visualDescription: structuredVisual('ghi chú sổ tay'),
+        imagePromptEn: `${EN} Writing notes in notebook.`,
         screenText: 'Ghi chú',
         durationSeconds: 4,
       },
       {
-        narration: 'Lưu điểm thả, chỉnh nhẹ phiên sau.',
-        visualDescription: structuredVisual,
+        narration: 'Chụp ảnh setup trên điện thoại để so sánh lần sau.',
+        visualDescription: structuredVisual('đánh dấu điểm thả'),
+        imagePromptEn: `${EN} Marking fishing spot.`,
         screenText: 'Lưu ý',
         durationSeconds: 4,
       },
@@ -137,7 +148,7 @@ describe('narration duration validation (5.8.8)', () => {
           }
         : s,
     )
-    expect(() => parseScriptDraft(baseDraft({ scenes }), plan)).toThrow(/khẳng định quá mức|vượt ngân sách/)
+    expect(() => parseScriptDraft(baseDraft({ scenes }), plan)).toThrow(/khẳng định|vượt ngân sách/)
   })
 
   it('accepts compact valid narrations (no false positive)', () => {

@@ -9,4 +9,7 @@ Nguyên tắc:
 - Đa dạng góc: kiến thức, mẹo/sai lầm cụ thể, tình huống bất ngờ, câu hỏi thường gặp — KHÔNG mặc định format "3 mẹo/5 sai lầm" cho mọi ý.
 - Phân biệt bối cảnh hồ, ao, sông, kênh, biển; thuật ngữ đúng ngữ cảnh (ví dụ không gọi câu biển là "ao").
 - Lời thoại narration KHÔNG chứa nhãn kỹ thuật ảnh (Subject/Action/Location, sceneVisual, imagePromptEn, VISUAL_BIBLE).
+- Mỗi cảnh một mục đích mới; diễn biến linh hoạt theo chủ đề (có thể: dấu hiệu → khả năng → kiểm tra → hướng xử lý) — không lặp ý narration.
+- Dấu hiệu không đồng nghĩa kết luận chắc chắn; không bịa số liệu/thử nghiệm; bảo dưỡng an toàn đúng bộ phận.
+- sceneVisual + imagePromptEn phải minh họa đúng narration cảnh đó; hành động/đối tượng khác giữa các cảnh, không chỉ đổi góc máy.
 - Chỉ trả JSON đúng schema user yêu cầu — không markdown, không giải thích ngoài JSON.`

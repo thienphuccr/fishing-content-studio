@@ -15,6 +15,7 @@ import {
 } from '@fcs/shared'
 import type { IdeaSuggestionDto, LlmDraftInput, LlmSceneVisualFields } from './llm.types'
 import { composeImagePromptEnFromVisual } from './llm-image-prompt-en'
+import { narrationsOverlapTooMuch } from './llm-draft-scene-quality'
 import { formatSceneVisualDescription, resolvePillarVisualDefaults } from './llm-visual'
 
 type SceneBlueprint = {
@@ -22,6 +23,40 @@ type SceneBlueprint = {
   visual: Omit<LlmSceneVisualFields, 'avoid'> & Partial<Pick<LlmSceneVisualFields, 'avoid'>>
   screenText?: string
 }
+
+const FAKE_SCENE_OPENERS = [
+  'Khởi đầu',
+  'Kiểm tra',
+  'Thực hành',
+  'Ghi nhận',
+  'Nhắc lại',
+  'Tổng kết',
+  'Gợi ý thêm',
+  'Lưu ý nhỏ',
+  'So sánh nhanh',
+  'Kết luận mềm',
+  'Quan sát thêm',
+  'Thử lại',
+  'Xác nhận',
+  'Điều chỉnh',
+] as const
+
+const FAKE_EXTRA_SCENE_LINES = [
+  'Nếu vẫn chưa rõ, đổi góc đứng vài mét rồi quan sát lại.',
+  'Cất dụng cụ gọn — tránh dây vướng khi di chuyển.',
+  'Ghi nhanh giờ, gió nhẹ hay mạnh để so sánh clip sau.',
+  'Kiểm tra nút leader trước khi thu cần về.',
+  'Rửa tay và lau máy khô — tránh cát vào ổ quay.',
+  'Nhìn lại điểm thả: có xoáy nước hay lá mục tích không.',
+  'Thử giảm âm thanh — đôi khi cá nhạy tiếng ồn bờ.',
+  'Không dụng cá khoe — chỉ mô tả quy trình bạn vừa làm.',
+  'Nếu không cắn, có thể chờ thêm mười phút thay vì đổi mồi ngay.',
+  'Đặt đồ nặng sát chân để cân bằng khi kéo cá.',
+  'Soi dây sau phiên — xem có cáu hay xoắn tại máy.',
+  'Bỏ rác bờ về túi — điểm câu sạch dễ quay lại.',
+  'Tắt đèn khi xong — tránh làm phiền hàng xóm ven ao.',
+  'Hẹn clip tiếp theo về cùng điểm nhưng mồi khác.',
+] as const
 
 const IDEA_POOL: Record<ContentPillar, Array<Omit<IdeaSuggestionDto, 'suggestedCategory'>>> = {
   FISHING: [
@@ -471,9 +506,10 @@ export function buildScenesForTopic(input: LlmDraftInput): {
     const cycle = Math.floor(index / blueprint.length)
     const avoid = row.visual.avoid ?? defaults.avoidBase
     const subject =
-      cycle === 0 ? row.visual.subject : `${row.visual.subject}, chi tiết bổ sung bước ${index + 1}`
-    const action =
-      cycle === 0 ? row.visual.action : `${row.visual.action}, làm rõ thao tác lần ${cycle + 1}`
+      cycle === 0
+        ? row.visual.subject
+        : `${row.visual.subject}, góc quan sát bước ${index + 1}`
+    const action = `${row.visual.action.replace(/[.;]\s*$/, '')} — bước ${index + 1}/${targetCount}`
     const visual: LlmSceneVisualFields = {
       subject,
       action,
@@ -483,25 +519,36 @@ export function buildScenesForTopic(input: LlmDraftInput): {
       equipment: row.visual.equipment || defaults.equipmentBase,
       avoid,
     }
+    const opener = FAKE_SCENE_OPENERS[index % FAKE_SCENE_OPENERS.length]!
     let narration = row.narration
     if (index === 0) {
       const hookLead = row.narration.replace(/\.\s*$/, '')
       narration = topic.length <= 60 ? `${hookLead} — góc nhìn: ${topic}.` : row.narration
+    } else if (cycle > 0) {
+      const extra = FAKE_EXTRA_SCENE_LINES[(index + cycle) % FAKE_EXTRA_SCENE_LINES.length]!
+      narration = `Bước ${index + 1}: ${opener}, ${extra}`
+    } else {
+      narration = `Bước ${index + 1}: ${opener}, ${row.narration.replace(/\.\s*$/, '')}.`
     }
     if (usedNarration.has(narration.trim().toLowerCase())) {
-      const alt = blueprint[(index + 1) % blueprint.length]!
-      narration = `Tiếp theo, ${alt.narration.charAt(0).toLowerCase()}${alt.narration.slice(1)}`
-    }
-    if (usedNarration.has(narration.trim().toLowerCase())) {
-      narration = `${row.narration.replace(/\.\s*$/, '')}; bước ${index + 1} trong quy trình.`
+      narration = `Bước ${index + 1}: ${row.narration.replace(/\.\s*$/, '')} (mục ${index + 1}).`
     }
     const durationSeconds = index === 0 ? Math.min(4, perSceneDuration) : perSceneDuration
     const remainingTotal = Math.max(12, totalCharBudget - narrationCharsUsed)
     const scenesLeft = targetCount - index
     const shareCap = Math.max(12, Math.floor(remainingTotal / scenesLeft))
     const maxChars = Math.min(maxNarrationCharsForScene(durationSeconds), shareCap)
-    const speakSource = index === 0 ? narration : `${index + 1}. ${narration}`
+    let speakSource = narration
     narration = fitNarrationToCharBudget(speakSource, maxChars)
+    let distinctGuard = 0
+    while (
+      distinctGuard < 4 &&
+      scenes.some((s) => narrationsOverlapTooMuch(s.narration, narration))
+    ) {
+      distinctGuard += 1
+      speakSource = `${speakSource.replace(/\.\s*$/, '')} — điểm ${index + 1}.`
+      narration = fitNarrationToCharBudget(speakSource, maxChars + 8)
+    }
     narrationCharsUsed += narration.length
     usedNarration.add(narration.trim().toLowerCase())
     scenes.push({

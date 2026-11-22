@@ -20,6 +20,7 @@ import {
   type LlmDraft,
 } from './llm.types'
 import { applyContentDrivenSceneDurations } from './llm-content-duration'
+import { validateDraftSceneDistinctness } from './llm-draft-scene-quality'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import {
@@ -267,6 +268,7 @@ export function parseScriptDraft(raw: unknown, planOrOptions?: DraftPlan | Parse
   validateDraftNarrationQuality(parsed.data)
   validateDraftNarrationContent(parsed.data)
   validateDraftNarrationDuration(parsed.data, plan)
+  validateDraftSceneDistinctness(parsed.data)
   validateDraftSeriesGuard(parsed.data)
   validateDraftTikTokMetadata(parsed.data)
   validateCaptionNotNarrationDump(parsed.data.caption, parsed.data.scenes)

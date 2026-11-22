@@ -48,12 +48,14 @@ ${extra}
 
 Yêu cầu nội dung:
 - title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.
-- Một video = một vấn đề; các cảnh: hook → giải thích/hành động minh họa → kết nhớ hoặc gợi mở bình luận nếu tự nhiên.
+- Một video = một vấn đề; xây diễn biến theo chủ đề (không ép công thức cố định cho mọi video). Ví dụ có thể: dấu hiệu/tình huống → gợi ý nguyên nhân thận trọng → kiểm tra/quan sát thực tế → hướng xử lý/giải thích → kết khuyến nghị — bỏ bước không phù hợp.
 - Hook (metadata) 2–3 giây đầu: ≤ ${hookChars} ký tự — vào thẳng vấn đề; không câu dẫn dài; không khẳng định sai.
 - narration cảnh 1 cùng thông điệp hook, ngắn (2–4 giây nghe).
-- Mỗi cảnh MỘT ý/hành động; không lặp tình huống/hình ảnh; narration không chứa nhãn kỹ thuật ảnh (Subject, sceneVisual, imagePromptEn…).
-- Phân biệt: kiến thức có cơ sở / kinh nghiệm thực tế / giả thuyết — nếu không chắc, nói thận trọng.
-- Không bịa kỷ lục, con số, sự kiện “hôm qua tôi câu được X kg”; không chẩn đoán bệnh chắc chắn.
+- Mỗi cảnh MỘT mục đích và thông tin MỚI; không lặp ý narration với bất kỳ cảnh trước; narration ngắn, TTS tự nhiên.
+- narration không chứa nhãn kỹ thuật ảnh (Subject, sceneVisual, imagePromptEn…).
+- Kỹ thuật câu/nuôi/chăm/đồ câu: dấu hiệu ≠ kết luận; phân biệt “có thể” vs “đã xác nhận”; không bịa thông số, km cự ly, kết quả thử; bảo dưỡng/tra dầu đúng bộ phận, nói an toàn.
+- Không bịa kỷ lục, sự kiện; không chẩn đoán bệnh chắc chắn.
+- screenText: chữ ngắn trên ảnh — bám ý cảnh đó (khác narration dài).
 - Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”); không kết kiểu “cảm ơn đã xem/hẹn gặp lại”.
 - CTA: hành động gợi ý gắn chủ đề; có thể là câu hỏi mở khi tự nhiên; không ép follow/like; không mẫu “anh em thấy thế nào”.
 - Bối cảnh hồ/ao/sông/biển nhất quán; thuật ngữ đúng (ví dụ không gọi biển là ao).
@@ -69,7 +71,7 @@ ${durationBlock}
 - Mỗi cảnh BẮT BUỘC có imagePromptEn: prompt tiếng Anh ngắn (80–1200 ký tự) chỉ để Flux Schnell tạo ảnh.
   Thứ tự ưu tiên: subject → action → location → time/lighting → camera → equipment.
   Photorealistic, documentary photography, realistic Vietnamese fishing environment, vertical 9:16.
-  Mỗi cảnh khác góc máy và hành động; không lặp cùng một shot cho mọi cảnh.
+  Mỗi cảnh: Action/Subject khác rõ so với cảnh trước — minh họa đúng narration cảnh đó; không lặp cùng hành động chỉ đổi góc máy.
   KHÔNG đưa narration, screenText, caption, hashtag hoặc chữ overlay vào imagePromptEn.
   KHÔNG yêu cầu model vẽ chữ, logo, số hoặc watermark.
 - sharedVisualContext: bối cảnh chung (không hardcode một địa danh cố định).

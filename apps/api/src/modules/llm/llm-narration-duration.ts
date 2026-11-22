@@ -6,7 +6,6 @@ import {
   estimatedSpeechSecondsForNarration,
   type DraftPlan,
 } from '@fcs/shared'
-
 const AWKWARD_CTA_PATTERNS: RegExp[] = [
   /anh em thấy.{0,40}thế nào/i,
   /bạn thấy (sao|thế nào)/i,
@@ -14,31 +13,6 @@ const AWKWARD_CTA_PATTERNS: RegExp[] = [
   /đừng quên (follow|tim|like)/i,
   /\bfollow (mình|kênh)\b/i,
 ]
-
-const OVERASSERT_NARRATION_PATTERNS: RegExp[] = [
-  /nguyên nhân chính là do/i,
-  /chắc chắn (100\s*%|một trăm phần trăm)/i,
-  /luôn luôn (đúng|hiệu quả|thành công)/i,
-  /tuyệt đối không (sai|thất bại)/i,
-]
-
-function significantWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length >= 4)
-}
-
-function scenesOverlapTooMuch(a: string, b: string): boolean {
-  const wa = new Set(significantWords(a))
-  const wb = significantWords(b)
-  if (!wa.size || wb.length < 3) return false
-  let shared = 0
-  for (const w of wb) {
-    if (wa.has(w)) shared += 1
-  }
-  return shared / wb.length >= 0.72
-}
 
 /**
  * Kiểm tra chất lượng + giới hạn kỹ thuật thật (thời lượng TTS/render), không bắt theo ngân sách ký tự ước lượng.
@@ -68,16 +42,6 @@ export function validateDraftNarrationDuration(
       )
     }
 
-    if (i > 0 && scenesOverlapTooMuch(draft.scenes[i - 1]!.narration, scene.narration)) {
-      throw new Error(`Cảnh ${i + 1} lặp nội dung gần giống cảnh trước — mỗi cảnh chỉ một ý.`)
-    }
-    if (i >= 1) {
-      for (const pattern of OVERASSERT_NARRATION_PATTERNS) {
-        if (pattern.test(scene.narration)) {
-          throw new Error(`Cảnh ${i + 1}: giải thích khẳng định quá mức — dùng “thường”, “có thể”, “nhiều khi”.`)
-        }
-      }
-    }
   }
 
   const cta = draft.cta.trim()
