@@ -1,10 +1,19 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
+import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
+const repoRoot = path.resolve(import.meta.dirname, '../..')
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, repoRoot, '')
+  const apiPort = Number(env.PORT || process.env.PORT || 3001)
+  const webPort = Number(env.WEB_PORT || process.env.WEB_PORT || 5173)
+
+  return {
   plugins: [react(), tailwindcss()],
+  envDir: repoRoot,
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
@@ -12,13 +21,14 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: Number(process.env.WEB_PORT ?? 5173),
+    port: webPort,
+    strictPort: true,
     allowedHosts: true,
     // Pin HMR to localhost so a phone on ngrok does not wait on :5174 / LAN IP.
     hmr: { host: 'localhost' },
     proxy: {
       '/api': {
-        target: `http://localhost:${process.env.PORT ?? 3001}`,
+        target: `http://localhost:${apiPort}`,
         changeOrigin: true,
       },
     },
@@ -27,4 +37,5 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
   },
+  }
 })

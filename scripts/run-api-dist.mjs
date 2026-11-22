@@ -4,11 +4,14 @@
  * Dùng sau `npm run build -w @fcs/api` cho smoke thủ công / live Gemini (opt-in).
  */
 import { spawn } from 'node:child_process'
+import { config as loadEnv } from 'dotenv'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const main = path.join(root, 'apps', 'api', 'dist', 'main.js')
+
+loadEnv({ path: path.join(root, '.env'), override: true })
 
 const STRIP_KEYS = [
   'VITEST',
