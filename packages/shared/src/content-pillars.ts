@@ -38,14 +38,14 @@ export function normalizeTitleForDedupe(title: string) {
 export const IDEA_PILLAR_NOTE_PREFIX = 'contentPillar='
 
 export const CONTENT_PILLAR_PROMPT_GUIDE: Record<ContentPillar, string> = {
-  FISHING:
-    'Câu hồ/ao/sông/biển VN: kỹ thuật, quan sát nước/mồi, lỗi thường gặp, FAQ; tránh hứa chắc dính cá.',
   FISH_FARMING:
     'Ao hồ, cho ăn, oxy, mùa mưa; kinh nghiệm vận hành; không bịa năng suất/giá; tránh format “N bước nuôi”.',
   FISH_CARE:
-    'Nước, lọc, hành vi cá cảnh; gợi ý thận trọng; không kê đơn/chẩn đoán chắc; tình huống quan sát thực tế.',
+    'Nuôi dưỡng cá cảnh/hồ kính: nước, lọc, thay nước, oxy, hành vi, dấu hiệu sức khỏe; KHÔNG gồm kỹ thuật đi câu, trục/dây/máy câu, mồi, ném.',
+  FISHING:
+    'Kỹ thuật & mẹo câu tại ao/sông/biển: điểm thả, mồi, nhịp, quan sát nước, xử lý khi câu — không bảo dưỡng đồ câu chi tiết.',
   FISHING_GEAR:
-    'Chọn/dùng/bảo quản đồ câu; so sánh trung lập; không bịa thông số; có thể là câu hỏi chọn đồ.',
+    'Dây, trục, máy, cần, mồi lưu trữ, bảo quản/sửa đồ câu; so sánh trung lập; không bịa thông số.',
   FISH_DISCOVERY:
     'Loài, tập tính, điểm khám phá; giải trí nhẹ có kiến thức; không khẳng định hiếm/sốc; không bịa địa danh cụ thể.',
 }

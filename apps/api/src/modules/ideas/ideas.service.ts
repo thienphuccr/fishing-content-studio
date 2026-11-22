@@ -173,10 +173,12 @@ export class IdeasService {
       throw mapLlmErrorToHttpException(error, 'suggest')
     }
     try {
+      const allowedPillars = dto.pillars?.filter(isContentPillar)
       const { suggestions, meta } = runIdeaSuggestPipeline({
         raw,
         requested,
         llmRequested,
+        allowedPillars,
         existing: existing.map((row) => ({
           title: row.title,
           contentAngle: row.contentAngle,

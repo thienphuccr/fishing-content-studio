@@ -1,3 +1,4 @@
+import { isContentPillar, type ContentPillar } from '@fcs/shared'
 import type { IdeaSuggestionDto } from './llm.types'
 import { filterDuplicateIdeaSuggestions, type IdeaDedupeExisting } from './llm-idea-dedupe'
 import { filterIdeaSuggestionsByQuality } from './llm-idea-quality'
@@ -67,11 +68,15 @@ export function runIdeaSuggestPipeline(input: {
   requested: number
   llmRequested: number
   existing: IdeaDedupeExisting[]
+  allowedPillars?: ContentPillar[]
 }): SuggestIdeasPipelineResult {
   const parsed = parseIdeaSuggestions(input.raw)
   const parsedFromLlm = parsed.length
+  const allowedPillars = input.allowedPillars?.filter(isContentPillar)
 
-  const { kept: qualityOk, rejected: qualityRejected } = filterIdeaSuggestionsByQuality(parsed)
+  const { kept: qualityOk, rejected: qualityRejected } = filterIdeaSuggestionsByQuality(parsed, {
+    allowedPillars,
+  })
 
   const afterExact = filterDuplicateIdeaSuggestions(qualityOk, input.existing)
   const rejectedExactDuplicate = qualityOk.length - afterExact.length

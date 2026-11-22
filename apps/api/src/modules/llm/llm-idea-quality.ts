@@ -4,6 +4,7 @@ import {
   type ContentPillar,
 } from '@fcs/shared'
 import type { IdeaSuggestionDto } from './llm.types'
+import { ideaPillarContentAlignmentError } from './llm-idea-pillar-alignment'
 import {
   clickbaitError,
   fabricationClaimError,
@@ -46,7 +47,14 @@ const CATEGORY_ALLOWED: Partial<Record<ContentPillar, Set<string>>> = {
   FISH_DISCOVERY: new Set(['FISH_SPECIES']),
 }
 
-export function ideaSuggestionQualityError(row: IdeaSuggestionDto): string | null {
+export type IdeaQualityContext = {
+  allowedPillars?: ContentPillar[]
+}
+
+export function ideaSuggestionQualityError(
+  row: IdeaSuggestionDto,
+  context?: IdeaQualityContext,
+): string | null {
   const title = row.title.trim()
   const hook = row.hook.trim()
   const angle = row.contentAngle.trim()
@@ -104,17 +112,23 @@ export function ideaSuggestionQualityError(row: IdeaSuggestionDto): string | nul
     return `suggestedCategory "${category}" không khớp pillar ${pillar} (gợi ý ${defaultCat}).`
   }
 
+  const align = ideaPillarContentAlignmentError(row, context?.allowedPillars)
+  if (align) return align
+
   return null
 }
 
-export function filterIdeaSuggestionsByQuality(rows: IdeaSuggestionDto[]): {
+export function filterIdeaSuggestionsByQuality(
+  rows: IdeaSuggestionDto[],
+  context?: IdeaQualityContext,
+): {
   kept: IdeaSuggestionDto[]
   rejected: Array<{ title: string; reason: string }>
 } {
   const kept: IdeaSuggestionDto[] = []
   const rejected: Array<{ title: string; reason: string }> = []
   for (const row of rows) {
-    const err = ideaSuggestionQualityError(row)
+    const err = ideaSuggestionQualityError(row, context)
     if (err) {
       rejected.push({ title: row.title.slice(0, 60), reason: err })
     } else {

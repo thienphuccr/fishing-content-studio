@@ -124,10 +124,18 @@ export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
   const generateCount = input.generateCount ?? targetCount
   const pillarGuide = (p: (typeof CONTENT_PILLARS)[number]) =>
     `${p} (${CONTENT_PILLAR_LABELS[p]}): ${CONTENT_PILLAR_PROMPT_GUIDE[p]}`
-  const pillars = input.pillars?.length
-    ? input.pillars.filter(isContentPillar).map(pillarGuide).join('\n')
+  const selectedPillars = input.pillars?.length ? input.pillars.filter(isContentPillar) : []
+  const pillars = selectedPillars.length
+    ? selectedPillars.map(pillarGuide).join('\n')
     : CONTENT_PILLARS.map(pillarGuide).join('\n')
-  const allPillarsMode = !(input.pillars?.length)
+  const allPillarsMode = selectedPillars.length === 0
+  const pillarOnlyList = selectedPillars.length ? selectedPillars : CONTENT_PILLARS
+  const pillarConstraintBlock =
+    selectedPillars.length === 1
+      ? `\nNGƯỜI DÙNG CHỌN DUY NHẤT nhóm ${selectedPillars[0]} (${CONTENT_PILLAR_LABELS[selectedPillars[0]!]}): mọi ý phải nằm trong phạm vi đó; trường "pillar" BẮT BUỘC là ${selectedPillars[0]}. Không gợi ý chủ đề thuộc nhóm khác (vd. trục/dây/máy câu không thuộc Chăm sóc cá).`
+      : selectedPillars.length > 1
+        ? `\nChỉ tạo ý thuộc các nhóm: ${selectedPillars.join('|')} — trường "pillar" chỉ được một trong các giá trị này.`
+        : ''
   const existing =
     input.existingTitles.length > 0
       ? `Tiêu đề đã có (tránh trùng ý): ${input.existingTitles.slice(0, 40).join(' | ')}`
@@ -149,14 +157,15 @@ export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
   ).join('\n')
   return `Đề xuất đúng ${generateCount} ý tưởng trong JSON (người dùng cần ${targetCount} ý chất lượng sau lọc — mỗi phần tử phải KHÁC vấn đề cốt lõi). Video TikTok dọc ~15–60s. Tiếng Việt tự nhiên; phạm vi Fishing Lab: câu cá, cá cảnh/chăm sóc, loài cá thú vị, giải trí/khám phá, đồ dùng sản phẩm — không chỉ “đi câu”.
 
-Trong batch, phân bổ nhiều loại nội dung (không lệch hết về một kiểu):
+${allPillarsMode ? `Trong batch, phân bổ nhiều loại nội dung (không lệch hết về một kiểu):
 - Kiến thức và kỹ thuật (vì sao, cơ chế, quan sát hiện trường).
 - Mẹo thực tế và sai lầm thường gặp (một lỗi/vấn đề cụ thể — KHÔNG mặc định “3 mẹo/5 sai lầm”).
 - Giải trí, tình huống bất ngờ, khám phá (không bịa sự kiện).
-- Câu hỏi người câu hay hỏi (FAQ ngắn).
+- Câu hỏi người câu hay hỏi (FAQ ngắn).` : `Đa dạng góc trong phạm vi nhóm đã chọn (không thoát sang chủ đề nhóm khác).`}
 
 Nhóm nội dung (pillar) và định hướng:
 ${pillars}
+${pillarConstraintBlock}
 ${allPillarsMode ? `\nChọn "tất cả nhóm": xoay pillar (FISHING, FISH_CARE, FISH_DISCOVERY, FISHING_GEAR, FISH_FARMING) — không quá 2 ý cùng pillar trong ${generateCount} ý (linh hoạt khi generateCount nhỏ).` : ''}
 
 ${existing}
@@ -171,7 +180,7 @@ Yêu cầu từng ý tưởng:
 - contentAngle: góc quay/giải thích cụ thể — khác contentAngle đã liệt kê.
 - targetAudience: rõ (mới câu ao, câu đáy biển, chủ ao…).
 - appealReason: lý do xem thực tế; không hứa 100%.
-- pillar: một trong ${CONTENT_PILLARS.join('|')}.
+- pillar: một trong ${pillarOnlyList.join('|')}.
 - Phù hợp hồ, ao, sông, kênh, biển — đúng thuật ngữ theo bối cảnh title/angle.
 - suggestedCategory — gợi ý theo pillar:
 ${categoryHint}
