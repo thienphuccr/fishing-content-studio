@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator'
+import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
 
 export class UpdateSceneDto {
   @IsOptional()
@@ -31,4 +31,14 @@ export class UpdateSceneDto {
   @IsString()
   @MaxLength(50)
   transition?: string
+
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsUUID('4')
+  footageAssetId?: string | null
+
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsUUID('4')
+  generatedImageAssetId?: string | null
 }

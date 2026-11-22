@@ -52,6 +52,14 @@ export class ScriptsController {
     return this.videoJobs.createFromScript(user.userId, id)
   }
 
+  @Get(':scriptId/generated-images')
+  listGeneratedImages(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+  ) {
+    return this.scripts.listGeneratedImages(user.userId, scriptId)
+  }
+
   @Get(':id')
   get(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
     return this.scripts.get(user.userId, id)

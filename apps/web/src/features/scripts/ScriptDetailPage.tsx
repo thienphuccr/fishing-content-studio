@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
-import { FieldError, Input, Label, Textarea } from '@/components/ui/Field'
+import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/Field'
 import { FormDialog } from '@/components/ui/FormDialog'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -25,12 +25,15 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { listScriptGeneratedImages } from './api'
 import { useForm } from 'react-hook-form'
 import { Link, useParams } from 'react-router-dom'
 import { SceneFootageDialog } from './SceneFootageDialog'
 import { SceneGeneratedImagePreview } from './SceneGeneratedImagePreview'
 import { ScriptRenderPanel } from './ScriptRenderPanel'
+import { ScriptVideoHistory } from './ScriptVideoHistory'
 import { useScript, useScriptMutations } from './hooks'
 import { sceneFormSchema, type SceneFormValues } from './schema'
 
@@ -48,6 +51,11 @@ export function ScriptDetailPage() {
   const form = useForm<SceneFormValues>({
     resolver: zodResolver(sceneFormSchema),
     defaultValues: emptyScene(),
+  })
+  const scriptImages = useQuery({
+    queryKey: ['script-generated-images', id],
+    queryFn: () => listScriptGeneratedImages(id!),
+    enabled: Boolean(id),
   })
 
   if (!id) return <ErrorState message="Thiếu mã kịch bản" />
@@ -128,6 +136,23 @@ export function ScriptDetailPage() {
     }
   }
 
+  const pickStoredImage = async (scene: ScriptScene, assetId: string) => {
+    if (!assetId || assetId === scene.generatedImageAssetId) return
+    setImageBusyId(scene.id)
+    try {
+      await mutations.patchScene.mutateAsync({
+        scriptId: id,
+        sceneId: scene.id,
+        payload: { generatedImageAssetId: assetId },
+      })
+      toast.success('Đã chọn ảnh đã lưu')
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không chọn được ảnh')
+    } finally {
+      setImageBusyId(null)
+    }
+  }
+
   const onDrop = async (targetId: string) => {
     if (!draggingId || draggingId === targetId) return
     const ids = scenes.map((scene) => scene.id)
@@ -186,6 +211,8 @@ export function ScriptDetailPage() {
         onError={(message) => toast.error(message)}
         onSuccess={(message) => toast.success(message)}
       />
+
+      <ScriptVideoHistory scriptId={id} scriptTitle={data.title} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />
@@ -295,6 +322,24 @@ export function ScriptDetailPage() {
                         </label>
                       </Button>
                     </div>
+                    {(scriptImages.data?.length ?? 0) > 1 ? (
+                      <div className="mt-2">
+                        <p className="text-xs text-muted">Ảnh đã lưu trong kịch bản</p>
+                        <Select
+                          className="mt-1 text-xs"
+                          value={scene.generatedImageAssetId ?? ''}
+                          disabled={imageBusyId === scene.id || mutations.patchScene.isPending}
+                          onChange={(event) => void pickStoredImage(scene, event.target.value)}
+                        >
+                          <option value="">— Chọn ảnh cũ —</option>
+                          {scriptImages.data?.map((img) => (
+                            <option key={img.id} value={img.id}>
+                              v{img.variant + 1} · {img.provider} · {img.width}×{img.height}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    ) : null}
                   </td>
                   <td className="max-w-xs px-3 py-4 align-middle text-[#3F4254]">
                     {scene.footage ? (
