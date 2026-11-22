@@ -9,6 +9,8 @@ import { PORTRAIT_H, PORTRAIT_W } from '../src/media/vertical-portrait-fit'
 import { buildXfadeFilterComplex, transitionOverlapSec } from '../src/media/video-transition-presets'
 import { FfmpegRunner } from '../src/modules/video-jobs/ffmpeg.runner'
 
+const ALL_PRESETS = ['none', 'gentle', 'dynamic', 'light_rotate', 'random'] as const
+
 describe('gentle preset FFmpeg smoke', () => {
   let runner: FfmpegRunner
   let hasFfmpeg = false
@@ -29,6 +31,27 @@ describe('gentle preset FFmpeg smoke', () => {
   afterEach(async () => {
     await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
     tmpDir = await mkdtemp(path.join(os.tmpdir(), 'fcs-gentle-smoke-'))
+  })
+
+  it('renders one segment for each motion preset', async ({ skip }) => {
+    if (!hasFfmpeg) skip()
+    for (const preset of ALL_PRESETS) {
+      const image = path.join(tmpDir, `${preset}.png`)
+      await writeFile(image, createFakePng(PORTRAIT_W, PORTRAIT_H, preset))
+      const seg = path.join(tmpDir, `${preset}.mp4`)
+      await runner.renderScriptSceneVideoSegment({
+        imagePath: image,
+        outputPath: seg,
+        contentDurationSec: 2,
+        sceneIndex: 0,
+        sceneCount: 2,
+        preset,
+        jobSeed: `preset-${preset}`,
+      })
+      const probe = await runner.probe(seg)
+      expect(probe.width).toBe(PORTRAIT_W)
+      expect(probe.height).toBe(PORTRAIT_H)
+    }
   })
 
   it('applies zoompan motion within a gentle segment', async ({ skip }) => {

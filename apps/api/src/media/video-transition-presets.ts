@@ -1,5 +1,4 @@
 import {
-  KEN_BURNS_ZOOM_MAX,
   PORTRAIT_H,
   PORTRAIT_W,
   SCRIPT_IMAGES_FPS,
@@ -209,8 +208,19 @@ export function buildSceneSegmentVideoFilter(input: {
     return portraitBaseThenMotion(motion, input.width, input.height)
   }
 
-  const gentleZoom = KEN_BURNS_ZOOM_MAX
-  const angle = `0.035*sin(2*PI*on/${n})`
-  const motion = `zoompan=z='1+${gentleZoom}*on/${n}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=${n}:s=${PORTRAIT_W}x${PORTRAIT_H}:fps=${fps},rotate=${angle}:c=none:ow=${PORTRAIT_W}:oh=${PORTRAIT_H},scale=${PORTRAIT_W}:${PORTRAIT_H}:force_original_aspect_ratio=increase,crop=${PORTRAIT_W}:${PORTRAIT_H}`
-  return portraitBaseThenMotion(motion, input.width, input.height)
+  return buildLightRotateSceneMotionFilter(n, fps, input.sceneIndex, input.width, input.height)
+}
+
+/** Lắc nhẹ bằng zoompan (không filter rotate — rotate không hỗ trợ biến `on`, gây FFmpeg -22). */
+export function buildLightRotateSceneMotionFilter(
+  frames: number,
+  fps: number,
+  sceneIndex: number,
+  width: number,
+  height: number,
+): string {
+  const n = Math.max(1, frames)
+  const sway = sceneIndex % 2 === 0 ? 1 : -1
+  const motion = `zoompan=z='1+0.03*sin(2*PI*on/${n})':x='(iw-iw/zoom)/2+${sway * 26}*sin(1.5*PI*on/${n})':y='(ih-ih/zoom)/2+18*sin(2*PI*on/${n})':d=${n}:s=${PORTRAIT_W}x${PORTRAIT_H}:fps=${fps}`
+  return portraitBaseThenMotion(motion, width, height)
 }
