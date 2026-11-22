@@ -15,7 +15,8 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
 import { useIdea, useIdeas } from '@/features/ideas/hooks'
 import { LlmProviderBadge } from '@/features/llm/LlmProviderBadge'
-import { formatDate, formatDurationFromMs } from '@/lib/format'
+import { formatDurationFromMs } from '@/lib/format'
+import { ScriptListTikTokPublishedCell, ScriptListTimeCell } from './script-timestamps'
 import { SCRIPT_PRODUCTION_MODE_LABEL, SCRIPT_STATUS_LABEL } from '@/lib/labels'
 import { emptyToNull, splitHashtags } from '@/lib/params'
 import { useFootage } from '@/features/video/hooks'
@@ -294,10 +295,29 @@ export function ScriptsPage() {
               render: (row) => <StatusBadge value={row.status} label={SCRIPT_STATUS_LABEL[row.status]} />,
             },
             {
+              key: 'createdAt',
+              header: 'Ngày tạo',
+              sortable: true,
+              render: (row) => <ScriptListTimeCell iso={row.createdAt} />,
+            },
+            {
               key: 'updatedAt',
               header: 'Cập nhật',
               sortable: true,
-              render: (row) => formatDate(row.updatedAt),
+              className: 'hidden xl:table-cell',
+              render: (row) => (
+                <ScriptListTimeCell
+                  iso={row.updatedAt}
+                  title={`Lần sửa gần nhất (khác thời điểm xác nhận đăng TikTok)`}
+                />
+              ),
+            },
+            {
+              key: 'tiktokPublished',
+              header: 'Đã đăng TikTok',
+              render: (row) => (
+                <ScriptListTikTokPublishedCell status={row.status} publishInfo={row.publishInfo} />
+              ),
             },
             {
               key: 'actions',

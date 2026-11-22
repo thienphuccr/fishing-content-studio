@@ -27,7 +27,7 @@ export function DataTable<T extends { id: string }>({
 }) {
   return (
     <div className="w-full max-w-full overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
+      <table className="w-full min-w-[880px] text-left text-sm">
         <thead>
           <tr className="border-b border-line bg-canvas/60">
             {columns.map((column) => (

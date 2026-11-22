@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { Card, CardBody } from '@/components/ui/Card'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
-import { formatClock, formatDate } from '@/lib/format'
+import { formatClock } from '@/lib/format'
 import { SCRIPT_STATUS_LABEL } from '@/lib/labels'
 import type { ScriptScene } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -17,6 +17,8 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  CalendarClock,
+  Clock,
   Film,
   Copy,
   GripVertical,
@@ -46,6 +48,7 @@ import { ScriptTikTokCoverDialog } from './ScriptTikTokCoverDialog'
 import { ScriptTikTokCoverPreview } from './ScriptTikTokCoverPreview'
 import { copyTextToClipboard, formatScriptForChatGptCopy } from './chatgpt-script-copy'
 import { formatTikTokPostCopy } from './tiktok-post'
+import { SCRIPT_PUBLISH_TIME_TOOLTIP, ScriptTimestampLine } from './script-timestamps'
 
 export function ScriptDetailPage() {
   const { id } = useParams()
@@ -243,8 +246,35 @@ export function ScriptDetailPage() {
               <span className="text-sm text-muted">
                 {scenes.length} cảnh · {formatClock(data.estimatedDuration)}
               </span>
-              <span className="hidden text-sm text-muted sm:inline">· Cập nhật {formatDate(data.updatedAt)}</span>
             </div>
+            <ul className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:gap-x-4">
+              <li className="flex items-center gap-1.5">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                <ScriptTimestampLine label="Tạo" iso={data.createdAt} />
+              </li>
+              <li className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                <ScriptTimestampLine
+                  label="Cập nhật"
+                  iso={data.updatedAt}
+                  title="Lần sửa kịch bản gần nhất — không dùng làm giờ đăng TikTok"
+                />
+              </li>
+              {data.status === 'PUBLISHED' ? (
+                <li className="flex items-center gap-1.5">
+                  <Send className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                  {data.publishInfo?.publishedAt ? (
+                    <ScriptTimestampLine
+                      label="Xác nhận đã đăng"
+                      iso={data.publishInfo.publishedAt}
+                      title={SCRIPT_PUBLISH_TIME_TOOLTIP}
+                    />
+                  ) : (
+                    <span className="text-sm text-muted">Đã xác nhận đăng (chưa có giờ)</span>
+                  )}
+                </li>
+              ) : null}
+            </ul>
             <h1 className="mt-2 text-xl font-semibold leading-snug text-ink sm:text-2xl">{data.title}</h1>
             {data.hook ? <p className="mt-1 line-clamp-2 text-sm text-muted">{data.hook}</p> : null}
           </div>
@@ -316,8 +346,8 @@ export function ScriptDetailPage() {
               <div className="min-w-0">
                 <p className="font-medium text-ink">Đăng TikTok thủ công</p>
                 {data.status === 'PUBLISHED' && data.publishInfo?.publishedAt ? (
-                  <p className="mt-1 text-muted">
-                    Đăng lúc {formatDate(data.publishInfo.publishedAt)}
+                  <p className="mt-1 text-muted" title={SCRIPT_PUBLISH_TIME_TOOLTIP}>
+                    <ScriptTimestampLine label="Xác nhận đã đăng lúc" iso={data.publishInfo.publishedAt} />
                     {data.publishInfo.tiktokUrl ? (
                       <>
                         {' · '}
@@ -325,7 +355,7 @@ export function ScriptDetailPage() {
                           href={data.publishInfo.tiktokUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-brand hover:underline"
+                          className="inline-flex items-center gap-1 text-indigo-700 hover:text-indigo-800 hover:underline"
                         >
                           Link TikTok
                           <ExternalLink className="h-3.5 w-3.5" />

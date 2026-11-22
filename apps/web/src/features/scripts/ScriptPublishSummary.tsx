@@ -1,8 +1,9 @@
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDateTimeVn } from '@/lib/format'
 import { SCRIPT_STATUS_LABEL } from '@/lib/labels'
 import type { ScriptPublishInfo, ScriptStatus } from '@/types/api'
 import { ExternalLink } from 'lucide-react'
+import { SCRIPT_PUBLISH_TIME_TOOLTIP, ScriptTimestampLine } from './script-timestamps'
 
 type ScriptPublishSummaryProps = {
   status: ScriptStatus
@@ -16,22 +17,28 @@ export function ScriptPublishSummary({ status, publishInfo, variant = 'compact' 
     return <span className="text-xs text-muted">Chưa đăng TikTok</span>
   }
 
-  const when = publishInfo?.publishedAt
-    ? variant === 'detail'
-      ? formatDateTime(publishInfo.publishedAt)
-      : formatDate(publishInfo.publishedAt)
-    : null
+  const when = formatDateTimeVn(publishInfo?.publishedAt)
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <StatusBadge value="PUBLISHED" label={SCRIPT_STATUS_LABEL.PUBLISHED} />
-      {when ? <span className="text-xs text-muted">Đăng {when}</span> : null}
+      {when ? (
+        variant === 'detail' ? (
+          <ScriptTimestampLine label="Xác nhận đã đăng lúc" iso={publishInfo?.publishedAt} title={SCRIPT_PUBLISH_TIME_TOOLTIP} />
+        ) : (
+          <span className="text-xs text-muted" title={SCRIPT_PUBLISH_TIME_TOOLTIP}>
+            Xác nhận đã đăng lúc {when}
+          </span>
+        )
+      ) : (
+        <span className="text-xs text-muted">Đã xác nhận (chưa có giờ)</span>
+      )}
       {publishInfo?.tiktokUrl ? (
         <a
           href={publishInfo.tiktokUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
+          className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:text-indigo-800 hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
           TikTok

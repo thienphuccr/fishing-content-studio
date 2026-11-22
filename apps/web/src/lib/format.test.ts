@@ -3,6 +3,7 @@ import {
   dayKeyFromDate,
   dayKeyLocal,
   formatBytes,
+  formatDateTimeVn,
   formatDurationFromMs,
   formatDurationLabel,
   todayInput,
@@ -24,6 +25,12 @@ describe('local calendar dates', () => {
 
   it('returns today in the local timezone', () => {
     expect(todayInput()).toBe(dayKeyFromDate(new Date()))
+  })
+})
+
+describe('formatDateTimeVn', () => {
+  it('uses Asia/Ho_Chi_Minh', () => {
+    expect(formatDateTimeVn('2026-11-21T08:00:00.000Z')).toBe('21/11/2026 15:00')
   })
 })
 
