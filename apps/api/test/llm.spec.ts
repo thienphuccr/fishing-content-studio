@@ -13,7 +13,8 @@ describe('LLM adapters', () => {
   })
 
   it('Fake returns a valid Vietnamese draft without network', async () => {
-    const raw = await new FakeLlmAdapter().generateDraft({ topic: 'câu mực đêm ven bờ' })
+    const raw = await new FakeLlmAdapter().generateDraft({ topic: 'câu mực đêm ven bờ', category: 'FISHING_TIPS' })
+    expect(await new FakeLlmAdapter().suggestIdeas({ count: 2, existingTitles: [] })).toBeTruthy()
     const draft = parseScriptDraft(raw)
     expect(draft.title.toLowerCase()).toMatch(/câu/)
     expect(draft.scenes.every((scene) => scene.visualDescription.length > 0)).toBe(true)

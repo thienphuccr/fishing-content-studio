@@ -1,73 +1,107 @@
-import type { LlmAdapter, LlmDraft, LlmDraftInput } from './llm.types'
+import { ApiError } from '@google/genai'
+import type { IdeaSuggestionDto, LlmAdapter, LlmDraft, LlmDraftInput, SuggestIdeasInput } from './llm.types'
+import { buildScenesForTopic, buildSuggestions, resolvePillar } from './fake-llm.templates'
+import { formatVisualBibleBlock } from './llm-visual'
 
 export class FakeLlmAdapter implements LlmAdapter {
+  async suggestIdeas(input: SuggestIdeasInput): Promise<unknown> {
+    const count = Math.min(12, Math.max(1, input.count))
+    return buildSuggestions({ ...input, count })
+  }
+
   async generateDraft(input: LlmDraftInput): Promise<unknown> {
     const fail = process.env.FAKE_LLM_FAIL
+    if (fail === 'upstream_503') {
+      throw new ApiError({
+        status: 503,
+        message: 'This model is currently experiencing high demand. Please try again later.',
+      })
+    }
+    if (fail === 'upstream_502') {
+      throw new ApiError({ status: 502, message: 'Bad Gateway from upstream.' })
+    }
+    if (fail === 'upstream_429') {
+      throw new ApiError({ status: 429, message: 'Resource exhausted. Rate limit exceeded.' })
+    }
+    if (fail === 'upstream_401') {
+      throw new ApiError({ status: 401, message: 'API key not valid.' })
+    }
+    if (fail === 'upstream_403') {
+      throw new ApiError({ status: 403, message: 'Permission denied for this API key.' })
+    }
+    if (fail === 'timeout') {
+      throw new Error('Gemini quá thời gian.')
+    }
+    if (fail === 'missing_key') {
+      throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
+    }
     if (fail === 'invalid_json') return 'not-json'
     if (fail === 'missing_field') return { title: 'Thiếu hook', scenes: [] }
     if (fail === 'bad_scene_count') {
       return {
         title: 'Hai cảnh',
         hook: 'Hook ngắn',
-        cta: 'Theo dõi để xem buổi câu sau.',
-        caption: 'Clip câu đêm ven bờ.',
+        cta: 'Theo dõi để xem clip tiếp.',
+        caption: 'Clip thử.',
         hashtags: ['#cauca'],
         scenes: [
-          { narration: 'Cảnh một.', visualDescription: 'Bờ đêm.', screenText: '' },
-          { narration: 'Cảnh hai.', visualDescription: 'Máy câu.', screenText: '' },
+          { narration: 'Cảnh một.', visualDescription: 'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.', screenText: '' },
+          { narration: 'Cảnh hai.', visualDescription: 'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.', screenText: '' },
         ],
       }
     }
     if (fail === 'too_long') {
-      const long = 'Lời thoại dài cố ý để vượt hạn mức. '.repeat(8).slice(0, 210)
+      const long = 'Lời thoại dài cố ý để vượt hạn mức. '.repeat(12).slice(0, 260)
       return {
         title: 'Quá dài',
         hook: 'Hook',
         cta: 'CTA',
         caption: 'Caption',
         hashtags: ['#cauca'],
-        scenes: [
-          { narration: long, visualDescription: 'A', screenText: '' },
-          { narration: long, visualDescription: 'B', screenText: '' },
-          { narration: long, visualDescription: 'C', screenText: '' },
-          { narration: long, visualDescription: 'D', screenText: '' },
-        ],
+        scenes: Array.from({ length: 6 }, (_, i) => ({
+          narration: long,
+          visualDescription:
+            'Subject: test. Action: test. Location: test. Time/lighting: test. Camera: test. Equipment: test. Avoid: test.',
+          screenText: String(i),
+        })),
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 40))
-    return buildFakeDraft(input.topic)
+    return buildFakeDraft(input)
   }
 }
 
-export function buildFakeDraft(topic: string): LlmDraft {
-  const subject = topic.trim() || 'câu mực đêm'
+export function buildFakeDraft(topicOrInput: string | LlmDraftInput): LlmDraft {
+  const input: LlmDraftInput =
+    typeof topicOrInput === 'string' ? { topic: topicOrInput } : topicOrInput
+  const topic = input.topic.trim() || 'chủ đề câu cá ngắn'
+  const { pillar, scenes, sharedVisualContext } = buildScenesForTopic({ ...input, topic })
+  const hook = scenes[0]?.narration.slice(0, 120) || 'Mở đầu ngắn, rõ ý trong vài giây đầu.'
   return {
-    title: `Câu đêm: ${subject}`.slice(0, 80),
-    hook: 'Đêm gió nhẹ, thử một nhịp chậm ven bờ.',
-    cta: 'Bạn hay câu giờ nào? Bình luận để mình ghi nhận, không hứa dính cá.',
-    caption: `Bản nháp kịch bản về ${subject}. Hãy sửa lời trước khi dựng video.`,
-    hashtags: ['#cauca', '#caudem', '#fishing'],
-    scenes: [
-      {
-        narration: 'Tối nay mình ra bờ thử nhịp chậm, không vội.',
-        visualDescription: 'Cảnh bờ đêm, đèn pin chiếu mặt nước, không cần chữ số liệu.',
-        screenText: 'Câu đêm ven bờ',
-      },
-      {
-        narration: 'Chọn chỗ đứng vững, kiểm tra dây và lưỡi trước khi thả.',
-        visualDescription: 'Cận cảnh tay kiểm tra dây, máy, không zoom thông số kỹ thuật.',
-        screenText: '',
-      },
-      {
-        narration: 'Thả mồi, chờ tín hiệu. Có thể không có cá, vẫn quan sát nước.',
-        visualDescription: 'Cần hơi cong nhẹ, mặt nước lặng, giữ góc 9:16.',
-        screenText: '',
-      },
-      {
-        narration: 'Nếu có giật thì nâng cần từ từ. Không chắc kết quả, chỉ ghi nhận cảm giác.',
-        visualDescription: 'Cảnh thu dây, thùng cá hoặc tay không, tùy footage có sẵn.',
-        screenText: '',
-      },
-    ],
+    title: trimTitle(`TikTok: ${topic}`),
+    hook,
+    cta: 'Bình luận trải nghiệm của bạn — mình chỉ chia góc nhìn thực tế.',
+    caption: `Nội dung ${pillar.replace('_', ' ').toLowerCase()} — ${topic}. Sửa lời trước khi quay.`,
+    hashtags: hashtagsForPillar(pillar),
+    sharedVisualContext,
+    scenes,
   }
 }
+
+function trimTitle(title: string) {
+  return title.length > 80 ? `${title.slice(0, 77)}...` : title
+}
+
+function hashtagsForPillar(pillar: ReturnType<typeof resolvePillar>) {
+  const common = ['#cauca', '#fishingvietnam']
+  const extra: Record<string, string> = {
+    FISHING: '#caudem',
+    FISH_FARMING: '#nuoica',
+    FISH_CARE: '#cacao',
+    FISHING_GEAR: '#reviewcau',
+    FISH_DISCOVERY: '#loaica',
+  }
+  return [...common, extra[pillar] || '#fishing'].slice(0, 6)
+}
+
+export type { IdeaSuggestionDto }

@@ -1,10 +1,25 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { Prisma, ScriptStatus } from '@prisma/client'
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common'
+import { Prisma, ScriptProductionMode, ScriptStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { rethrowUnique } from '../../common/prisma-errors'
 import { PrismaService } from '../../database/prisma.service'
+import { FootageService } from '../footage/footage.service'
+import {
+  GeneratedImageService,
+  generatedImageEmbed,
+  withImagePreviewUrl,
+} from '../image-generation/generated-image.service'
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
-import { parseScriptDraft, totalNarrationChars } from '../llm/llm-schema'
+import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
+import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
+import { formatVisualBibleBlock } from '../llm/llm-visual'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
 import { DEFAULT_TTS_VOICE } from '../tts/tts.types'
 import { CreateScriptDto, CreateScriptSceneDto } from './dto/create-script.dto'
@@ -14,15 +29,38 @@ import { ReorderScenesDto } from './dto/reorder-scenes.dto'
 import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
 
-const sceneInclude = { scenes: { orderBy: { sceneOrder: 'asc' as const } } }
+const footageEmbed = {
+  select: {
+    id: true,
+    originalName: true,
+    durationMs: true,
+    format: true,
+    width: true,
+    height: true,
+  },
+} as const
+
+const sceneRowInclude = { footage: footageEmbed, generatedImage: generatedImageEmbed } as const
+
+const sceneInclude = {
+  scenes: { orderBy: { sceneOrder: 'asc' as const }, include: sceneRowInclude },
+}
+
+const scriptDetailInclude = {
+  ...sceneInclude,
+  sourceFootage: footageEmbed,
+}
 const AI_DRAFT_NOTE = 'Bản nháp AI. Hãy kiểm tra lời thoại trước khi dựng video.'
 
 @Injectable()
 export class ScriptsService {
+  private readonly logger = new Logger(ScriptsService.name)
   private readonly generating = new Set<string>()
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly footage: FootageService,
+    private readonly generatedImages: GeneratedImageService,
     @Inject(LLM_ADAPTER) private readonly llm: LlmAdapter,
   ) {}
 
@@ -45,29 +83,33 @@ export class ScriptsService {
     const [data, total] = await this.prisma.$transaction([
       this.prisma.script.findMany({
         where,
-        include: sceneInclude,
+        include: scriptDetailInclude,
         orderBy: orderByField(query.sort, SCRIPT_SORT_FIELDS, 'updatedAt', query.order),
         skip,
         take,
       }),
       this.prisma.script.count({ where }),
     ])
-    return paginated(data, total, page, limit)
+    return paginated(data.map(mapScriptRow), total, page, limit)
   }
 
   async get(userId: string, id: string) {
     const row = await this.prisma.script.findFirst({
       where: { id, userId },
-      include: sceneInclude,
+      include: scriptDetailInclude,
     })
     if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
-    return row
+    return mapScriptRow(row)
   }
 
   async create(userId: string, dto: CreateScriptDto) {
     const ideaId = await this.ownedIdeaId(userId, dto.ideaId)
+    const production = await this.resolveProductionFields(userId, {
+      productionMode: dto.productionMode,
+      sourceFootageId: dto.sourceFootageId,
+    })
     try {
-      return await this.prisma.script.create({
+      const created = await this.prisma.script.create({
         data: {
           userId,
           ideaId,
@@ -81,6 +123,8 @@ export class ScriptsService {
           estimatedDuration: dto.estimatedDuration ?? 0,
           voiceStyle: dto.voiceStyle ?? '',
           status: dto.status,
+          productionMode: production.productionMode,
+          sourceFootageId: production.sourceFootageId,
           scenes: {
             create: (dto.scenes ?? []).map((scene, index) => ({
               sceneOrder: scene.sceneOrder ?? index + 1,
@@ -92,17 +136,28 @@ export class ScriptsService {
             })),
           },
         },
-        include: sceneInclude,
+        include: scriptDetailInclude,
       })
+      return mapScriptRow(created)
     } catch (error) {
       rethrowUnique(error, 'sceneOrder already exists on this script.')
     }
   }
 
   async update(userId: string, id: string, dto: UpdateScriptDto) {
-    await this.get(userId, id)
+    const current = await this.get(userId, id)
     const ideaId = dto.ideaId === undefined ? undefined : await this.ownedIdeaId(userId, dto.ideaId)
-    return this.prisma.script.update({
+    const nextMode = dto.productionMode ?? current.productionMode
+    const production = await this.resolveProductionFields(userId, {
+      productionMode: nextMode,
+      sourceFootageId:
+        dto.sourceFootageId !== undefined
+          ? dto.sourceFootageId
+          : nextMode === ScriptProductionMode.FROM_FOOTAGE
+            ? current.sourceFootageId
+            : null,
+    })
+    const updated = await this.prisma.script.update({
       where: { id },
       data: {
         ...(dto.title != null ? { title: dto.title.trim() } : {}),
@@ -116,9 +171,13 @@ export class ScriptsService {
         ...(dto.estimatedDuration != null ? { estimatedDuration: dto.estimatedDuration } : {}),
         ...(dto.voiceStyle != null ? { voiceStyle: dto.voiceStyle } : {}),
         ...(dto.status != null ? { status: dto.status } : {}),
+        ...(dto.productionMode != null || dto.sourceFootageId !== undefined
+          ? { productionMode: production.productionMode, sourceFootageId: production.sourceFootageId }
+          : {}),
       },
-      include: sceneInclude,
+      include: scriptDetailInclude,
     })
+    return mapScriptRow(updated)
   }
 
   async remove(userId: string, id: string) {
@@ -134,20 +193,39 @@ export class ScriptsService {
     const [data, total] = await this.prisma.$transaction([
       this.prisma.scriptScene.findMany({
         where,
+        include: sceneRowInclude,
         orderBy: { sceneOrder: 'asc' as const },
         skip,
         take,
       }),
       this.prisma.scriptScene.count({ where }),
     ])
-    return paginated(data, total, page, limit)
+    return paginated(data.map(mapSceneRow), total, page, limit)
   }
 
   async getScene(userId: string, scriptId: string, sceneId: string) {
     await this.get(userId, scriptId)
-    const row = await this.prisma.scriptScene.findFirst({ where: { id: sceneId, scriptId } })
+    const row = await this.prisma.scriptScene.findFirst({
+      where: { id: sceneId, scriptId },
+      include: sceneRowInclude,
+    })
     if (!row) throw new NotFoundException('Không tìm thấy cảnh.')
-    return row
+    return mapSceneRow(row)
+  }
+
+  async uploadSceneImage(
+    userId: string,
+    scriptId: string,
+    sceneId: string,
+    file: import('../image-generation/scene-image-upload').UploadedSceneImage,
+  ) {
+    await this.generatedImages.uploadForScene(userId, scriptId, sceneId, file)
+    return this.getScene(userId, scriptId, sceneId)
+  }
+
+  async generateSceneImage(userId: string, scriptId: string, sceneId: string) {
+    await this.generatedImages.generateForScene(userId, scriptId, sceneId)
+    return this.getScene(userId, scriptId, sceneId)
   }
 
   async addScene(userId: string, scriptId: string, dto: CreateScriptSceneDto) {
@@ -182,10 +260,21 @@ export class ScriptsService {
       })
       if (clash) throw new BadRequestException('sceneOrder already exists on this script.')
     }
+    const { footageAssetId, ...fields } = dto
+    const data: Prisma.ScriptSceneUpdateInput = { ...fields }
+    if (footageAssetId !== undefined) {
+      if (footageAssetId === null) {
+        data.footage = { disconnect: true }
+      } else {
+        await this.footage.getOwned(userId, footageAssetId)
+        data.footage = { connect: { id: footageAssetId } }
+      }
+    }
     return this.prisma.scriptScene.update({
       where: { id: sceneId },
-      data: dto,
-    })
+      data,
+      include: sceneRowInclude,
+    }).then(mapSceneRow)
   }
 
   async removeScene(userId: string, scriptId: string, sceneId: string) {
@@ -236,7 +325,7 @@ export class ScriptsService {
       if (!idea) throw new BadRequestException('Idea does not belong to the current user.')
       topic = topicRaw || idea.title
       category = idea.category
-      extra = [idea.description, idea.contentAngle, idea.notes].filter(Boolean).join('\n')
+      extra = [idea.description, idea.contentAngle, idea.targetAudience, idea.notes].filter(Boolean).join('\n')
     }
 
     if (this.generating.has(userId)) {
@@ -245,11 +334,13 @@ export class ScriptsService {
     this.generating.add(userId)
     try {
       let raw: unknown
+      const llmStarted = Date.now()
       try {
         raw = await this.llm.generateDraft({ topic, category, extra })
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Không tạo được bản nháp.'
-        throw new BadRequestException(message)
+        const log = buildLlmFailureLog(error, Date.now() - llmStarted)
+        this.logger.warn(JSON.stringify(log))
+        throw mapLlmErrorToHttpException(error)
       }
 
       let draft: LlmDraft
@@ -266,8 +357,7 @@ export class ScriptsService {
   }
 
   private async persistGeneratedDraft(userId: string, ideaId: string | null, draft: LlmDraft) {
-    const narrationChars = totalNarrationChars(draft)
-    const estimatedDuration = Math.min(60, Math.max(15, Math.round(narrationChars / 14)))
+    const estimatedDuration = estimateDraftDurationSeconds(draft)
     const sceneCount = draft.scenes.length
     const hashtags = draft.hashtags.map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
     return this.prisma.$transaction(async (tx) => {
@@ -277,7 +367,9 @@ export class ScriptsService {
           ideaId,
           title: draft.title,
           hook: draft.hook,
-          introduction: AI_DRAFT_NOTE,
+          introduction: draft.sharedVisualContext
+            ? `${AI_DRAFT_NOTE}\n\n${formatVisualBibleBlock(draft.sharedVisualContext)}`
+            : AI_DRAFT_NOTE,
           mainContent: draft.scenes.map((scene) => scene.narration).join('\n\n'),
           conclusion: draft.cta,
           caption: draft.caption,
@@ -285,10 +377,15 @@ export class ScriptsService {
           estimatedDuration,
           voiceStyle: DEFAULT_TTS_VOICE,
           status: ScriptStatus.DRAFT,
+          productionMode: ScriptProductionMode.AI_GENERATED,
+          sourceFootageId: null,
           scenes: {
             create: draft.scenes.map((scene, index) => ({
               sceneOrder: index + 1,
-              duration: Math.max(1, Math.round(estimatedDuration / sceneCount)),
+              duration: Math.max(
+                1,
+                scene.durationSeconds ?? Math.max(1, Math.round(estimatedDuration / sceneCount)),
+              ),
               narration: scene.narration,
               visualDescription: scene.visualDescription,
               screenText: scene.screenText ?? '',
@@ -296,13 +393,32 @@ export class ScriptsService {
             })),
           },
         },
-        include: sceneInclude,
+        include: scriptDetailInclude,
       })
       if (process.env.FAKE_LLM_FAIL === 'persist') {
         throw new Error('forced persist failure')
       }
-      return created
+      return mapScriptRow(created)
     })
+  }
+
+  private async resolveProductionFields(
+    userId: string,
+    input: { productionMode?: ScriptProductionMode; sourceFootageId?: string | null },
+  ) {
+    const productionMode = input.productionMode ?? ScriptProductionMode.AI_GENERATED
+    const sourceFootageId = input.sourceFootageId ?? null
+    if (productionMode === ScriptProductionMode.FROM_FOOTAGE) {
+      if (!sourceFootageId) {
+        throw new BadRequestException('Chế độ từ tư liệu cần chọn clip nguồn.')
+      }
+      await this.footage.getOwned(userId, sourceFootageId)
+      return { productionMode, sourceFootageId }
+    }
+    if (sourceFootageId) {
+      throw new BadRequestException('Chế độ AI tự tạo không gắn clip nguồn.')
+    }
+    return { productionMode, sourceFootageId: null }
   }
 
   private async ownedIdeaId(userId: string, ideaId?: string | null) {
@@ -310,5 +426,22 @@ export class ScriptsService {
     const idea = await this.prisma.idea.findFirst({ where: { id: ideaId, userId } })
     if (!idea) throw new BadRequestException('Idea does not belong to the current user.')
     return idea.id
+  }
+}
+
+function mapSceneRow<T extends { generatedImage?: Parameters<typeof withImagePreviewUrl>[0] }>(row: T) {
+  return {
+    ...row,
+    generatedImage: withImagePreviewUrl(row.generatedImage),
+  }
+}
+
+function mapScriptRow<T extends { scenes?: { generatedImage?: Parameters<typeof withImagePreviewUrl>[0] }[] }>(
+  row: T,
+) {
+  if (!row.scenes) return row
+  return {
+    ...row,
+    scenes: row.scenes.map((scene) => mapSceneRow(scene)),
   }
 }

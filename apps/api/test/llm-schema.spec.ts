@@ -3,12 +3,13 @@ import { parseScriptDraft } from '../src/modules/llm/llm-schema'
 import { buildFakeDraft } from '../src/modules/llm/fake-llm.adapter'
 
 describe('script draft Zod schema', () => {
-  it('accepts a valid Fake draft with 3–5 scenes under 800 chars', () => {
+  it('accepts a valid Fake draft with structured visuals (4–8 scenes)', () => {
     const draft = parseScriptDraft(buildFakeDraft('câu mực đêm'))
-    expect(draft.scenes.length).toBeGreaterThanOrEqual(3)
-    expect(draft.scenes.length).toBeLessThanOrEqual(5)
+    expect(draft.scenes.length).toBeGreaterThanOrEqual(4)
+    expect(draft.scenes.length).toBeLessThanOrEqual(8)
     const total = draft.scenes.reduce((sum, scene) => sum + scene.narration.length, 0)
-    expect(total).toBeLessThanOrEqual(800)
+    expect(total).toBeLessThanOrEqual(1200)
+    expect(draft.scenes[0].visualDescription).toMatch(/Subject:/)
     expect(draft.title).toBeTruthy()
     expect(draft.hook).toBeTruthy()
     expect(draft.cta).toBeTruthy()
@@ -32,15 +33,26 @@ describe('script draft Zod schema', () => {
         caption: 'Caption',
         hashtags: ['#cauca'],
         scenes: [
-          { narration: 'Một.', visualDescription: 'A', screenText: '' },
-          { narration: 'Hai.', visualDescription: 'B', screenText: '' },
+          {
+            narration: 'Một.',
+            visualDescription:
+              'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
+            screenText: '',
+          },
+          {
+            narration: 'Hai.',
+            visualDescription:
+              'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
+            screenText: '',
+          },
         ],
       }),
-    ).toThrow(/3–5/)
+    ).toThrow(/4/)
   })
 
-  it('rejects total narration over 800 characters', () => {
-    const long = 'Lời thoại dài cố ý để vượt hạn mức. '.repeat(8).slice(0, 210)
+  it('rejects total narration over max characters', () => {
+    const long = (n: number) =>
+      `Lời thoại dài cố ý cảnh ${n}. ${'x'.repeat(200)}`.slice(0, 220)
     expect(() =>
       parseScriptDraft({
         title: 'Quá dài',
@@ -48,13 +60,13 @@ describe('script draft Zod schema', () => {
         cta: 'CTA',
         caption: 'Caption',
         hashtags: ['#cauca'],
-        scenes: [
-          { narration: long, visualDescription: 'A', screenText: '' },
-          { narration: long, visualDescription: 'B', screenText: '' },
-          { narration: long, visualDescription: 'C', screenText: '' },
-          { narration: long, visualDescription: 'D', screenText: '' },
-        ],
+        scenes: [1, 2, 3, 4, 5, 6].map((n) => ({
+          narration: long(n),
+          visualDescription:
+            'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
+          screenText: '',
+        })),
       }),
-    ).toThrow(/800/)
+    ).toThrow(/1200/)
   })
 })

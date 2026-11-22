@@ -241,6 +241,15 @@ export interface LoginResponse {
 
 export { API_BASE_PATH, API_GLOBAL_PREFIX } from './http'
 
+export {
+  CONTENT_PILLARS,
+  CONTENT_PILLAR_LABELS,
+  PILLAR_DEFAULT_IDEA_CATEGORY,
+  isContentPillar,
+  normalizeTitleForDedupe,
+  type ContentPillar,
+} from './content-pillars'
+
 export const defaultSettings = (): AppSettings => ({
   channelName: 'Fishing Lab',
   username: 'fishinglab.vn',

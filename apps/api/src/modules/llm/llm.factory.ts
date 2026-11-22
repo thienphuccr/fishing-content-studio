@@ -10,7 +10,15 @@ export function createLlmAdapter(providerRaw = llmProvider()): LlmAdapter {
 }
 
 export class ConfigLlmAdapter implements LlmAdapter {
+  private adapter() {
+    return createLlmAdapter()
+  }
+
   generateDraft(input: LlmDraftInput) {
-    return createLlmAdapter().generateDraft(input)
+    return this.adapter().generateDraft(input)
+  }
+
+  suggestIdeas(input: import('./llm.types').SuggestIdeasInput) {
+    return this.adapter().suggestIdeas(input)
   }
 }

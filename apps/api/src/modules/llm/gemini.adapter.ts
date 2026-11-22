@@ -1,7 +1,23 @@
-import { geminiModel, llmTimeoutMs, type LlmAdapter, type LlmDraftInput } from './llm.types'
-import { buildScriptDraftPrompt } from './llm.prompt'
+import { geminiModel, llmTimeoutMs, type LlmAdapter, type LlmDraftInput, type SuggestIdeasInput } from './llm.types'
+import { buildScriptDraftPrompt, buildSuggestIdeasPrompt } from './llm.prompt'
+import { parseIdeaSuggestions } from './llm-schema'
 
 export class GeminiLlmAdapter implements LlmAdapter {
+  async suggestIdeas(input: SuggestIdeasInput): Promise<unknown> {
+    const key = process.env.GEMINI_API_KEY?.trim()
+    if (!key) throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
+    if (process.env.VITEST && process.env.LLM_ALLOW_GEMINI !== '1') {
+      throw new Error('Không gọi Gemini trong automated tests.')
+    }
+    const prompt = buildSuggestIdeasPrompt(input)
+    const text = await this.generateJsonText(prompt)
+    try {
+      return parseIdeaSuggestions(JSON.parse(stripFence(text)))
+    } catch {
+      throw new Error('Gemini gợi ý ý tưởng không hợp lệ.')
+    }
+  }
+
   async generateDraft(input: LlmDraftInput): Promise<unknown> {
     const key = process.env.GEMINI_API_KEY?.trim()
     if (!key) {
@@ -10,10 +26,24 @@ export class GeminiLlmAdapter implements LlmAdapter {
     if (process.env.VITEST && process.env.LLM_ALLOW_GEMINI !== '1') {
       throw new Error('Không gọi Gemini trong automated tests.')
     }
-    const model = geminiModel()
     const prompt = buildScriptDraftPrompt(input)
+    const text = await this.generateJsonText(prompt)
+    try {
+      return JSON.parse(stripFence(text)) as unknown
+    } catch {
+      throw new Error('Gemini trả JSON không hợp lệ.')
+    }
+  }
+
+  private async generateJsonText(prompt: string) {
+    const key = process.env.GEMINI_API_KEY?.trim()
+    if (!key) throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
+    const model = geminiModel()
     const sdk = await import('@google/genai')
-    const ai = new sdk.GoogleGenAI({ apiKey: key })
+    const ai = new sdk.GoogleGenAI({
+      apiKey: key,
+      httpOptions: { retryOptions: { attempts: 1 } },
+    })
     const timeoutMs = llmTimeoutMs()
     const response = await Promise.race([
       ai.models.generateContent({
@@ -29,14 +59,8 @@ export class GeminiLlmAdapter implements LlmAdapter {
       }),
     ])
     const text = response.text?.trim()
-    if (!text) {
-      throw new Error('Gemini không trả nội dung.')
-    }
-    try {
-      return JSON.parse(stripFence(text)) as unknown
-    } catch {
-      throw new Error('Gemini trả JSON không hợp lệ.')
-    }
+    if (!text) throw new Error('Gemini không trả nội dung.')
+    return text
   }
 }
 
