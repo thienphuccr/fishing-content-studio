@@ -16,6 +16,7 @@ import {
 } from './llm.types'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { tryReconcileSceneDurations } from './llm-narration-reconcile'
+import { narrationBudgetForDraft, trySoftTrimDraftNarrationToBudget } from './llm-narration-trim'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
 import {
@@ -181,10 +182,11 @@ function validateDraftAgainstPlan(draft: LlmDraft, plan: DraftPlan) {
       `Số cảnh (${draft.scenes.length}) phải trong ${plan.sceneMin}–${maxAllowed} cho mục tiêu ${plan.targetDurationSec}s.`,
     )
   }
+  const totalMax = narrationBudgetForDraft(plan, draft.scenes.length)
   const total = totalNarrationChars(draft)
-  if (total > plan.maxNarrationChars) {
+  if (total > totalMax) {
     throw new Error(
-      `Tổng lời thoại vượt ${plan.maxNarrationChars} ký tự cho ${plan.targetDurationSec}s (nhận ${total}).`,
+      `Tổng lời thoại vượt ${totalMax} ký tự cho ${plan.targetDurationSec}s / ${draft.scenes.length} cảnh (nhận ${total}).`,
     )
   }
   const durationGuess = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
@@ -205,6 +207,13 @@ export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
     throw new Error(formatDraftSchemaZodError(parsed.error))
   }
   const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
+  if (!trySoftTrimDraftNarrationToBudget(parsed.data, ctx)) {
+    const totalMax = narrationBudgetForDraft(ctx, parsed.data.scenes.length)
+    const total = totalNarrationChars(parsed.data)
+    throw new Error(
+      `Tổng lời thoại ${total} ký tự vượt ngân sách ${totalMax} — vượt quá mức có thể chỉnh nhẹ an toàn.`,
+    )
+  }
   validateDraftAgainstPlan(parsed.data, ctx)
   validateDraftNarrationQuality(parsed.data)
   tryReconcileSceneDurations(parsed.data, ctx)

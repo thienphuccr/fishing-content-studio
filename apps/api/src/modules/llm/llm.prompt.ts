@@ -32,6 +32,7 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
   })
   const sceneTarget = input.targetSceneCount ?? plan.targetSceneCount
   const narrationMax = maxNarrationCharsForDuration(plan.targetDurationSec, sceneTarget)
+  const narrationMaxAtMinScenes = maxNarrationCharsForDuration(plan.targetDurationSec, plan.sceneMin)
   const speakSec = speakingBudgetSeconds(plan.targetDurationSec, sceneTarget)
   const avgSceneSec = speakSec / sceneTarget
   const perSceneChars = maxNarrationCharsForScene(avgSceneSec)
@@ -59,7 +60,7 @@ Yêu cầu nội dung:
 Thời lượng & TTS (bắt buộc tuân thủ — validator sẽ từ chối nếu vượt):
 - Mục tiêu ~${plan.targetDurationSec}s. Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}).
 - Ước lượng ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây TTS vi-VN (không đọc quá nhanh).
-- Ngân sách lời thoại tổng ≤ ${narrationMax} ký tự (đã trừ pause ngắn giữa cảnh).
+- Ngân sách lời thoại tổng ≤ ${narrationMax} ký tự với ~${sceneTarget} cảnh (đã trừ pause giữa cảnh); nếu ít cảnh hơn tối đa ~${narrationMaxAtMinScenes}. Đếm ký tự kể cả khoảng trắng trước khi trả JSON.
 - Mỗi cảnh: ghi durationSeconds; lời thoại ≤ khoảng ${perSceneChars} ký tự nếu ~${avgSceneSec.toFixed(1)}s/cảnh (tỉ lệ theo durationSeconds từng cảnh).
 - Tổng durationSeconds gần ${plan.targetDurationSec}s (± vài giây), không nhồi chữ để bù.
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}
