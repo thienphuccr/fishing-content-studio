@@ -9,5 +9,6 @@ import { VideoJobsWorker } from './video-jobs.worker'
   imports: [FootageModule, TtsModule],
   controllers: [VideoJobsController],
   providers: [VideoJobsService, VideoJobsWorker],
+  exports: [VideoJobsService],
 })
 export class VideoJobsModule {}

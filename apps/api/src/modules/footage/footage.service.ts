@@ -108,13 +108,15 @@ export class FootageService {
 
   async remove(userId: string, id: string) {
     const footage = await this.getOwned(userId, id)
-    const jobs = await this.prisma.videoJob.count({ where: { footageAssetId: footage.id } })
-    if (jobs > 0) {
-      throw new ConflictException('Không xóa được clip đang được video job sử dụng.')
-    }
     const dir = footageDir(userId, footage.id)
     assertInsideStorage(dir)
-    await this.prisma.footageAsset.delete({ where: { id: footage.id } })
+    await this.prisma.$transaction(async (tx) => {
+      const jobs = await tx.videoJob.count({ where: { footageAssetId: footage.id } })
+      if (jobs > 0) {
+        throw new ConflictException('Không xóa được clip đang được video job sử dụng.')
+      }
+      await tx.footageAsset.delete({ where: { id: footage.id } })
+    })
     await fs.rm(dir, { recursive: true, force: true })
     return { ok: true }
   }

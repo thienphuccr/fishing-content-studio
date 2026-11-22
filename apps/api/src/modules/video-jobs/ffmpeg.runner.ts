@@ -15,6 +15,7 @@ export type ProbeResult = {
   pixFmt?: string
   formatName?: string
   audioCodec?: string
+  frameRate?: number
 }
 
 @Injectable()
@@ -57,7 +58,7 @@ export class FfmpegRunner {
         '-select_streams',
         'v:0',
         '-show_entries',
-        'stream=width,height,codec_name,pix_fmt',
+        'stream=width,height,codec_name,pix_fmt,avg_frame_rate,r_frame_rate',
         '-show_entries',
         'format=duration,format_name',
         '-of',
@@ -67,7 +68,14 @@ export class FfmpegRunner {
       timeoutMs,
     )
     const parsed = JSON.parse(stdout) as {
-      streams?: { width?: number; height?: number; codec_name?: string; pix_fmt?: string }[]
+      streams?: {
+        width?: number
+        height?: number
+        codec_name?: string
+        pix_fmt?: string
+        avg_frame_rate?: string
+        r_frame_rate?: string
+      }[]
       format?: { duration?: string; format_name?: string }
     }
     const stream = parsed.streams?.[0]
@@ -82,7 +90,193 @@ export class FfmpegRunner {
       codec: stream.codec_name,
       pixFmt: stream.pix_fmt,
       formatName: parsed.format?.format_name,
+      frameRate: parseFrameRate(stream.avg_frame_rate) ?? parseFrameRate(stream.r_frame_rate),
     }
+  }
+
+  async renderKenBurnsImageSegment(input: {
+    imagePath: string
+    outputPath: string
+    durationSec: number
+    sceneOrder: number
+  }) {
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const fps = 30
+    const frames = Math.max(1, Math.round(input.durationSec * fps))
+    const seconds = (frames / fps).toFixed(3)
+    const pan = input.sceneOrder % 2 === 0 ? 18 : -18
+    const zoomFilter = `zoompan=z='1+0.06*on/${frames}':x='(iw-iw/zoom)/2+${pan}*sin(on/45)':y='(ih-ih/zoom)/2':d=${frames}:s=1080x1920:fps=${fps}`
+    const filter = [
+      'scale=1080:1920:force_original_aspect_ratio=increase',
+      'crop=1080:1920',
+      zoomFilter,
+      'format=yuv420p',
+    ].join(',')
+    await this.run(this.ffmpegBin(), [
+      '-y',
+      '-loop',
+      '1',
+      '-i',
+      input.imagePath,
+      '-vf',
+      filter,
+      '-t',
+      seconds,
+      '-an',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-pix_fmt',
+      'yuv420p',
+      '-r',
+      '30',
+      '-movflags',
+      '+faststart',
+      input.outputPath,
+    ])
+  }
+
+  async renderSceneAudioSegment(input: {
+    voicePath?: string
+    durationSec: number
+    outputPath: string
+  }) {
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const seconds = Math.max(0.2, input.durationSec).toFixed(3)
+    if (!input.voicePath) {
+      await this.run(this.ffmpegBin(), [
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'anullsrc=r=48000:cl=stereo',
+        '-t',
+        seconds,
+        '-c:a',
+        'pcm_s16le',
+        input.outputPath,
+      ])
+      return
+    }
+    await this.run(this.ffmpegBin(), [
+      '-y',
+      '-i',
+      input.voicePath,
+      '-af',
+      'apad',
+      '-t',
+      seconds,
+      '-c:a',
+      'pcm_s16le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      input.outputPath,
+    ])
+  }
+
+  async concatAudioWav(segmentPaths: string[], listPath: string, outputPath: string) {
+    const body = segmentPaths.map((segment) => `file '${toConcatPath(segment)}'`).join('\n')
+    await fs.promises.writeFile(listPath, body, 'utf8')
+    await fs.promises.mkdir(path.dirname(outputPath), { recursive: true })
+    await this.run(this.ffmpegBin(), [
+      '-y',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      listPath,
+      '-c:a',
+      'pcm_s16le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      outputPath,
+    ])
+  }
+
+  async muxScriptImagesNarrationMp4(input: {
+    videoPath: string
+    voicePath: string
+    assPath: string
+    outputPath: string
+    durationMs: number
+  }) {
+    await this.assertLibass()
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const seconds = Math.max(0.2, input.durationMs / 1000).toFixed(3)
+    const ass = escapeFilterPath(input.assPath)
+    const fontsDir = defaultFontsDir()
+    const subtitles = fontsDir
+      ? `subtitles='${ass}':fontsdir='${fontsDir}'`
+      : `subtitles='${ass}'`
+    const filter = ['format=yuv420p', subtitles].join(',')
+    await this.run(this.ffmpegBin(), [
+      '-y',
+      '-i',
+      input.videoPath,
+      '-i',
+      input.voicePath,
+      '-t',
+      seconds,
+      '-map',
+      '0:v:0',
+      '-map',
+      '1:a:0',
+      '-vf',
+      filter,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-pix_fmt',
+      'yuv420p',
+      '-r',
+      '30',
+      '-c:a',
+      'aac',
+      '-ac',
+      '2',
+      '-ar',
+      '48000',
+      '-b:a',
+      '128k',
+      '-movflags',
+      '+faststart',
+      '-shortest',
+      input.outputPath,
+    ])
+  }
+
+  async concatVideoSegments(segmentPaths: string[], listPath: string, outputPath: string) {
+    const body = segmentPaths.map((segment) => `file '${toConcatPath(segment)}'`).join('\n')
+    await fs.promises.writeFile(listPath, body, 'utf8')
+    await fs.promises.mkdir(path.dirname(outputPath), { recursive: true })
+    await this.run(this.ffmpegBin(), [
+      '-y',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      listPath,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-pix_fmt',
+      'yuv420p',
+      '-r',
+      '30',
+      '-movflags',
+      '+faststart',
+      '-an',
+      outputPath,
+    ])
   }
 
   async probeAudio(filePath: string, timeoutMs = 20_000) {
@@ -319,4 +513,19 @@ function escapeFilterPath(filePath: string) {
 
 function escapeDrawtext(value: string) {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/:/g, '\\:').replace(/%/g, '\\%')
+}
+
+function toConcatPath(filePath: string) {
+  return path.resolve(filePath).replace(/\\/g, '/').replace(/'/g, "'\\''")
+}
+
+function parseFrameRate(raw: string | undefined) {
+  if (!raw) return undefined
+  if (raw.includes('/')) {
+    const [num, den] = raw.split('/').map((part) => Number(part))
+    if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return undefined
+    return num / den
+  }
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : undefined
 }

@@ -260,6 +260,8 @@ export {
   type VisualStyle,
 } from './visual-styles'
 
+export { scriptVideoDownloadName } from './download-filename'
+
 export {
   DEFAULT_TARGET_DURATION_SEC,
   ABSOLUTE_MAX_SCENES,

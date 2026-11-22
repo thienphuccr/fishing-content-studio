@@ -1,4 +1,4 @@
-import { ScriptStatus } from '@prisma/client'
+import { ScriptProductionMode, ScriptStatus } from '@prisma/client'
 import { IsArray, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 
 export class UpdateScriptDto {
@@ -56,4 +56,12 @@ export class UpdateScriptDto {
   @IsOptional()
   @IsEnum(ScriptStatus)
   status?: ScriptStatus
+
+  @IsOptional()
+  @IsEnum(ScriptProductionMode)
+  productionMode?: ScriptProductionMode
+
+  @IsOptional()
+  @IsUUID()
+  sourceFootageId?: string | null
 }

@@ -1,4 +1,4 @@
-import { ScriptStatus } from '@prisma/client'
+import { ScriptProductionMode, ScriptStatus } from '@prisma/client'
 import { Type } from 'class-transformer'
 import {
   IsArray,
@@ -101,6 +101,14 @@ export class CreateScriptDto {
   @IsOptional()
   @IsEnum(ScriptStatus)
   status?: ScriptStatus
+
+  @IsOptional()
+  @IsEnum(ScriptProductionMode)
+  productionMode?: ScriptProductionMode
+
+  @IsOptional()
+  @IsUUID()
+  sourceFootageId?: string | null
 
   @IsOptional()
   @IsArray()

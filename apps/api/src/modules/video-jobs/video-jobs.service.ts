@@ -1,6 +1,13 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { Prisma, VideoJobStatus } from '@prisma/client'
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { Prisma, VideoJobRenderKind, VideoJobStatus } from '@prisma/client'
 import fs from 'node:fs/promises'
+import path from 'node:path'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
 import type { UploadedClip } from '../footage/clip-upload'
@@ -22,13 +29,32 @@ import {
   assertInsideStorage,
   ensureDir,
   footageFile,
+  generatedImageFile,
+  jobConcatVideoFile,
   jobDir,
   jobOutputFile,
+  jobSceneVoiceFile,
+  jobScriptTimingFile,
   jobSubtitlesFile,
   jobVoiceFile,
 } from './storage-paths'
+import {
+  durationDriftToleranceMs,
+  MAX_SCRIPT_RENDER_DURATION_SEC,
+  validateScenesForImageRender,
+} from './script-render'
+import {
+  buildGlobalCuesFromSceneTts,
+  buildSceneEffectiveDurationSec,
+  type ScriptTimingPlan,
+} from './script-scene-timing'
 
 const workerId = `video-worker-${process.pid}`
+
+const jobInclude = {
+  footage: true,
+  script: { select: { id: true, title: true } },
+} as const
 
 @Injectable()
 export class VideoJobsService {
@@ -42,10 +68,13 @@ export class VideoJobsService {
   async list(userId: string, query: QueryVideoJobDto) {
     const { skip, take, page, limit } = paginationArgs(query.page, query.limit)
     const where: Prisma.VideoJobWhereInput = { userId }
+    if (query.scriptId) {
+      where.scriptId = query.scriptId
+    }
     const [data, total] = await this.prisma.$transaction([
       this.prisma.videoJob.findMany({
         where,
-        include: { footage: true },
+        include: jobInclude,
         orderBy: orderByField(query.sort, VIDEO_JOB_SORT_FIELDS, 'createdAt', query.order),
         skip,
         take,
@@ -58,10 +87,74 @@ export class VideoJobsService {
   async get(userId: string, id: string) {
     const row = await this.prisma.videoJob.findFirst({
       where: { id, userId },
-      include: { footage: true },
+      include: jobInclude,
     })
     if (!row) throw new NotFoundException('Không tìm thấy video job.')
-    return row
+    const scriptRenderMeta = await this.readScriptRenderMeta(row)
+    return scriptRenderMeta ? { ...row, scriptRenderMeta } : row
+  }
+
+  private async readScriptRenderMeta(job: { userId: string; id: string; renderKind: VideoJobRenderKind }) {
+    if (job.renderKind !== VideoJobRenderKind.SCRIPT_IMAGES) return null
+    const timingPath = jobScriptTimingFile(job.userId, job.id)
+    assertInsideStorage(timingPath)
+    try {
+      const raw = await fs.readFile(timingPath, 'utf8')
+      const plan = JSON.parse(raw) as ScriptTimingPlan
+      return {
+        totalDurationMs: plan.totalDurationMs,
+        extendedScenes: plan.extendedScenes,
+        sceneCount: plan.scenes.length,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  async createFromScript(userId: string, scriptId: string) {
+    const script = await this.prisma.script.findFirst({
+      where: { id: scriptId, userId },
+      include: {
+        scenes: {
+          orderBy: { sceneOrder: 'asc' },
+          include: { generatedImage: { select: { id: true, userId: true } } },
+        },
+      },
+    })
+    if (!script) throw new NotFoundException('Không tìm thấy kịch bản.')
+
+    const check = validateScenesForImageRender(script.scenes)
+    if (!check.ok) throw new BadRequestException(check.message)
+
+    for (const scene of check.scenes) {
+      if (scene.generatedImage?.userId && scene.generatedImage.userId !== userId) {
+        throw new BadRequestException(`Ảnh cảnh ${scene.sceneOrder} không thuộc tài khoản hiện tại.`)
+      }
+    }
+
+    const active = await this.prisma.videoJob.findFirst({
+      where: {
+        userId,
+        scriptId,
+        status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.SYNTHESIZING, VideoJobStatus.RENDERING] },
+      },
+    })
+    if (active) {
+      throw new ConflictException('Đang có job render cho kịch bản này. Vui lòng đợi xong.')
+    }
+
+    return this.prisma.videoJob.create({
+      data: {
+        userId,
+        scriptId,
+        renderKind: VideoJobRenderKind.SCRIPT_IMAGES,
+        overlayText: script.title.trim().slice(0, 200) || 'Fishing Content Studio',
+        narration: '',
+        voiceName: DEFAULT_TTS_VOICE,
+        status: VideoJobStatus.QUEUED,
+      },
+      include: jobInclude,
+    })
   }
 
   async create(
@@ -83,12 +176,13 @@ export class VideoJobsService {
       data: {
         userId,
         footageAssetId: footage.id,
+        renderKind: VideoJobRenderKind.SINGLE_FOOTAGE,
         overlayText: overlayText?.trim() || 'Fishing Content Studio',
         narration: spoken,
         voiceName: voiceName?.trim() || DEFAULT_TTS_VOICE,
         status: VideoJobStatus.QUEUED,
       },
-      include: { footage: true },
+      include: jobInclude,
     })
   }
 
@@ -120,8 +214,10 @@ export class VideoJobsService {
         LIMIT 1
       )
       UPDATE "VideoJob" AS job
-      SET
+        SET
         status = CASE
+          WHEN job."renderKind" = CAST('SCRIPT_IMAGES' AS "VideoJobRenderKind")
+            THEN CAST('SYNTHESIZING' AS "VideoJobStatus")
           WHEN BTRIM(COALESCE(next.narration, '')) <> '' THEN CAST('SYNTHESIZING' AS "VideoJobStatus")
           ELSE CAST('RENDERING' AS "VideoJobStatus")
         END,
@@ -136,7 +232,7 @@ export class VideoJobsService {
     `)
     const id = rows[0]?.id
     if (!id) return null
-    return this.prisma.videoJob.findUnique({ where: { id }, include: { footage: true } })
+    return this.prisma.videoJob.findUnique({ where: { id }, include: jobInclude })
   }
 
   async renderClaimed(jobId: string) {
@@ -146,9 +242,19 @@ export class VideoJobsService {
   async processClaimed(jobId: string) {
     const job = await this.prisma.videoJob.findUnique({
       where: { id: jobId },
-      include: { footage: true },
+      include: jobInclude,
     })
     if (!job) return
+    if (job.renderKind === VideoJobRenderKind.SCRIPT_IMAGES) {
+      if (job.status === VideoJobStatus.SYNTHESIZING) {
+        await this.synthesizeScriptImagesTts(job.id)
+      }
+      const afterTts = await this.prisma.videoJob.findUnique({ where: { id: job.id } })
+      if (afterTts?.status === VideoJobStatus.RENDERING) {
+        await this.renderScriptImagesJob(job.id)
+      }
+      return
+    }
     if (job.status === VideoJobStatus.SYNTHESIZING) {
       await this.synthesizeThenRender(job.id)
       return
@@ -164,6 +270,10 @@ export class VideoJobsService {
       include: { footage: true },
     })
     if (!job || job.status !== VideoJobStatus.SYNTHESIZING) return
+    if (!job.footage) {
+      await this.markFailed(job.id, new Error('Job SINGLE_FOOTAGE thiếu clip nguồn.'))
+      return
+    }
     try {
       if (!hasNarration(job.narration)) {
         throw new Error('Job SYNTHESIZING nhưng không có lời thoại.')
@@ -240,6 +350,10 @@ export class VideoJobsService {
       await this.markFailed(job.id, new Error('Job RENDERING có lời thoại nhưng thiếu bước TTS.'))
       return
     }
+    if (!job.footage) {
+      await this.markFailed(job.id, new Error('Job SINGLE_FOOTAGE thiếu clip nguồn.'))
+      return
+    }
     try {
       await this.ffmpeg.assertAvailable()
       const input = footageFile(job.userId, job.footage.id, job.footage.storedName)
@@ -263,6 +377,258 @@ export class VideoJobsService {
       })
     } catch (error) {
       await this.markFailed(job.id, error)
+    }
+  }
+
+  private async loadOwnedScriptScenes(job: { userId: string; scriptId: string | null }) {
+    if (!job.scriptId) {
+      throw new Error('Job SCRIPT_IMAGES thiếu scriptId.')
+    }
+    const scenes = await this.prisma.scriptScene.findMany({
+      where: { scriptId: job.scriptId, script: { userId: job.userId } },
+      orderBy: { sceneOrder: 'asc' },
+      include: { generatedImage: true },
+    })
+    const check = validateScenesForImageRender(scenes)
+    if (!check.ok) throw new Error(check.message)
+    for (const scene of scenes) {
+      if (scene.generatedImage && scene.generatedImage.userId !== job.userId) {
+        throw new Error(`Ảnh cảnh ${scene.sceneOrder} không thuộc user job.`)
+      }
+    }
+    return scenes
+  }
+
+  private async synthesizeScriptImagesTts(jobId: string) {
+    const job = await this.prisma.videoJob.findUnique({ where: { id: jobId } })
+    if (!job || job.renderKind !== VideoJobRenderKind.SCRIPT_IMAGES) return
+    if (job.status !== VideoJobStatus.SYNTHESIZING) return
+
+    try {
+      const scenes = await this.loadOwnedScriptScenes(job)
+      const workDir = jobDir(job.userId, job.id)
+      const assPath = jobSubtitlesFile(job.userId, job.id)
+      const timingPath = jobScriptTimingFile(job.userId, job.id)
+      await ensureDir(workDir)
+
+      const globalCues: ReturnType<typeof buildGlobalCuesFromSceneTts> = []
+      const plan: ScriptTimingPlan['scenes'] = []
+      const extendedScenes: number[] = []
+      let offsetMs = 0
+
+      for (const scene of scenes) {
+        const baseDurationSec = scene.duration
+        const narration = scene.narration.trim()
+        let effectiveSec = baseDurationSec
+        let voiceFile: string | null = null
+
+        if (hasNarration(narration)) {
+          if (narration.length > MAX_NARRATION_CHARS) {
+            throw new Error(`Cảnh ${scene.sceneOrder}: lời thoại vượt ${MAX_NARRATION_CHARS} ký tự.`)
+          }
+          const voicePath = jobSceneVoiceFile(job.userId, job.id, scene.sceneOrder)
+          assertInsideStorage(voicePath)
+          let tts
+          try {
+            tts = await withTtsRetry(
+              () =>
+                this.tts.synthesize({
+                  text: narration,
+                  voiceName: job.voiceName || DEFAULT_TTS_VOICE,
+                  outputPath: voicePath,
+                }),
+              { retries: ttsMaxRetries(), timeoutMs: ttsTimeoutMs() },
+            )
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'TTS thất bại.'
+            throw new Error(`Cảnh ${scene.sceneOrder} TTS lỗi: ${message}`)
+          }
+          if (!tts.words.length) {
+            throw new Error(`Cảnh ${scene.sceneOrder}: TTS không trả WordBoundary.`)
+          }
+          effectiveSec = buildSceneEffectiveDurationSec(baseDurationSec, tts.durationMs)
+          if (effectiveSec > baseDurationSec) extendedScenes.push(scene.sceneOrder)
+          const sceneCapMs = offsetMs + Math.round(effectiveSec * 1000)
+          globalCues.push(...buildGlobalCuesFromSceneTts(tts.words, offsetMs, tts.durationMs, sceneCapMs))
+          voiceFile = path.basename(voicePath)
+        }
+
+        plan.push({
+          sceneOrder: scene.sceneOrder,
+          durationSec: effectiveSec,
+          offsetMs,
+          voiceFile,
+          hasNarration: Boolean(voiceFile),
+          baseDurationSec,
+        })
+        offsetMs += Math.round(effectiveSec * 1000)
+      }
+
+      const totalSec = plan.reduce((sum, row) => sum + row.durationSec, 0)
+      if (totalSec > MAX_SCRIPT_RENDER_DURATION_SEC) {
+        throw new Error(`Tổng thời lượng sau TTS ${totalSec.toFixed(1)}s vượt ${MAX_SCRIPT_RENDER_DURATION_SEC}s.`)
+      }
+
+      await fs.writeFile(assPath, buildAssDocument(globalCues), 'utf8')
+      const timing: ScriptTimingPlan = { totalDurationMs: offsetMs, extendedScenes, scenes: plan }
+      await fs.writeFile(timingPath, JSON.stringify(timing), 'utf8')
+
+      await this.prisma.videoJob.update({
+        where: { id: job.id },
+        data: {
+          status: VideoJobStatus.RENDERING,
+          audioDurationMs: offsetMs,
+          lastError: '',
+          workerId,
+        },
+      })
+    } catch (error) {
+      await this.markFailed(job.id, error)
+    }
+  }
+
+  private async renderScriptImagesJob(jobId: string) {
+    const job = await this.prisma.videoJob.findUnique({ where: { id: jobId } })
+    if (!job || job.renderKind !== VideoJobRenderKind.SCRIPT_IMAGES) return
+    if (job.status !== VideoJobStatus.RENDERING) return
+
+    const workDir = jobDir(job.userId, job.id)
+    const output = jobOutputFile(job.userId, job.id)
+    const concatVideo = jobConcatVideoFile(job.userId, job.id)
+    const voiceFull = jobVoiceFile(job.userId, job.id)
+    const assPath = jobSubtitlesFile(job.userId, job.id)
+    const timingPath = jobScriptTimingFile(job.userId, job.id)
+    const videoSegments: string[] = []
+    const audioSegments: string[] = []
+    const videoList = path.join(workDir, 'concat-video.txt')
+    const audioList = path.join(workDir, 'concat-audio.txt')
+    const tempPaths: string[] = [videoList, audioList, concatVideo]
+
+    try {
+      const scenes = await this.loadOwnedScriptScenes(job)
+      const timingRaw = await fs.readFile(timingPath, 'utf8')
+      const timing = JSON.parse(timingRaw) as ScriptTimingPlan
+      if (timing.scenes.length !== scenes.length) {
+        throw new Error('Timing không khớp số cảnh.')
+      }
+
+      await this.ffmpeg.assertAvailable()
+      await this.ffmpeg.assertLibass()
+      await ensureDir(workDir)
+      await fs.access(assPath)
+
+      for (const scene of scenes) {
+        const entry = timing.scenes.find((row) => row.sceneOrder === scene.sceneOrder)
+        if (!entry) throw new Error(`Thiếu timing cảnh ${scene.sceneOrder}.`)
+        const image = scene.generatedImage!
+        const imagePath = generatedImageFile(job.userId, image.id, image.storedName)
+        assertInsideStorage(imagePath)
+        await fs.access(imagePath)
+
+        const segmentPath = path.join(workDir, `scene-${scene.sceneOrder}.mp4`)
+        const audioPath = path.join(workDir, `scene-${scene.sceneOrder}-audio.wav`)
+        assertInsideStorage(segmentPath)
+        assertInsideStorage(audioPath)
+
+        await this.ffmpeg.renderKenBurnsImageSegment({
+          imagePath,
+          outputPath: segmentPath,
+          durationSec: entry.durationSec,
+          sceneOrder: scene.sceneOrder,
+        })
+        videoSegments.push(segmentPath)
+        tempPaths.push(segmentPath)
+
+        const voicePath = entry.voiceFile
+          ? path.join(workDir, entry.voiceFile)
+          : undefined
+        if (voicePath) {
+          assertInsideStorage(voicePath)
+          await fs.access(voicePath)
+        }
+        await this.ffmpeg.renderSceneAudioSegment({
+          voicePath,
+          durationSec: entry.durationSec,
+          outputPath: audioPath,
+        })
+        audioSegments.push(audioPath)
+        tempPaths.push(audioPath)
+      }
+
+      await this.ffmpeg.concatVideoSegments(videoSegments, videoList, concatVideo)
+      await this.ffmpeg.concatAudioWav(audioSegments, audioList, voiceFull)
+      await this.ffmpeg.muxScriptImagesNarrationMp4({
+        videoPath: concatVideo,
+        voicePath: voiceFull,
+        assPath,
+        outputPath: output,
+        durationMs: timing.totalDurationMs,
+      })
+
+      const hasNarrationTrack = timing.scenes.some((row) => row.hasNarration)
+      if (hasNarrationTrack) {
+        await this.assertScriptNarrationOutput(output, timing.totalDurationMs, timing.scenes.length)
+      } else {
+        await this.assertScriptImagesOutput(output, timing.totalDurationMs, timing.scenes.length)
+      }
+      await this.cleanupScriptRenderTemp(tempPaths)
+
+      await this.prisma.videoJob.update({
+        where: { id: job.id },
+        data: {
+          status: VideoJobStatus.PREVIEW_READY,
+          lastError: '',
+          finishedAt: new Date(),
+          workerId,
+        },
+      })
+    } catch (error) {
+      await this.cleanupScriptRenderTemp(tempPaths)
+      await this.markFailed(job.id, error)
+    }
+  }
+
+  private async assertScriptNarrationOutput(output: string, expectedDurationMs: number, sceneCount: number) {
+    await this.assertScriptImagesOutput(output, expectedDurationMs, sceneCount, true)
+    const audio = await this.ffmpeg.probeAudio(output)
+    if (audio.codec !== 'aac') {
+      throw new Error(`Output không có AAC (nhận ${audio.codec || 'không có audio'}).`)
+    }
+  }
+
+  private async assertScriptImagesOutput(
+    output: string,
+    expectedDurationMs: number,
+    sceneCount: number,
+    withTts = false,
+  ) {
+    const probe = await this.ffmpeg.probe(output)
+    if (probe.width !== 1080 || probe.height !== 1920) {
+      throw new Error(`Output không đúng 1080×1920 (nhận ${probe.width}×${probe.height}).`)
+    }
+    if (probe.codec && probe.codec !== 'h264') {
+      throw new Error(`Output không dùng H.264 (nhận ${probe.codec}).`)
+    }
+    if (probe.pixFmt && probe.pixFmt !== 'yuv420p') {
+      throw new Error(`Output không dùng yuv420p (nhận ${probe.pixFmt}).`)
+    }
+    const fps = probe.frameRate ?? 0
+    if (Math.abs(fps - 30) > 0.6) {
+      throw new Error(`Output không ~30fps (nhận ${fps.toFixed(2)}).`)
+    }
+    const tolerance = durationDriftToleranceMs(sceneCount, withTts)
+    const drift = Math.abs(probe.durationMs - expectedDurationMs)
+    if (drift > tolerance) {
+      throw new Error(
+        `Thời lượng output lệch ${drift}ms (kỳ vọng ${expectedDurationMs}ms, ngưỡng ${tolerance}ms).`,
+      )
+    }
+  }
+
+  private async cleanupScriptRenderTemp(paths: string[]) {
+    for (const filePath of paths) {
+      assertInsideStorage(filePath)
+      await unlinkRetry(filePath)
     }
   }
 

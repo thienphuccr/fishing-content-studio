@@ -48,6 +48,11 @@ enum ScriptStatus {
   ARCHIVED
 }
 
+enum ScriptProductionMode {
+  AI_GENERATED
+  FROM_FOOTAGE
+}
+
 enum PostPlatform {
   TIKTOK
   YOUTUBE_SHORTS
@@ -93,8 +98,9 @@ model User {
   scripts       Script[]
   posts         ContentPost[]
   products      Product[]
-  footageAssets FootageAsset[]
-  videoJobs     VideoJob[]
+  footageAssets        FootageAsset[]
+  videoJobs            VideoJob[]
+  generatedImageAssets GeneratedImageAsset[]
 }
 
 model Idea {
@@ -135,14 +141,19 @@ model Script {
   estimatedDuration Int          @default(0)
   voiceStyle        String       @default("")
   status            ScriptStatus @default(DRAFT)
+  productionMode    ScriptProductionMode @default(AI_GENERATED)
+  sourceFootageId   String?
+  sourceFootage     FootageAsset? @relation("ScriptSourceFootage", fields: [sourceFootageId], references: [id], onDelete: SetNull)
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
   scenes            ScriptScene[]
   posts             ContentPost[]
+  videoJobs         VideoJob[]
 
   @@index([userId])
   @@index([userId, status])
   @@index([ideaId])
+  @@index([sourceFootageId])
 }
 
 model ScriptScene {
@@ -155,10 +166,37 @@ model ScriptScene {
   visualDescription String   @default("")
   screenText        String   @default("")
   transition        String   @default("")
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  footageAssetId         String?
+  footage                FootageAsset? @relation(fields: [footageAssetId], references: [id], onDelete: SetNull)
+  generatedImageAssetId  String?
+  generatedImage         GeneratedImageAsset? @relation(fields: [generatedImageAssetId], references: [id], onDelete: SetNull)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
   @@unique([scriptId, sceneOrder])
+  @@index([scriptId])
+  @@index([footageAssetId])
+  @@index([generatedImageAssetId])
+}
+
+model GeneratedImageAsset {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scriptId        String?
+  prompt          String   @default("")
+  storedName      String
+  mimeType        String   @default("image/png")
+  width           Int
+  height          Int
+  provider        String   @default("fake")
+  variant         Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  selectedScenes  ScriptScene[]
+
+  @@index([userId])
+  @@index([userId, createdAt])
   @@index([scriptId])
 }
 
@@ -251,6 +289,11 @@ enum VideoJobStatus {
   FAILED
 }
 
+enum VideoJobRenderKind {
+  SINGLE_FOOTAGE
+  SCRIPT_IMAGES
+}
+
 model FootageAsset {
   id           String     @id @default(uuid())
   userId       String
@@ -263,17 +306,22 @@ model FootageAsset {
   width        Int        @default(0)
   height       Int        @default(0)
   createdAt    DateTime   @default(now())
-  jobs         VideoJob[]
+  jobs            VideoJob[]
+  scriptScenes    ScriptScene[]
+  sourceScripts   Script[]      @relation("ScriptSourceFootage")
 
   @@index([userId])
 }
 
 model VideoJob {
-  id             String         @id @default(uuid())
+  id             String              @id @default(uuid())
   userId         String
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  footageAssetId String
-  footage        FootageAsset   @relation(fields: [footageAssetId], references: [id], onDelete: Restrict)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  renderKind     VideoJobRenderKind  @default(SINGLE_FOOTAGE)
+  footageAssetId String?
+  footage        FootageAsset?       @relation(fields: [footageAssetId], references: [id], onDelete: Restrict)
+  scriptId       String?
+  script         Script?             @relation(fields: [scriptId], references: [id], onDelete: SetNull)
   status          VideoJobStatus @default(QUEUED)
   overlayText     String         @default("Fishing Content Studio")
   narration       String         @default("")
@@ -290,4 +338,6 @@ model VideoJob {
 
   @@index([userId])
   @@index([status, createdAt])
+  @@index([scriptId])
+  @@index([userId, scriptId, status])
 }

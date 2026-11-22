@@ -39,6 +39,21 @@ export async function jpegToPortraitPng(jpeg: Buffer, width: number, height: num
   return rasterToPortraitPng(jpeg, '.jpg', width, height, timeoutMs)
 }
 
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+function assertRasterMagic(bytes: Buffer, ext: '.jpg' | '.png' | '.webp') {
+  if (bytes.length < 12) throw new Error('File ảnh quá nhỏ hoặc không hợp lệ.')
+  if (ext === '.jpg' && (bytes[0] !== 0xff || bytes[1] !== 0xd8)) {
+    throw new Error('File không phải JPEG hợp lệ.')
+  }
+  if (ext === '.png' && bytes.subarray(0, 8).compare(PNG_SIG) !== 0) {
+    throw new Error('File không phải PNG hợp lệ.')
+  }
+  if (ext === '.webp' && (bytes.subarray(0, 4).toString() !== 'RIFF' || bytes.subarray(8, 12).toString() !== 'WEBP')) {
+    throw new Error('File không phải WebP hợp lệ.')
+  }
+}
+
 export async function rasterToPortraitPng(
   bytes: Buffer,
   ext: '.jpg' | '.png' | '.webp',
@@ -46,6 +61,7 @@ export async function rasterToPortraitPng(
   height: number,
   timeoutMs = 60_000,
 ) {
+  assertRasterMagic(bytes, ext)
   const dir = await mkdtemp(path.join(os.tmpdir(), 'fcs-img-norm-'))
   const input = path.join(dir, `in${ext}`)
   const output = path.join(dir, 'out.png')
