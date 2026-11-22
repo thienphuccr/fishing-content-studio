@@ -28,11 +28,11 @@ export function AppHeader({ onMenu }: { onMenu: () => void }) {
   }, [open])
 
   return (
-    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white px-4 lg:px-6">
+    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-chrome-border bg-chrome-header px-4 lg:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
         <button
           type="button"
-          className="shrink-0 rounded-[12px] p-2 text-muted hover:bg-canvas lg:hidden"
+          className="shrink-0 rounded-[12px] p-2 text-muted hover:bg-chrome-nav-hover lg:hidden"
           onClick={onMenu}
           aria-label="Mở menu"
         >
@@ -44,7 +44,7 @@ export function AppHeader({ onMenu }: { onMenu: () => void }) {
             relative="path"
             title={headerBack.ariaLabel ?? headerBack.label ?? 'Quay lại'}
             aria-label={headerBack.ariaLabel ?? headerBack.label ?? 'Quay lại'}
-            className="relative z-10 inline-flex min-w-0 items-center gap-1.5 rounded-[12px] px-1.5 py-1 text-slate-600 transition-colors hover:bg-canvas hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2"
+            className="relative z-10 inline-flex min-w-0 items-center gap-1.5 rounded-[12px] px-1.5 py-1 text-slate-600 transition-colors hover:bg-chrome-nav-hover hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2 focus-visible:ring-offset-chrome-header"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
             <span className="truncate text-sm font-medium">{headerBack.label ?? 'Quay lại'}</span>
@@ -54,7 +54,7 @@ export function AppHeader({ onMenu }: { onMenu: () => void }) {
       <div className="relative shrink-0" ref={menuRef}>
         <button
           type="button"
-          className="flex items-center gap-2 rounded-[12px] px-1.5 py-1 hover:bg-canvas"
+          className="flex items-center gap-2 rounded-[12px] px-1.5 py-1 hover:bg-chrome-nav-hover"
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => setOpen((value) => !value)}

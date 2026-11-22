@@ -16,8 +16,14 @@
   --color-danger: #dc2626;
   --color-sidebar: #ffffff;
   --color-sidebar-muted: #64748b;
-  /* Vùng main sau header — Light Admin; sidebar/header giữ trắng */
+  /* Light Admin + điểm nhấn xanh lá nhẹ (chỉ chrome layout) */
   --color-content-main: #f1f4f8;
+  --color-chrome-border: #dce5df;
+  --color-chrome-sidebar: #f8faf9;
+  --color-chrome-header: #f1f6f2;
+  --color-chrome-nav-active: #e2f3e8;
+  --color-chrome-nav-active-text: #166534;
+  --color-chrome-nav-hover: #ecf6f0;
   --radius-control: 10px;
   --radius-card: 14px;
   --radius-sheet: 20px;
