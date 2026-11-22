@@ -5,6 +5,7 @@ import { useVideoJob } from '@/features/video/hooks'
 import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
 import type { ScriptScene, VideoJobStatus } from '@/types/api'
 import { Clapperboard, Download, ExternalLink } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { renderScriptVideo } from './api'
@@ -19,6 +20,7 @@ type Props = {
 }
 
 export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onError, onSuccess }: Props) {
+  const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const jobQuery = useVideoJob(activeJobId ?? undefined)
@@ -64,6 +66,13 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [activeJobId, job?.status, job, onError])
+
+  useEffect(() => {
+    if (job?.status === 'PREVIEW_READY') {
+      void queryClient.invalidateQueries({ queryKey: ['scripts'] })
+      void queryClient.invalidateQueries({ queryKey: ['video-jobs'] })
+    }
+  }, [job?.status, queryClient])
 
   const startRender = async () => {
     if (!readiness.ok) {

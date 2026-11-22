@@ -16,15 +16,20 @@ import { useToast } from '@/components/ui/Toast'
 import { formatBytes, formatDateTime, formatDurationLabel } from '@/lib/format'
 import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
 import type { FootageAsset, VideoJob } from '@/types/api'
-import { Clapperboard, Film, Plus, Trash2, Upload } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { DEFAULT_VIDEO_VOICE } from './api'
+import { Clapperboard, Download, Eye, Film, Plus, Trash2, Upload } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useScript } from '@/features/scripts/hooks'
+import { videoJobDisplayTitle, videoJobIdeaTitle, videoJobScriptTitle } from './video-job-label'
+import { DEFAULT_VIDEO_VOICE, fetchVideoOutputBlob } from './api'
 import { useFootage, useFootageMutations, useVideoJobMutations, useVideoJobs } from './hooks'
 
 export function VideoPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const scriptIdFilter = searchParams.get('scriptId') ?? ''
+  const filteredScript = useScript(scriptIdFilter || undefined)
   const [jobPage, setJobPage] = useState(1)
   const [footagePage, setFootagePage] = useState(1)
   const [footageSearch, setFootageSearch] = useState('')
@@ -38,7 +43,24 @@ export function VideoPage() {
   const [narration, setNarration] = useState('')
   const [pendingDelete, setPendingDelete] = useState<FootageAsset | null>(null)
 
-  const jobQuery = { page: jobPage, limit: 10, sort: 'createdAt', order: 'desc' as const }
+  const jobQuery = {
+    page: jobPage,
+    limit: 10,
+    sort: 'createdAt',
+    order: 'desc' as const,
+    scriptId: scriptIdFilter || undefined,
+  }
+
+  const clearScriptFilter = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('scriptId')
+    setSearchParams(next, { replace: true })
+    setJobPage(1)
+  }
+
+  useEffect(() => {
+    setJobPage(1)
+  }, [scriptIdFilter])
   const footageQuery = {
     page: footagePage,
     limit: 10,
@@ -268,6 +290,19 @@ export function VideoPage() {
 
       <Card>
         <CardToolbar>
+          {scriptIdFilter ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm">
+              <p className="text-muted">
+                Lọc theo kịch bản:{' '}
+                <span className="font-medium text-foreground">
+                  {filteredScript.data?.title ?? scriptIdFilter}
+                </span>
+              </p>
+              <Button variant="ghost" size="sm" onClick={clearScriptFilter}>
+                Bỏ lọc kịch bản
+              </Button>
+            </div>
+          ) : null}
           <FilterBar>
             <p className="text-sm text-muted">Video job theo tài khoản đang đăng nhập.</p>
           </FilterBar>
@@ -291,32 +326,57 @@ export function VideoPage() {
             onRowClick={(row) => navigate(`/video/${row.id}`)}
             columns={[
               {
-                key: 'originalName',
-                header: 'Clip',
+                key: 'title',
+                header: 'Tên video',
                 className: 'max-w-xs',
                 render: (row: VideoJob) => (
-                  <span className="block truncate" title={row.footage?.originalName || 'Clip'}>
-                    {row.footage?.originalName || 'Clip'}
+                  <span className="block truncate font-medium text-ink" title={videoJobDisplayTitle(row)}>
+                    {videoJobDisplayTitle(row)}
                   </span>
                 ),
+              },
+              {
+                key: 'idea',
+                header: 'Chủ đề gốc',
+                className: 'max-w-[10rem]',
+                render: (row: VideoJob) => {
+                  const title = videoJobIdeaTitle(row)
+                  if (!title || !row.script?.idea?.id) return <span className="text-muted">—</span>
+                  return (
+                    <Link
+                      to="/ideas"
+                      className="block truncate text-accent hover:underline"
+                      title={title}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {title}
+                    </Link>
+                  )
+                },
+              },
+              {
+                key: 'script',
+                header: 'Kịch bản nguồn',
+                className: 'max-w-[10rem]',
+                render: (row: VideoJob) => {
+                  const title = videoJobScriptTitle(row)
+                  if (!title || !row.script?.id) return <span className="text-muted">—</span>
+                  return (
+                    <Link
+                      to={`/scripts/${row.script.id}`}
+                      className="block truncate text-accent hover:underline"
+                      title={title}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {title}
+                    </Link>
+                  )
+                },
               },
               {
                 key: 'status',
                 header: 'Trạng thái',
                 render: (row) => <StatusBadge value={row.status} label={VIDEO_JOB_STATUS_LABEL[row.status]} />,
-              },
-              {
-                key: 'narration',
-                header: 'Lời thoại',
-                className: 'max-w-xs',
-                render: (row) =>
-                  row.narration?.trim() ? (
-                    <span className="block truncate" title={row.narration}>
-                      {row.narration}
-                    </span>
-                  ) : (
-                    '—'
-                  ),
               },
               {
                 key: 'createdAt',
@@ -325,14 +385,43 @@ export function VideoPage() {
                 render: (row) => formatDateTime(row.createdAt),
               },
               {
-                key: 'lastError',
-                header: 'Lỗi',
-                render: (row) =>
-                  row.status === 'FAILED' && row.lastError ? (
-                    <span className="line-clamp-2 text-[#DC2626]">{row.lastError}</span>
-                  ) : (
-                    '—'
-                  ),
+                key: 'actions',
+                header: '',
+                render: (row: VideoJob) => (
+                  <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Eye className="h-4 w-4" />}
+                      onClick={() => navigate(`/video/${row.id}`)}
+                    >
+                      Xem
+                    </Button>
+                    {row.status === 'PREVIEW_READY' ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Download className="h-4 w-4" />}
+                        onClick={() =>
+                          void fetchVideoOutputBlob(row.id)
+                            .then((blob) => {
+                              const url = URL.createObjectURL(blob)
+                              const link = document.createElement('a')
+                              link.href = url
+                              link.download = `${videoJobDisplayTitle(row)}.mp4`
+                              link.click()
+                              URL.revokeObjectURL(url)
+                            })
+                            .catch((caught) => {
+                              toast.error(caught instanceof Error ? caught.message : 'Không tải được MP4')
+                            })
+                        }
+                      >
+                        Tải MP4
+                      </Button>
+                    ) : null}
+                  </div>
+                ),
               },
             ]}
           />

@@ -113,6 +113,8 @@ export interface Script {
   createdAt: string
   updatedAt: string
   scenes?: ScriptScene[]
+  videoCount?: number
+  linkedVideoId?: string | null
 }
 
 export const POST_PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'] as const
@@ -258,7 +260,12 @@ export interface VideoJob {
   createdAt: string
   updatedAt: string
   footage?: FootageAsset | null
-  script?: Pick<Script, 'id' | 'title'> | null
+  script?: {
+    id: string
+    title: string
+    ideaId: string | null
+    idea?: { id: string; title: string } | null
+  } | null
   scriptRenderMeta?: {
     totalDurationMs: number
     extendedScenes: number[]

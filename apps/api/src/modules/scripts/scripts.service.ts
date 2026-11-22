@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common'
-import { Prisma, ScriptProductionMode, ScriptStatus } from '@prisma/client'
+import { Prisma, ScriptProductionMode, ScriptStatus, VideoJobStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { rethrowUnique } from '../../common/prisma-errors'
 import fs from 'node:fs/promises'
@@ -54,6 +54,7 @@ const scriptDetailInclude = {
   sourceFootage: footageEmbed,
 }
 const AI_DRAFT_NOTE = 'Bản nháp AI. Hãy kiểm tra lời thoại trước khi dựng video.'
+const COMPLETED_VIDEO_STATUS = VideoJobStatus.PREVIEW_READY
 
 @Injectable()
 export class ScriptsService {
@@ -93,7 +94,9 @@ export class ScriptsService {
       }),
       this.prisma.script.count({ where }),
     ])
-    return paginated(data.map(mapScriptRow), total, page, limit)
+    const mapped = data.map(mapScriptRow)
+    const enriched = await this.attachVideoCounts(userId, mapped)
+    return paginated(enriched, total, page, limit)
   }
 
   async get(userId: string, id: string) {
@@ -102,7 +105,8 @@ export class ScriptsService {
       include: scriptDetailInclude,
     })
     if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
-    return mapScriptRow(row)
+    const [enriched] = await this.attachVideoCounts(userId, [mapScriptRow(row)])
+    return enriched
   }
 
   async create(userId: string, dto: CreateScriptDto) {
@@ -478,6 +482,36 @@ export class ScriptsService {
       throw new BadRequestException('Chế độ AI tự tạo không gắn clip nguồn.')
     }
     return { productionMode, sourceFootageId: null }
+  }
+
+  private async attachVideoCounts<T extends { id: string }>(userId: string, rows: T[]) {
+    if (rows.length === 0) return rows
+    const scriptIds = rows.map((row) => row.id)
+    const jobs = await this.prisma.videoJob.findMany({
+      where: {
+        userId,
+        scriptId: { in: scriptIds },
+        status: COMPLETED_VIDEO_STATUS,
+      },
+      select: { id: true, scriptId: true },
+      orderBy: { createdAt: 'desc' },
+    })
+    const byScript = new Map<string, string[]>()
+    for (const job of jobs) {
+      if (!job.scriptId) continue
+      const bucket = byScript.get(job.scriptId) ?? []
+      bucket.push(job.id)
+      byScript.set(job.scriptId, bucket)
+    }
+    return rows.map((row) => {
+      const linked = byScript.get(row.id) ?? []
+      const videoCount = linked.length
+      return {
+        ...row,
+        videoCount,
+        linkedVideoId: videoCount === 1 ? linked[0]! : null,
+      }
+    })
   }
 
   private async ownedIdeaId(userId: string, ideaId?: string | null) {

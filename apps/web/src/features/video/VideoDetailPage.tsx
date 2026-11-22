@@ -110,6 +110,18 @@ export function VideoDetailPage() {
             <Info label="Thời lượng" value={durationLabel} />
             <Info label="Tạo lúc" value={formatDateTime(data.createdAt)} />
             <Info label="Clip nguồn" value={sourceName} truncate />
+            {data.script?.id ? (
+              <ButtonRowLink label="Kịch bản nguồn" to={`/scripts/${data.script.id}`} text={data.script.title} />
+            ) : (
+              <Info label="Kịch bản nguồn" value="—" />
+            )}
+            {data.script?.idea?.id ? (
+              <ButtonRowLink label="Chủ đề gốc" to="/ideas" text={data.script.idea.title} />
+            ) : data.script?.ideaId ? (
+              <Info label="Chủ đề gốc" value="Chủ đề không còn hoặc đã tách liên kết" />
+            ) : (
+              <Info label="Chủ đề gốc" value="—" />
+            )}
             {data.footage?.width ? (
               <Info label="Độ phân giải nguồn" value={`${data.footage.width}×${data.footage.height}`} />
             ) : null}
@@ -135,6 +147,17 @@ export function VideoDetailPage() {
           </CardBody>
         </Card>
       </div>
+    </div>
+  )
+}
+
+function ButtonRowLink({ label, to, text }: { label: string; to: string; text: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <Link to={to} className="mt-1 inline-block truncate text-sm font-medium text-accent hover:underline" title={text}>
+        {text}
+      </Link>
     </div>
   )
 }

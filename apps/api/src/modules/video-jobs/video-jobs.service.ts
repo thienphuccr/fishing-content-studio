@@ -53,7 +53,14 @@ const workerId = `video-worker-${process.pid}`
 
 const jobInclude = {
   footage: true,
-  script: { select: { id: true, title: true } },
+  script: {
+    select: {
+      id: true,
+      title: true,
+      ideaId: true,
+      idea: { select: { id: true, title: true } },
+    },
+  },
 } as const
 
 @Injectable()

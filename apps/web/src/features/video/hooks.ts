@@ -36,6 +36,7 @@ export function useVideoJobMutations() {
       mutationFn: createVideoJob,
       onSuccess: (job) => {
         void client.invalidateQueries({ queryKey: ['video-jobs'] })
+        void client.invalidateQueries({ queryKey: ['scripts'] })
         void client.invalidateQueries({ queryKey: ['footage'] })
         void client.invalidateQueries({ queryKey: queryKeys.videoJob(job.id) })
       },
