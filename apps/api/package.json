@@ -3,8 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev": "nest start --watch --preserveWatchOutput",
-    "build": "nest build",
+    "dev": "npm run build -w @fcs/shared && nest start --watch --preserveWatchOutput",
+    "build": "npm run build -w @fcs/shared && nest build",
+    "pretest": "npm run build -w @fcs/shared",
     "start": "node dist/main.js",
     "lint": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"

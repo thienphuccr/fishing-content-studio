@@ -12,6 +12,7 @@ import { FootageModule } from './modules/footage/footage.module'
 import { ImageGenerationModule } from './modules/image-generation/image-generation.module'
 import { VideoJobsModule } from './modules/video-jobs/video-jobs.module'
 import { WorkspaceModule } from './modules/workspace/workspace.module'
+import { HealthModule } from './modules/health/health.module'
 import { LlmModule } from './modules/llm/llm.module'
 import { PrismaModule } from './database/prisma.module'
 
@@ -32,6 +33,7 @@ import { PrismaModule } from './database/prisma.module'
     VideoJobsModule,
     WorkspaceModule,
     LlmModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

@@ -135,11 +135,17 @@ Script status: `DRAFT|REVIEW|APPROVED|ARCHIVED`.
 
 `productionMode`: `AI_GENERATED` (default) | `FROM_FOOTAGE`. Optional `sourceFootageId` — required when creating with `FROM_FOOTAGE` (must own the clip). `GET` responses embed `sourceFootage` metadata when present. `POST /scripts/generate-draft` always creates `AI_GENERATED` scripts with no source clip. Khi có `ideaId`, API đọc pillar từ `notes` (`contentPillar=`) hoặc category không mơ hồ — truyền vào LLM (5 pillar: `FISHING`, `FISH_FARMING`, `FISH_CARE`, `FISHING_GEAR`, `FISH_DISCOVERY`).
 
+### Health
+
+- `GET /health` — không cần JWT; `{ "ok": true, "service": "fcs-api" }`.
+
 ### LLM (read-only config)
 
 - `GET /llm/config` (JWT) — `{ provider, providerLabel, model|null, timeoutMs }`. Không trả API key.
 
 `LLM_PROVIDER`: `fake` | `gemini`. `GEMINI_MODEL`, `LLM_TIMEOUT_MS` (khuyến nghị 45000–60000 cho kịch bản dài). JSON mode + Zod; lỗi 429/503/timeout → message tiếng Việt, user tự thử lại.
+
+**Smoke live (opt-in):** `GEMINI_LIVE_SMOKE=1 LLM_ALLOW_GEMINI=1 npm run test -w @fcs/api -- test/gemini-live-smoke.spec.ts` — tối đa 2 lần gọi Gemini; report `storage/gemini-live-smoke-report.json` (gitignored).
 
 ## Script scenes
 
