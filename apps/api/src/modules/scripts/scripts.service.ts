@@ -33,6 +33,7 @@ import {
 import { formatVisualBibleBlock } from '../llm/llm-visual'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
 import { DEFAULT_TTS_VOICE } from '../tts/tts.types'
+import { syncIdeaAfterMarkPublished, syncIdeaAfterScriptCreated } from '../ideas/idea-status-sync'
 import { CreateScriptDto, CreateScriptSceneDto } from './dto/create-script.dto'
 import { GenerateDraftDto } from './dto/generate-draft.dto'
 import { SCRIPT_SORT_FIELDS, QueryScriptDto } from './dto/query-script.dto'
@@ -129,35 +130,39 @@ export class ScriptsService {
       sourceFootageId: dto.sourceFootageId,
     })
     try {
-      const created = await this.prisma.script.create({
-        data: {
-          userId,
-          ideaId,
-          title: dto.title.trim(),
-          hook: dto.hook ?? '',
-          introduction: dto.introduction ?? '',
-          mainContent: dto.mainContent ?? '',
-          conclusion: dto.conclusion ?? '',
-          caption: dto.caption ?? '',
-          hashtags: dto.hashtags ?? [],
-          estimatedDuration: dto.estimatedDuration ?? 0,
-          voiceStyle: dto.voiceStyle ?? '',
-          status: dto.status,
-          productionMode: production.productionMode,
-          sourceFootageId: production.sourceFootageId,
-          scenes: {
-            create: (dto.scenes ?? []).map((scene, index) => ({
-              sceneOrder: scene.sceneOrder ?? index + 1,
-              duration: scene.duration ?? 0,
-              narration: scene.narration ?? '',
-              visualDescription: scene.visualDescription ?? '',
-              imagePromptEn: scene.imagePromptEn ?? '',
-              screenText: scene.screenText ?? '',
-              transition: scene.transition ?? '',
-            })),
+      const created = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.script.create({
+          data: {
+            userId,
+            ideaId,
+            title: dto.title.trim(),
+            hook: dto.hook ?? '',
+            introduction: dto.introduction ?? '',
+            mainContent: dto.mainContent ?? '',
+            conclusion: dto.conclusion ?? '',
+            caption: dto.caption ?? '',
+            hashtags: dto.hashtags ?? [],
+            estimatedDuration: dto.estimatedDuration ?? 0,
+            voiceStyle: dto.voiceStyle ?? '',
+            status: dto.status,
+            productionMode: production.productionMode,
+            sourceFootageId: production.sourceFootageId,
+            scenes: {
+              create: (dto.scenes ?? []).map((scene, index) => ({
+                sceneOrder: scene.sceneOrder ?? index + 1,
+                duration: scene.duration ?? 0,
+                narration: scene.narration ?? '',
+                visualDescription: scene.visualDescription ?? '',
+                imagePromptEn: scene.imagePromptEn ?? '',
+                screenText: scene.screenText ?? '',
+                transition: scene.transition ?? '',
+              })),
+            },
           },
-        },
-        include: scriptDetailInclude,
+          include: scriptDetailInclude,
+        })
+        if (ideaId) await syncIdeaAfterScriptCreated(tx, userId, ideaId)
+        return row
       })
       return mapScriptRow(created)
     } catch (error) {
@@ -213,7 +218,10 @@ export class ScriptsService {
     const postUrl = normalizeTiktokUrl(dto.tiktokUrl)
 
     if (row.status === ScriptStatus.PUBLISHED) {
-      await this.upsertTikTokPublishPost(userId, id, row.title, publishedAt, postUrl)
+      await this.prisma.$transaction(async (tx) => {
+        await this.upsertTikTokPublishPostTx(tx, userId, id, row.title, publishedAt, postUrl)
+        if (row.ideaId) await syncIdeaAfterMarkPublished(tx, userId, row.ideaId)
+      })
       return this.get(userId, id)
     }
     if (row.status !== ScriptStatus.APPROVED) {
@@ -223,6 +231,7 @@ export class ScriptsService {
     await this.prisma.$transaction(async (tx) => {
       await this.upsertTikTokPublishPostTx(tx, userId, id, row.title, publishedAt, postUrl)
       await tx.script.update({ where: { id }, data: { status: ScriptStatus.PUBLISHED } })
+      if (row.ideaId) await syncIdeaAfterMarkPublished(tx, userId, row.ideaId)
     })
     return this.get(userId, id)
   }
@@ -516,6 +525,7 @@ export class ScriptsService {
         },
         include: scriptDetailInclude,
       })
+      if (ideaId) await syncIdeaAfterScriptCreated(tx, userId, ideaId)
       if (process.env.FAKE_LLM_FAIL === 'persist') {
         throw new Error('forced persist failure')
       }

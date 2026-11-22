@@ -14,7 +14,7 @@ loadEnv({ path: '../../.env' })
 const PASSWORD = 'PubSync8910!'
 const USER = 'pub-sync@fishinglab.test'
 
-type IdeaRow = { id: string; scriptCount: number; publishedScriptCount: number }
+type IdeaRow = { id: string; status: string; scriptCount: number; publishedScriptCount: number }
 type VideoRow = {
   id: string
   script?: {
@@ -69,6 +69,7 @@ describe('Idea and Video publish sync with Script PUBLISHED', () => {
     const ideaBefore = (await json('GET', `/ideas/${idea.id}`)) as IdeaRow
     expect(ideaBefore.scriptCount).toBe(2)
     expect(ideaBefore.publishedScriptCount).toBe(0)
+    expect(ideaBefore.status).toBe('IN_PRODUCTION')
 
     const publishedAt = '2026-11-21T08:00:00.000Z'
     const tiktokUrl = 'https://www.tiktok.com/@demo/video/sync'
@@ -80,6 +81,7 @@ describe('Idea and Video publish sync with Script PUBLISHED', () => {
 
     const ideaMid = (await json('GET', `/ideas/${idea.id}`)) as IdeaRow
     expect(ideaMid.publishedScriptCount).toBe(1)
+    expect(ideaMid.status).toBe('COMPLETED')
 
     const job = await prisma.videoJob.create({
       data: {
