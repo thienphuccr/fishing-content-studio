@@ -32,7 +32,7 @@ import {
 } from '@fcs/shared'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useScriptMutations, useScripts } from './hooks'
 import { ScriptTableActions } from './ScriptTableActions'
 import { scriptFormSchema, type ScriptFormValues } from './schema'
@@ -40,6 +40,8 @@ import { scriptFormSchema, type ScriptFormValues } from './schema'
 export function ScriptsPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const location = useLocation()
+  const scriptsListReturn = `${location.pathname}${location.search}`
   const [searchParams, setSearchParams] = useSearchParams()
   const ideaIdFilter = searchParams.get('ideaId') ?? ''
   const [page, setPage] = useState(1)
@@ -150,7 +152,7 @@ export function ScriptsPage() {
         const created = await mutations.create.mutateAsync(toPayload(values))
         toast.success('Đã tạo kịch bản')
         setEditing(null)
-        navigate(`/scripts/${created.id}`)
+        navigate(`/scripts/${created.id}`, { state: { scriptsListReturn } })
         return
       }
       if (editing) {
@@ -263,7 +265,7 @@ export function ScriptsPage() {
             }
             setPage(1)
           }}
-          onRowClick={(row) => navigate(`/scripts/${row.id}`)}
+          onRowClick={(row) => navigate(`/scripts/${row.id}`, { state: { scriptsListReturn } })}
           columns={[
             {
               key: 'productionMode',
@@ -462,7 +464,7 @@ export function ScriptsPage() {
                 toast.success('Đã tạo bản nháp kịch bản')
                 setAiDraftError('')
                 setAiOpen(false)
-                navigate(`/scripts/${script.id}`)
+                navigate(`/scripts/${script.id}`, { state: { scriptsListReturn } })
               })
               .catch((caught: unknown) => {
                 const message = caught instanceof Error ? caught.message : 'Không tạo được bản nháp'
@@ -486,7 +488,7 @@ export function ScriptsPage() {
             .then((script) => {
               toast.success('Đã tạo khung kịch bản từ tư liệu')
               setAiOpen(false)
-              navigate(`/scripts/${script.id}`)
+              navigate(`/scripts/${script.id}`, { state: { scriptsListReturn } })
             })
             .catch((caught: unknown) => {
               toast.error(caught instanceof Error ? caught.message : 'Không tạo được kịch bản')

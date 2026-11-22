@@ -34,7 +34,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import type { ScriptStatus } from '@/types/api'
 import { SceneFootageDialog } from './SceneFootageDialog'
 import { SceneGeneratedImagePreview } from './SceneGeneratedImagePreview'
 import { SceneImageGallery } from './SceneImageGallery'
@@ -50,8 +51,12 @@ import { copyTextToClipboard, formatScriptForChatGptCopy } from './chatgpt-scrip
 import { formatTikTokPostCopy } from './tiktok-post'
 import { SCRIPT_PUBLISH_TIME_TOOLTIP, ScriptTimestampLine } from './script-timestamps'
 
+const COVER_MANAGE_STATUSES: ScriptStatus[] = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED']
+const PUBLISH_STATUSES: ScriptStatus[] = ['APPROVED', 'PUBLISHED']
+
 export function ScriptDetailPage() {
   const { id } = useParams()
+  const location = useLocation()
   const toast = useToast()
   const { data, isLoading, isError, error, refetch } = useScript(id)
   const mutations = useScriptMutations()
@@ -93,6 +98,15 @@ export function ScriptDetailPage() {
   }
 
   const scenes = [...(data.scenes ?? [])].sort((a, b) => a.sceneOrder - b.sceneOrder)
+  const scriptsListReturn =
+    location.state &&
+    typeof location.state === 'object' &&
+    'scriptsListReturn' in location.state &&
+    typeof (location.state as { scriptsListReturn?: string }).scriptsListReturn === 'string'
+      ? (location.state as { scriptsListReturn: string }).scriptsListReturn
+      : '/scripts'
+  const canManageCover = COVER_MANAGE_STATUSES.includes(data.status)
+  const canPublish = PUBLISH_STATUSES.includes(data.status)
 
   const openCreate = () => {
     form.reset(emptyScene())
@@ -239,6 +253,13 @@ export function ScriptDetailPage() {
   return (
     <div className="space-y-4">
       <div className="ui-surface p-4 sm:p-5">
+        <Link
+          to={scriptsListReturn}
+          className="mb-3 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
+          Quay lại danh sách
+        </Link>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -288,11 +309,6 @@ export function ScriptDetailPage() {
             >
               Copy cho ChatGPT
             </Button>
-            <Link to="/scripts">
-              <Button variant="outline" icon={<ArrowLeft className="h-4 w-4" />}>
-                Danh sách
-              </Button>
-            </Link>
             <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
               Thêm cảnh
             </Button>
@@ -324,7 +340,7 @@ export function ScriptDetailPage() {
           onSuccess={(message) => toast.success(message)}
         />
 
-      {data.status === 'APPROVED' || data.status === 'PUBLISHED' ? (
+      {canManageCover ? (
         <div className="ui-surface p-4 text-sm sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -344,27 +360,35 @@ export function ScriptDetailPage() {
                 </button>
               ) : null}
               <div className="min-w-0">
-                <p className="font-medium text-ink">Đăng TikTok thủ công</p>
-                {data.status === 'PUBLISHED' && data.publishInfo?.publishedAt ? (
-                  <p className="mt-1 text-muted" title={SCRIPT_PUBLISH_TIME_TOOLTIP}>
-                    <ScriptTimestampLine label="Xác nhận đã đăng lúc" iso={data.publishInfo.publishedAt} />
-                    {data.publishInfo.tiktokUrl ? (
-                      <>
-                        {' · '}
-                        <a
-                          href={data.publishInfo.tiktokUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-700 hover:text-indigo-800 hover:underline"
-                        >
-                          Link TikTok
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      </>
-                    ) : null}
-                  </p>
+                <p className="font-medium text-ink">
+                  {canPublish ? 'Đăng TikTok thủ công' : 'Ảnh bìa TikTok'}
+                </p>
+                {canPublish ? (
+                  data.status === 'PUBLISHED' && data.publishInfo?.publishedAt ? (
+                    <p className="mt-1 text-muted" title={SCRIPT_PUBLISH_TIME_TOOLTIP}>
+                      <ScriptTimestampLine label="Xác nhận đã đăng lúc" iso={data.publishInfo.publishedAt} />
+                      {data.publishInfo.tiktokUrl ? (
+                        <>
+                          {' · '}
+                          <a
+                            href={data.publishInfo.tiktokUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-indigo-700 hover:text-indigo-800 hover:underline"
+                          >
+                            Link TikTok
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
+                  )
                 ) : (
-                  <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
+                  <p className="mt-1 text-muted">
+                    Có thể thêm ảnh bìa 9:16 trước khi duyệt kịch bản. Upload không đổi trạng thái kịch bản.
+                  </p>
                 )}
               </div>
             </div>
@@ -378,21 +402,23 @@ export function ScriptDetailPage() {
               >
                 Ảnh bìa
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={data.status === 'PUBLISHED' ? 'outline' : 'primary'}
-                icon={<Send className="h-4 w-4" />}
-                onClick={() => setPublishOpen(true)}
-              >
-                {data.status === 'PUBLISHED' ? 'Cập nhật thông tin đăng' : 'Đánh dấu đã đăng'}
-              </Button>
+              {canPublish ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={data.status === 'PUBLISHED' ? 'outline' : 'primary'}
+                  icon={<Send className="h-4 w-4" />}
+                  onClick={() => setPublishOpen(true)}
+                >
+                  {data.status === 'PUBLISHED' ? 'Cập nhật thông tin đăng' : 'Đánh dấu đã đăng'}
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
       ) : (
         <div className="ui-surface hidden p-4 text-sm text-muted xl:block sm:p-5">
-          Đánh dấu đăng TikTok và ảnh bìa có sẵn khi kịch bản ở trạng thái Đã duyệt.
+          Kịch bản đã lưu trữ — không chỉnh ảnh bìa hoặc đánh dấu đăng.
         </div>
       )}
       </div>

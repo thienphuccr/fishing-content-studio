@@ -122,8 +122,16 @@ export class ScriptTikTokCoverService {
   }
 
   private assertCanManageCover(status: ScriptStatus) {
-    if (status !== ScriptStatus.APPROVED && status !== ScriptStatus.PUBLISHED) {
-      throw new BadRequestException('Chỉ kịch bản đã duyệt hoặc đã đăng mới quản lý ảnh bìa TikTok.')
+    const allowed = [
+      ScriptStatus.DRAFT,
+      ScriptStatus.REVIEW,
+      ScriptStatus.APPROVED,
+      ScriptStatus.PUBLISHED,
+    ] as const
+    if (!allowed.includes(status as (typeof allowed)[number])) {
+      throw new BadRequestException(
+        'Chỉ quản lý ảnh bìa TikTok khi kịch bản ở trạng thái Nháp, Đang xem xét, Đã duyệt hoặc Đã đăng.',
+      )
     }
   }
 

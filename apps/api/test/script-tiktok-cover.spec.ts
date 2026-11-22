@@ -85,15 +85,27 @@ describe('Script TikTok cover', () => {
       scenes: [{ duration: 3, narration: 'x' }],
     })) as ScriptRow
 
+    const draftPng = createFakePng(200, 200, 'd')
     const draftUpload = await uploadCover(
       script.id,
       tokenA,
-      new Blob([new Uint8Array(createFakePng(200, 200, 'd'))], { type: 'image/png' }),
+      new Blob([new Uint8Array(draftPng)], { type: 'image/png' }),
       'draft.png',
     )
-    expect(draftUpload.status).toBe(400)
+    expect(draftUpload.status).toBe(201)
+    let detailDraft = (await json('GET', `/scripts/${script.id}`, tokenA)) as ScriptRow
+    expect(detailDraft.status).toBe('DRAFT')
+    expect(detailDraft.tiktokCover?.width).toBe(1080)
 
     await json('PATCH', `/scripts/${script.id}`, tokenA, { status: 'REVIEW' })
+    const reviewUpload = await uploadCover(
+      script.id,
+      tokenA,
+      new Blob([new Uint8Array(createFakePng(240, 240, 'r'))], { type: 'image/png' }),
+      'review.png',
+    )
+    expect(reviewUpload.status).toBe(201)
+
     await json('PATCH', `/scripts/${script.id}`, tokenA, { status: 'APPROVED' })
 
     const bad = await uploadCover(script.id, tokenA, new Blob(['x'], { type: 'image/png' }), 'bad.png')
@@ -149,6 +161,24 @@ describe('Script TikTok cover', () => {
     expect(after.tiktokCover).toBeNull()
 
     await expect(fs.stat(scriptCoverFile(userIdA, script.id, 'cover.png'))).rejects.toThrow()
+  })
+
+  it('rejects cover upload when script is ARCHIVED', async () => {
+    if (!hasFfmpeg) return
+
+    const script = (await json('POST', '/scripts', tokenA, {
+      title: 'Cover archived',
+      scenes: [{ duration: 2, narration: 'a' }],
+    })) as ScriptRow
+    await json('PATCH', `/scripts/${script.id}`, tokenA, { status: 'ARCHIVED' })
+
+    const res = await uploadCover(
+      script.id,
+      tokenA,
+      new Blob([new Uint8Array(createFakePng(100, 100, 'x'))], { type: 'image/png' }),
+      'x.png',
+    )
+    expect(res.status).toBe(400)
   })
 
   async function login(email: string) {
