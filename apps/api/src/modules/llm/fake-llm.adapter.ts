@@ -52,7 +52,7 @@ export class FakeLlmAdapter implements LlmAdapter {
         hook: 'Hook ngắn',
         cta: 'Theo dõi để xem clip tiếp.',
         caption: 'Clip thử.',
-        hashtags: ['#cauca'],
+        hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
         scenes: [
           { narration: 'Cảnh một.', visualDescription: 'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.', screenText: '' },
           { narration: 'Cảnh hai.', visualDescription: 'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.', screenText: '' },
@@ -66,7 +66,7 @@ export class FakeLlmAdapter implements LlmAdapter {
         hook: 'Hook',
         cta: 'CTA',
         caption: 'Caption',
-        hashtags: ['#cauca'],
+        hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
         scenes: Array.from({ length: 6 }, (_, i) => ({
           narration: long,
           visualDescription:
@@ -103,14 +103,14 @@ function trimTitle(title: string) {
 
 function hashtagsForPillar(pillar: ReturnType<typeof resolvePillar>) {
   const common = ['#cauca', '#fishingvietnam']
-  const extra: Record<string, string> = {
-    FISHING: '#caudem',
-    FISH_FARMING: '#nuoica',
-    FISH_CARE: '#cacao',
-    FISHING_GEAR: '#reviewcau',
-    FISH_DISCOVERY: '#loaica',
+  const extra: Record<string, string[]> = {
+    FISHING: ['#caudem', '#meocau'],
+    FISH_FARMING: ['#nuoica', '#aoca'],
+    FISH_CARE: ['#cacao', '#bebenuoc'],
+    FISHING_GEAR: ['#reviewcau', '#docau'],
+    FISH_DISCOVERY: ['#loaica', '#khampha'],
   }
-  return [...common, extra[pillar] || '#fishing'].slice(0, 6)
+  return [...common, ...(extra[pillar] || ['#fishing'])].slice(0, 5)
 }
 
 export type { IdeaSuggestionDto }

@@ -26,7 +26,7 @@ export class GenerateDraftDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(4)
+  @Min(3)
   @Max(15)
   maxScenes?: number
 

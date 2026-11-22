@@ -8,7 +8,11 @@ import {
   TARGET_DRAFT_DURATION_MIN,
   type LlmDraft,
 } from './llm.types'
+import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { formatSceneVisualDescription, hasStructuredVisual } from './llm-visual'
+
+const MIN_TIKTOK_HASHTAGS = 3
+const MAX_TIKTOK_HASHTAGS = 5
 
 const structuredVisualSchema = z.object({
   subject: z.string().trim().min(4),
@@ -71,7 +75,7 @@ export const llmDraftSchema = z
     hook: z.string().trim().min(1).max(120),
     cta: z.string().trim().min(1).max(160),
     caption: z.string().trim().min(1).max(2000),
-    hashtags: z.array(z.string().trim().min(1).max(40)).min(1).max(12),
+    hashtags: z.array(z.string().trim().min(1).max(40)).min(MIN_TIKTOK_HASHTAGS).max(MAX_TIKTOK_HASHTAGS),
     sharedVisualContext: sharedVisualSchema,
     scenes: z.array(llmDraftSceneSchema).min(MIN_DRAFT_SCENES).max(MAX_DRAFT_SCENES),
   })
@@ -142,6 +146,7 @@ export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
   }
   const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
   validateDraftAgainstPlan(parsed.data, ctx)
+  validateDraftNarrationQuality(parsed.data)
   return parsed.data
 }
 
@@ -159,13 +164,14 @@ export function totalNarrationChars(draft: { scenes: { narration: string }[] }) 
   return draft.scenes.reduce((sum, scene) => sum + scene.narration.length, 0)
 }
 
+/** Ước lượng thô cho estimatedDuration — không thay thế độ dài TTS thật lúc render. */
 export function estimateDraftDurationSeconds(draft: LlmDraft, targetDurationSec?: number): number {
   const fromScenes = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
   if (fromScenes >= TARGET_DRAFT_DURATION_MIN && fromScenes <= TARGET_DRAFT_DURATION_MAX) {
     return fromScenes
   }
   const chars = totalNarrationChars(draft)
-  const est = Math.round(chars / 13)
+  const est = Math.round(chars / 11)
   const cap = targetDurationSec ?? TARGET_DRAFT_DURATION_MAX
   return Math.min(TARGET_DRAFT_DURATION_MAX, Math.max(TARGET_DRAFT_DURATION_MIN, Math.min(est, cap)))
 }

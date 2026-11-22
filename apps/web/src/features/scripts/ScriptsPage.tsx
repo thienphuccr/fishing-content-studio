@@ -547,7 +547,7 @@ export function ScriptsPage() {
                 <Input
                   id="ai-max-scenes"
                   type="number"
-                  min={4}
+                  min={3}
                   max={15}
                   value={aiMaxScenes}
                   placeholder="Tự động theo thời lượng"
@@ -558,7 +558,7 @@ export function ScriptsPage() {
                       return
                     }
                     const next = Number(raw)
-                    setAiMaxScenes(Number.isFinite(next) ? Math.min(15, Math.max(4, next)) : '')
+                    setAiMaxScenes(Number.isFinite(next) ? Math.min(15, Math.max(3, next)) : '')
                   }}
                 />
               </div>

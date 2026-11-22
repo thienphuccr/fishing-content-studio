@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Film,
+  Copy,
   GripVertical,
   ImagePlus,
   Pencil,
@@ -36,6 +37,7 @@ import { ScriptRenderPanel } from './ScriptRenderPanel'
 import { ScriptVideoHistory } from './ScriptVideoHistory'
 import { useScript, useScriptMutations } from './hooks'
 import { sceneFormSchema, type SceneFormValues } from './schema'
+import { formatTikTokPostCopy } from './tiktok-post'
 
 export function ScriptDetailPage() {
   const { id } = useParams()
@@ -213,6 +215,48 @@ export function ScriptDetailPage() {
       />
 
       <ScriptVideoHistory scriptId={id} scriptTitle={data.title} />
+
+      <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm">
+        <p className="font-medium text-ink">Nội dung đăng TikTok</p>
+        <p className="mt-1 text-muted">Caption và hashtag từ kịch bản — dán thủ công lên TikTok.</p>
+        <div className="mt-2 space-y-2">
+          <div>
+            <p className="text-xs font-medium tracking-wide text-muted uppercase">Caption</p>
+            <p className="mt-1 whitespace-pre-wrap text-ink">
+              {data.caption?.trim() ? data.caption : '(Chưa có caption — thêm trong chỉnh sửa kịch bản.)'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium tracking-wide text-muted uppercase">Hashtag</p>
+            <p className="mt-1 text-ink">
+              {data.hashtags?.length
+                ? data.hashtags.join(' ')
+                : '(Chưa có hashtag — thêm trong chỉnh sửa kịch bản.)'}
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          className="mt-3"
+          size="sm"
+          variant="outline"
+          icon={<Copy className="h-4 w-4" />}
+          disabled={!formatTikTokPostCopy(data.caption ?? '', data.hashtags ?? [])}
+          onClick={() => {
+            const text = formatTikTokPostCopy(data.caption ?? '', data.hashtags ?? [])
+            if (!text) {
+              toast.error('Chưa có caption hoặc hashtag để sao chép.')
+              return
+            }
+            void navigator.clipboard.writeText(text).then(
+              () => toast.success('Đã sao chép caption và hashtag.'),
+              () => toast.error('Không sao chép được — thử chọn thủ công.'),
+            )
+          }}
+        >
+          Sao chép caption + hashtag
+        </Button>
+      </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />

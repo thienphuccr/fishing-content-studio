@@ -63,12 +63,20 @@ const IDEA_POOL: Record<ContentPillar, Array<Omit<IdeaSuggestionDto, 'suggestedC
       targetAudience: 'Người nuôi tự học',
       appealReason: 'Thói quen quản lý, không cam kết lợi nhuận',
     },
+    {
+      pillar: 'FISH_FARMING',
+      title: 'Phân bón bọt quá nhiều trên mặt ao',
+      hook: 'Bọt trắng dầy — đừng cho ăn thêm ngay.',
+      contentAngle: 'Quan sát bọt và nhịp cho sau khi nắng yếu',
+      targetAudience: 'Chủ ao gia đình',
+      appealReason: 'Tránh lãng phị thức ăn và đục nước',
+    },
   ],
   FISH_CARE: [
     {
       pillar: 'FISH_CARE',
-      title: 'Cá bơi lơ đãng — kiểm tra gì trước?',
-      hook: 'Không vội thêm thuốc, xem nước trước.',
+      title: 'Cá bơi chậm buổi sáng — xem nước trước khi can thiệp',
+      hook: 'Thấy cá lờ đừng vội thuốc — soi mặt nước và chỗ thở trước.',
       contentAngle: 'Quan sát hành vi, mặt nước, lọc',
       targetAudience: 'Người nuôi cá cảnh mới',
       appealReason: 'Cảnh báo mềm, không kê đơn',
@@ -95,20 +103,6 @@ const IDEA_POOL: Record<ContentPillar, Array<Omit<IdeaSuggestionDto, 'suggestedC
     },
   ],
 }
-
-const GENERIC_EXTRA_NARRATIONS = [
-  'Giữ nhịp thở đều — tay cầm ổn mới cảm được phản hồi từ mồi hoặc môi trường.',
-  'Quan sát thêm vài giây trước khi đổi mồi hoặc chỉnh độ sâu.',
-  'Ghi nhớ điểm này để lần sau không lặp cùng một sai sót.',
-  'Ánh sáng và góc quay giữ ổn định để người xem theo dõi dễ hơn.',
-  'Chỉ điều chỉnh một yếu tố mỗi lần — đừng đổi hết cùng lúc.',
-  'Dọn dẹp nhanh quanh khu vực làm việc để an toàn và gọn hình.',
-  'So sánh trước và sau thao tác để thấy khác biệt rõ ràng.',
-  'Nếu không chắc, dừng lại quan sát thêm thay vì làm gấp.',
-  'Giữ cùng nhân vật và bối cảnh để mạch video liền mạch.',
-  'Kết cảnh bằng một chi tiết nhỏ dễ nhớ cho người xem.',
-  'Tránh phóng đại — chỉ mô tả những gì có thể thấy trong khung hình.',
-]
 
 const SCRIPT_BLUEPRINTS: Record<ContentPillar, SceneBlueprint[]> = {
   FISHING: [
@@ -378,15 +372,20 @@ export function buildSuggestions(input: {
 
   while (out.length < input.count && guard < 200) {
     guard++
-    const pillar = pillars[idx % pillars.length] as ContentPillar
-    idx++
+    const pillar = pillars[(out.length + idx) % pillars.length] as ContentPillar
     const pool = IDEA_POOL[pillar]
-    const pick = pool[(idx + guard) % pool.length]
-    const variant = out.length > 0 ? ` — góc ${out.length + 1}` : ''
-    const title = `${pick.title}${variant}`
-    const finalKey = normalizeTitleForDedupe(title)
+    const pick = pool[(out.length + guard) % pool.length]!
+    let title = pick.title
+    let finalKey = normalizeTitleForDedupe(title)
+    let variant = 2
+    while (existing.has(finalKey) && variant < 30) {
+      title = `${pick.title} — gợi ý ${variant}`
+      finalKey = normalizeTitleForDedupe(title)
+      variant += 1
+    }
     if (existing.has(finalKey)) continue
     existing.add(finalKey)
+    idx += 1
     out.push({
       ...pick,
       title,
@@ -422,15 +421,16 @@ export function buildScenesForTopic(input: LlmDraftInput): {
 
   const scenes: Array<{ narration: string; visualDescription: string; screenText: string; durationSeconds: number }> =
     []
+  const usedNarration = new Set<string>()
 
   for (let index = 0; index < targetCount; index++) {
-    const row = blueprint[index % blueprint.length]
+    const row = blueprint[index % blueprint.length]!
     const cycle = Math.floor(index / blueprint.length)
     const avoid = row.visual.avoid ?? defaults.avoidBase
     const subject =
-      cycle === 0 ? row.visual.subject : `${row.visual.subject} (góc ${index + 1}, chi tiết bổ sung)`
+      cycle === 0 ? row.visual.subject : `${row.visual.subject}, chi tiết bổ sung bước ${index + 1}`
     const action =
-      cycle === 0 ? row.visual.action : `${row.visual.action}, thể hiện bước ${index + 1} trong chuỗi`
+      cycle === 0 ? row.visual.action : `${row.visual.action}, làm rõ thao tác lần ${cycle + 1}`
     const visual: LlmSceneVisualFields = {
       subject,
       action,
@@ -441,17 +441,22 @@ export function buildScenesForTopic(input: LlmDraftInput): {
       avoid,
     }
     let narration = row.narration
-    if (index === 0 && input.topic.trim()) {
-      narration = topic.length < 220 ? topic : row.narration
-    } else if (index >= blueprint.length) {
-      narration =
-        GENERIC_EXTRA_NARRATIONS[index - blueprint.length] ??
-        `Góc ${index + 1}: ${topic.slice(0, 72)} — bổ sung nhịp cho video ~${plan.targetDurationSec}s.`
+    if (index === 0) {
+      const hookLead = row.narration.replace(/\.\s*$/, '')
+      narration = topic.length <= 60 ? `${hookLead} — góc nhìn: ${topic}.` : row.narration
     }
+    if (usedNarration.has(narration.trim().toLowerCase())) {
+      const alt = blueprint[(index + 1) % blueprint.length]!
+      narration = `Tiếp theo, ${alt.narration.charAt(0).toLowerCase()}${alt.narration.slice(1)}`
+    }
+    if (usedNarration.has(narration.trim().toLowerCase())) {
+      narration = `${row.narration.replace(/\.\s*$/, '')}; bước ${index + 1} trong quy trình.`
+    }
+    usedNarration.add(narration.trim().toLowerCase())
     scenes.push({
       narration,
       visualDescription: formatSceneVisualDescription(visual),
-      screenText: index < blueprint.length ? (row.screenText ?? '') : '',
+      screenText: row.screenText ?? '',
       durationSeconds: perSceneDuration,
     })
   }

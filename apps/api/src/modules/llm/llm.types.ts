@@ -1,6 +1,6 @@
 export const LLM_ADAPTER = Symbol('LLM_ADAPTER')
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-export const MIN_DRAFT_SCENES = 4
+export const MIN_DRAFT_SCENES = 3
 export const MAX_DRAFT_SCENES = 15
 export const TARGET_DRAFT_DURATION_MIN = 15
 export const TARGET_DRAFT_DURATION_MAX = 60

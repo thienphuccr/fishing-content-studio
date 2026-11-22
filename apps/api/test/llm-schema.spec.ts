@@ -4,21 +4,23 @@ import { parseScriptDraft } from '../src/modules/llm/llm-schema'
 import { buildFakeDraft } from '../src/modules/llm/fake-llm.adapter'
 
 describe('script draft Zod schema', () => {
-  it('accepts ~4–6 scenes for 20s target (legacy-style short scripts)', () => {
-    const plan = resolveDraftPlan({ targetDurationSec: 20 })
+  it('accepts ~3–4 scenes for 15s target', () => {
+    const plan = resolveDraftPlan({ targetDurationSec: 15 })
     const draft = parseScriptDraft(
-      buildFakeDraft({ topic: 'câu nhanh', targetDurationSec: 20, maxScenes: 6 }),
+      buildFakeDraft({ topic: 'câu nhanh', targetDurationSec: 15, maxScenes: 4 }),
       plan,
     )
-    expect(draft.scenes.length).toBeGreaterThanOrEqual(4)
-    expect(draft.scenes.length).toBeLessThanOrEqual(6)
+    expect(draft.scenes.length).toBeGreaterThanOrEqual(3)
+    expect(draft.scenes.length).toBeLessThanOrEqual(4)
   })
 
-  it('accepts a valid Fake draft with structured visuals (~8 scenes @ 30s)', () => {
+  it('accepts a valid Fake draft with structured visuals (~7 scenes @ 30s)', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
     const draft = parseScriptDraft(buildFakeDraft({ topic: 'câu mực đêm', targetDurationSec: 30 }), plan)
     expect(draft.scenes.length).toBeGreaterThanOrEqual(6)
-    expect(draft.scenes.length).toBeLessThanOrEqual(8)
+    expect(draft.scenes.length).toBeLessThanOrEqual(7)
+    expect(draft.hashtags.length).toBeGreaterThanOrEqual(3)
+    expect(draft.hashtags.length).toBeLessThanOrEqual(5)
     const total = draft.scenes.reduce((sum, scene) => sum + scene.narration.length, 0)
     expect(total).toBeLessThanOrEqual(plan.maxNarrationChars)
     expect(draft.scenes[0].visualDescription).toMatch(/Subject:/)
@@ -45,16 +47,16 @@ describe('script draft Zod schema', () => {
           hook: 'Hook',
           cta: 'CTA',
           caption: 'Caption',
-          hashtags: ['#cauca'],
+          hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
           scenes: [
             {
-              narration: 'Một.',
+              narration: 'Cảnh một mô tả đủ ba từ trở lên.',
               visualDescription:
                 'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
               screenText: '',
             },
             {
-              narration: 'Hai.',
+              narration: 'Cảnh hai khác hoàn toàn cảnh một.',
               visualDescription:
                 'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
               screenText: '',
@@ -63,7 +65,35 @@ describe('script draft Zod schema', () => {
         },
         plan,
       ),
-    ).toThrow(/Số cảnh|>=4/)
+    ).toThrow(/Số cảnh|>=3/)
+  })
+
+  it('rejects filler narration patterns', () => {
+    const plan = resolveDraftPlan({ targetDurationSec: 30 })
+    expect(() =>
+      parseScriptDraft(
+        {
+          title: 'Filler',
+          hook: 'Hook mở bài thực tế.',
+          cta: 'CTA',
+          caption: 'Caption đủ.',
+          hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
+          scenes: Array.from({ length: 7 }, (_, i) => ({
+            narration:
+              i === 2
+                ? 'Giữ nhịp thở đều để làm gì đó không rõ.'
+                : i === 0
+                  ? 'Hook mở bài thực tế về mồi đêm ven bờ.'
+                  : `Bước ${i + 1}: quan sát mồi và nhịp thả câu đêm.`,
+            visualDescription:
+              'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
+            screenText: '',
+            durationSeconds: 4,
+          })),
+        },
+        plan,
+      ),
+    ).toThrow(/filler/)
   })
 
   it('rejects total narration over max characters', () => {
@@ -77,8 +107,8 @@ describe('script draft Zod schema', () => {
           hook: 'Hook',
           cta: 'CTA',
           caption: 'Caption',
-          hashtags: ['#cauca'],
-          scenes: Array.from({ length: 8 }, (_, i) => ({
+          hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
+          scenes: Array.from({ length: 7 }, (_, i) => ({
             narration: long(i + 1),
             visualDescription:
               'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',

@@ -68,20 +68,21 @@ describe('POST /scripts/generate-draft', () => {
     expect(response.status).toBe(401)
   })
 
-  it('creates a DRAFT script with ~8 scenes (default 30s) from a topic', async () => {
+  it('creates a DRAFT script with ~7 scenes (default 30s) from a topic', async () => {
     const created = await json('POST', '/scripts/generate-draft', tokenA, { topic: 'câu mực đêm ven bờ' })
     expect(created.status).toBe('DRAFT')
     expect(created.userId).toBe(userIdA)
     expect(created.ideaId).toBeNull()
     expect(created.scenes.length).toBeGreaterThanOrEqual(6)
-    expect(created.scenes.length).toBeLessThanOrEqual(8)
+    expect(created.scenes.length).toBeLessThanOrEqual(7)
     const total = created.scenes.reduce((sum: number, scene: { narration: string }) => sum + scene.narration.length, 0)
     expect(total).toBeLessThanOrEqual(720)
     expect(created.introduction).toMatch(/Bản nháp AI/)
     expect(created.hook).toBeTruthy()
     expect(created.conclusion).toBeTruthy()
     expect(created.caption).toBeTruthy()
-    expect(created.hashtags.length).toBeGreaterThan(0)
+    expect(created.hashtags.length).toBeGreaterThanOrEqual(3)
+    expect(created.hashtags.length).toBeLessThanOrEqual(5)
   })
 
   it('uses content pillar stored on idea notes when generating draft', async () => {

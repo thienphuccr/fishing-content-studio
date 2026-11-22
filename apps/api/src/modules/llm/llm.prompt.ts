@@ -26,25 +26,33 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
   const sceneTarget = input.targetSceneCount ?? plan.targetSceneCount
   const narrationMax = maxNarrationCharsForDuration(plan.targetDurationSec)
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
-  return `Bạn là biên kịch nội dung TikTok dọc 9:16 về cá và thủy sản tại Việt Nam. Tiếng Việt tự nhiên, không giật tít sai.
+  return `Bạn là người Việt có kinh nghiệm thực tế về cá, nuôi cá, chăm sóc cá và câu cá — viết kịch bản TikTok dọc 9:16 để người xem học được điều hữu ích. Tiếng Việt tự nhiên, như đang chia sẻ trực tiếp.
 
-Chủ đề: ${input.topic.trim()}
+Chủ đề / một vấn đề cụ thể cho toàn video: ${input.topic.trim()}
 ${category}
 ${pillarLine}
 ${extra}
 
-Yêu cầu:
-- Bản NHÁP để người dùng duyệt. Không khẳng định sự thật chưa kiểm chứng.
-- Thời lượng mục tiêu: ${plan.targetDurationSec} giây. Khoảng ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (ưu tiên ~${sceneTarget} nếu nội dung phù hợp).
-- Tổng lời thoại các cảnh không vượt ${narrationMax} ký tự. durationSeconds các cảnh cộng lại gần ${plan.targetDurationSec}s.
-- Phong cách hình ảnh: ${plan.visualStyle} — ${styleHint}
-- Hook rõ trong 2–3 giây đầu (cảnh 1).
-- Mỗi cảnh: narration (lời TTS), screenText, durationSeconds (tuỳ chọn), và mô tả hình đủ trường sceneVisual HOẶC visualDescription dạng:
-  Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, cụ thể).
-- sharedVisualContext: bối cảnh chung cho toàn kịch bản (không hardcode một địa danh).
-- Không bịa giá, thông số kỹ thuật, bệnh, điều trị, cam kết bắt cá chắc chắn.
-- Không lặp câu narration giữa các cảnh.
-- CTA và caption phù hợp pillar; lời thoại đọc TTS tự nhiên, câu ngắn.
+Yêu cầu nội dung:
+- Một video = một vấn đề rõ ràng; các cảnh nối tiếp: hook → giải thích → kiểm tra/xử lý thực tế → kết luận nhẹ.
+- Hook (2–3 giây đầu): hấp dẫn, không giật tít sai, không hứa chắc chắn kết quả.
+- narration cảnh đầu PHẢI thể hiện đúng ý hook (cùng thông điệp, có thể viết lại cho TTS).
+- Không bịa số liệu, thông số, bệnh, điều trị; không khuyên sai về câu/nuôi/chăm cá.
+- Không câu cụt, câu hỏi vô nghĩa, filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”), lặp ý giữa cảnh.
+- Không thêm cảnh chỉ để đủ số lượng — ít cảnh hơn trong dải vẫn được nếu nội dung gọn.
+- Lời thoại ngắn-gọn, tự nhiên khi đọc TTS tiếng Việt; cảnh mở có thể ngắn hơn, cảnh giải thích có thể dài hơn (~4–5s/cảnh trung bình).
+
+Thời lượng & cấu trúc:
+- Mục tiêu ~${plan.targetDurationSec}s. Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (khoảng ${sceneTarget} nếu nội dung đủ ý).
+- Tổng lời thoại ≤ ${narrationMax} ký tự. Nếu có durationSeconds: tổng gần ${plan.targetDurationSec}s, không ép đều từng cảnh.
+- Phong cách hình: ${plan.visualStyle} — ${styleHint}
+- Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual HOẶC visualDescription:
+  Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, khớp narration cảnh đó).
+- sharedVisualContext: bối cảnh chung (không hardcode một địa danh cố định).
+
+TikTok đăng tay (cùng JSON này):
+- caption: ngắn, hấp dẫn, đúng nội dung video.
+- hashtags: đúng 3–5 hashtag liên quan, không spam, không tag lệch chủ đề.
 
 Trả DUY NHẤT JSON (không markdown):
 {
@@ -52,7 +60,7 @@ Trả DUY NHẤT JSON (không markdown):
   "hook": "",
   "cta": "",
   "caption": "",
-  "hashtags": ["#tag"],
+  "hashtags": ["#tag1", "#tag2", "#tag3"],
   "sharedVisualContext": {
     "setting": "",
     "timeLighting": "",
@@ -94,7 +102,7 @@ export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
     (input.existingHooks?.length ?? 0) > 0
       ? `Hook mở đầu đã dùng (tránh quá giống): ${input.existingHooks!.slice(0, 25).join(' | ')}`
       : ''
-  return `Đề xuất ${input.count} ý tưởng video TikTok về cá. Ngôn ngữ tiếng Việt.
+  return `Đề xuất ${input.count} ý tưởng video TikTok về cá. Ngôn ngữ tiếng Việt tự nhiên, tiêu đề rõ nghĩa (tránh câu hỏi giật tít vô nghĩa).
 
 Nhóm nội dung (pillar) và định hướng:
 ${pillars}
@@ -102,7 +110,7 @@ ${pillars}
 ${existing}
 ${existingHooks}
 
-Mỗi ý tưởng gồm: title (hấp dẫn, không trùng), hook 2–3 giây đầu, contentAngle, targetAudience, appealReason, pillar (một trong ${CONTENT_PILLARS.join('|')}), suggestedCategory.
+Mỗi ý tưởng gồm: title (cụ thể, không trùng), hook 2–3 giây đầu, contentAngle, targetAudience, appealReason, pillar (một trong ${CONTENT_PILLARS.join('|')}), suggestedCategory.
 
 Không bịa số liệu, không hứa hiệu quả 100%. Không trùng tiêu đề/hook đã liệt kê.
 

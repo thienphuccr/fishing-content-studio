@@ -3,16 +3,16 @@ import { pickTargetSceneCount, resolveDraftPlan, sceneCountBounds } from '@fcs/s
 
 describe('draft planning', () => {
   it('maps duration bands to scene ranges', () => {
-    expect(sceneCountBounds(18)).toEqual({ min: 4, max: 6 })
-    expect(sceneCountBounds(25)).toEqual({ min: 6, max: 8 })
-    expect(sceneCountBounds(40)).toEqual({ min: 8, max: 12 })
-    expect(sceneCountBounds(55)).toEqual({ min: 10, max: 15 })
+    expect(sceneCountBounds(15)).toEqual({ min: 3, max: 4 })
+    expect(sceneCountBounds(30)).toEqual({ min: 6, max: 7 })
+    expect(sceneCountBounds(45)).toEqual({ min: 9, max: 10 })
+    expect(sceneCountBounds(60)).toEqual({ min: 12, max: 14 })
   })
 
-  it('defaults to 30s and ~8 scenes', () => {
+  it('defaults to 30s and ~7 scenes', () => {
     const plan = resolveDraftPlan({})
     expect(plan.targetDurationSec).toBe(30)
-    expect(plan.targetSceneCount).toBe(8)
+    expect(plan.targetSceneCount).toBe(7)
     expect(plan.visualStyle).toBe('CINEMATIC_3D')
   })
 
@@ -23,6 +23,6 @@ describe('draft planning', () => {
 
   it('respects maxScenes cap within band', () => {
     expect(pickTargetSceneCount(45, 9)).toBe(9)
-    expect(pickTargetSceneCount(45, 20)).toBe(12)
+    expect(pickTargetSceneCount(45, 20)).toBe(10)
   })
 })

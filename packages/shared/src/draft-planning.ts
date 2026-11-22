@@ -27,18 +27,19 @@ export type DraftPlanInput = {
   category?: string
 }
 
+/** Tham chiếu ~4–5s/cảnh; dải linh hoạt theo tổng thời lượng (5.8.6). */
 export function sceneCountBounds(durationSec: number): { min: number; max: number } {
   const d = clampDuration(durationSec)
-  if (d <= 20) return { min: 4, max: 6 }
-  if (d <= 30) return { min: 6, max: 8 }
-  if (d <= 45) return { min: 8, max: 12 }
-  return { min: 10, max: 15 }
+  if (d <= 18) return { min: 3, max: 4 }
+  if (d <= 32) return { min: 6, max: 7 }
+  if (d <= 47) return { min: 9, max: 10 }
+  return { min: 12, max: 14 }
 }
 
 export function pickTargetSceneCount(durationSec: number, maxScenes?: number): number {
   const d = clampDuration(durationSec)
   const { min, max } = sceneCountBounds(d)
-  const byPace = Math.round(d / 3.75)
+  const byPace = Math.round(d / 4.5)
   let count = Math.min(max, Math.max(min, byPace))
   if (maxScenes != null && Number.isFinite(maxScenes)) {
     count = Math.min(count, Math.max(min, Math.round(maxScenes)))
