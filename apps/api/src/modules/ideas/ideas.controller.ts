@@ -43,6 +43,7 @@ export class IdeasController {
       targetAudience: string
       appealReason: string
       suggestedCategory: string
+      pillar?: string
     },
   ) {
     return this.ideas.createFromSuggestion(user.userId, body)

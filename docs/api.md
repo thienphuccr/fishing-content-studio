@@ -77,6 +77,8 @@ Search: `title`, `description`, `notes`
 - `POST /ideas`
 - `PATCH /ideas/:id`
 - `DELETE /ideas/:id`
+- `POST /ideas/suggest` — AI gợi ý chủ đề (body: `count`, optional `pillars[]`). Chống trùng tiêu đề/hook với ý tưởng đã lưu. **429/503/504** khi Gemini quá tải/timeout (không auto-retry).
+- `POST /ideas/from-suggestion` — lưu một gợi ý; `pillar` được ghi trong `notes` (`contentPillar=…`) để `generate-draft` biết nhóm nội dung.
 
 Create:
 
@@ -131,7 +133,13 @@ Create:
 
 Script status: `DRAFT|REVIEW|APPROVED|ARCHIVED`.
 
-`productionMode`: `AI_GENERATED` (default) | `FROM_FOOTAGE`. Optional `sourceFootageId` — required when creating with `FROM_FOOTAGE` (must own the clip). `GET` responses embed `sourceFootage` metadata when present. `POST /scripts/generate-draft` always creates `AI_GENERATED` scripts with no source clip.
+`productionMode`: `AI_GENERATED` (default) | `FROM_FOOTAGE`. Optional `sourceFootageId` — required when creating with `FROM_FOOTAGE` (must own the clip). `GET` responses embed `sourceFootage` metadata when present. `POST /scripts/generate-draft` always creates `AI_GENERATED` scripts with no source clip. Khi có `ideaId`, API đọc pillar từ `notes` (`contentPillar=`) hoặc category không mơ hồ — truyền vào LLM (5 pillar: `FISHING`, `FISH_FARMING`, `FISH_CARE`, `FISHING_GEAR`, `FISH_DISCOVERY`).
+
+### LLM (read-only config)
+
+- `GET /llm/config` (JWT) — `{ provider, providerLabel, model|null, timeoutMs }`. Không trả API key.
+
+`LLM_PROVIDER`: `fake` | `gemini`. `GEMINI_MODEL`, `LLM_TIMEOUT_MS` (khuyến nghị 45000–60000 cho kịch bản dài). JSON mode + Zod; lỗi 429/503/timeout → message tiếng Việt, user tự thử lại.
 
 ## Script scenes
 

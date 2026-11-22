@@ -14,6 +14,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
 import { useIdeas } from '@/features/ideas/hooks'
+import { LlmProviderBadge } from '@/features/llm/LlmProviderBadge'
 import { formatDate, formatDurationFromMs } from '@/lib/format'
 import { SCRIPT_PRODUCTION_MODE_LABEL, SCRIPT_STATUS_LABEL } from '@/lib/labels'
 import { emptyToNull, splitHashtags } from '@/lib/params'
@@ -462,9 +463,10 @@ export function ScriptsPage() {
 
         {inputMode === 'AI_GENERATED' ? (
           <>
+            <LlmProviderBadge className="text-sm text-muted" />
             <p className="text-sm text-muted">
-              AI viết bản nháp tiếng Việt từ chủ đề. Dev đang dùng Fake LLM — không gọi Gemini. Chọn thời lượng và phong
-              cách hình; ảnh AI không tự tạo.
+              AI viết bản nháp tiếng Việt từ chủ đề hoặc ý tưởng đã lưu (có pillar). Chọn thời lượng và phong cách hình; ảnh
+              AI không tự tạo sau khi sinh kịch bản.
             </p>
             {mutations.generateDraft.isPending ? (
               <p className="text-sm text-muted">Đang chờ phản hồi… Có thể đóng dialog; không bấm tạo lại khi đang chạy.</p>

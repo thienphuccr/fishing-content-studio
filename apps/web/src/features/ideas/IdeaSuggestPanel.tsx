@@ -6,6 +6,7 @@ import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS, type ContentPillar } from '@/li
 import { Sparkles } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { LlmProviderBadge } from '@/features/llm/LlmProviderBadge'
 import { createIdeaFromSuggestion, suggestIdeas, type IdeaSuggestion } from './api'
 export function IdeaSuggestPanel() {
   const toast = useToast()
@@ -43,6 +44,9 @@ export function IdeaSuggestPanel() {
 
   return (
     <Card>
+      <div className="border-b border-border px-4 pt-3">
+        <LlmProviderBadge />
+      </div>
       <div className="grid gap-3 p-4 md:grid-cols-4 md:items-end">
         <div>
           <Label htmlFor="suggest-pillar">Nhóm nội dung</Label>

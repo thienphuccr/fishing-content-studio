@@ -244,9 +244,14 @@ export { API_BASE_PATH, API_GLOBAL_PREFIX } from './http'
 export {
   CONTENT_PILLARS,
   CONTENT_PILLAR_LABELS,
+  CONTENT_PILLAR_PROMPT_GUIDE,
+  IDEA_PILLAR_NOTE_PREFIX,
   PILLAR_DEFAULT_IDEA_CATEGORY,
+  formatIdeaContentPillarNote,
   isContentPillar,
   normalizeTitleForDedupe,
+  parseContentPillarFromNotes,
+  resolveContentPillarForIdea,
   type ContentPillar,
 } from './content-pillars'
 

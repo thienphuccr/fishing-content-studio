@@ -1,7 +1,9 @@
 import {
   CONTENT_PILLAR_LABELS,
+  CONTENT_PILLAR_PROMPT_GUIDE,
   CONTENT_PILLARS,
   VISUAL_STYLE_PROMPT,
+  isContentPillar,
   maxNarrationCharsForDuration,
   resolveDraftPlan,
 } from '@fcs/shared'
@@ -9,7 +11,10 @@ import type { LlmDraftInput, SuggestIdeasInput } from './llm.types'
 
 export function buildScriptDraftPrompt(input: LlmDraftInput) {
   const category = input.category?.trim() ? `Danh mục: ${input.category.trim()}` : 'Danh mục: không chỉ định'
-  const pillar = input.pillar?.trim() ? `Nhóm nội dung: ${input.pillar.trim()}` : ''
+  const pillarRaw = input.pillar?.trim()
+  const pillarLine = pillarRaw
+    ? `Nhóm nội dung (pillar): ${pillarRaw}${isContentPillar(pillarRaw) ? ` — ${CONTENT_PILLAR_LABELS[pillarRaw]}: ${CONTENT_PILLAR_PROMPT_GUIDE[pillarRaw]}` : ''}`
+    : ''
   const extra = input.extra?.trim() ? `Ghi chú thêm: ${input.extra.trim()}` : ''
   const plan = resolveDraftPlan({
     targetDurationSec: input.targetDurationSec,
@@ -25,7 +30,7 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
 
 Chủ đề: ${input.topic.trim()}
 ${category}
-${pillar}
+${pillarLine}
 ${extra}
 
 Yêu cầu:
@@ -39,6 +44,7 @@ Yêu cầu:
 - sharedVisualContext: bối cảnh chung cho toàn kịch bản (không hardcode một địa danh).
 - Không bịa giá, thông số kỹ thuật, bệnh, điều trị, cam kết bắt cá chắc chắn.
 - Không lặp câu narration giữa các cảnh.
+- CTA và caption phù hợp pillar; lời thoại đọc TTS tự nhiên, câu ngắn.
 
 Trả DUY NHẤT JSON (không markdown):
 {
@@ -75,20 +81,30 @@ Trả DUY NHẤT JSON (không markdown):
 }
 
 export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
-  const pillars =
-    input.pillars?.length ? input.pillars.join(', ') : CONTENT_PILLARS.map((p) => `${p} (${CONTENT_PILLAR_LABELS[p]})`).join('; ')
+  const pillarGuide = (p: (typeof CONTENT_PILLARS)[number]) =>
+    `${p} (${CONTENT_PILLAR_LABELS[p]}): ${CONTENT_PILLAR_PROMPT_GUIDE[p]}`
+  const pillars = input.pillars?.length
+    ? input.pillars.filter(isContentPillar).map(pillarGuide).join('\n')
+    : CONTENT_PILLARS.map(pillarGuide).join('\n')
   const existing =
     input.existingTitles.length > 0
       ? `Tiêu đề đã có (tránh trùng ý): ${input.existingTitles.slice(0, 40).join(' | ')}`
       : 'Chưa có tiêu đề trùng.'
+  const existingHooks =
+    (input.existingHooks?.length ?? 0) > 0
+      ? `Hook mở đầu đã dùng (tránh quá giống): ${input.existingHooks!.slice(0, 25).join(' | ')}`
+      : ''
   return `Đề xuất ${input.count} ý tưởng video TikTok về cá. Ngôn ngữ tiếng Việt.
 
-Nhóm được chọn: ${pillars}
+Nhóm nội dung (pillar) và định hướng:
+${pillars}
+
 ${existing}
+${existingHooks}
 
-Mỗi ý tưởng gồm: title, hook ngắn, contentAngle, targetAudience, appealReason (vì sao hấp dẫn), pillar (một trong ${CONTENT_PILLARS.join('|')}), suggestedCategory.
+Mỗi ý tưởng gồm: title (hấp dẫn, không trùng), hook 2–3 giây đầu, contentAngle, targetAudience, appealReason, pillar (một trong ${CONTENT_PILLARS.join('|')}), suggestedCategory.
 
-Không bịa số liệu, không hứa hiệu quả 100%. Không trùng tiêu đề đã liệt kê.
+Không bịa số liệu, không hứa hiệu quả 100%. Không trùng tiêu đề/hook đã liệt kê.
 
 Trả JSON array:
 [

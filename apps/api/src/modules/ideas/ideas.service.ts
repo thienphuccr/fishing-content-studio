@@ -2,7 +2,9 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { IdeaCategory, IdeaSource, Prisma } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
+import { isContentPillar, formatIdeaContentPillarNote } from '@fcs/shared'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
+import { filterDuplicateIdeaSuggestions } from '../llm/llm-idea-dedupe'
 import { parseIdeaSuggestions } from '../llm/llm-schema'
 import { LLM_ADAPTER, type LlmAdapter } from '../llm/llm.types'
 import { CreateIdeaDto } from './dto/create-idea.dto'
@@ -97,7 +99,7 @@ export class IdeasService {
   async suggestIdeas(userId: string, dto: SuggestIdeasDto) {
     const existing = await this.prisma.idea.findMany({
       where: { userId },
-      select: { title: true },
+      select: { title: true, description: true },
       take: 500,
     })
     const started = Date.now()
@@ -107,6 +109,7 @@ export class IdeasService {
         pillars: dto.pillars,
         count: dto.count,
         existingTitles: existing.map((row) => row.title),
+        existingHooks: existing.map((row) => row.description).filter((text) => text.trim().length > 0),
       })
     } catch (error) {
       const log = buildLlmFailureLog(error, Date.now() - started)
@@ -114,8 +117,18 @@ export class IdeasService {
       throw mapLlmErrorToHttpException(error)
     }
     try {
-      return parseIdeaSuggestions(raw)
+      const parsed = parseIdeaSuggestions(raw)
+      const filtered = filterDuplicateIdeaSuggestions(
+        parsed,
+        existing.map((row) => row.title),
+        existing.map((row) => row.description),
+      )
+      if (filtered.length === 0) {
+        throw new BadRequestException('AI trả toàn gợi ý trùng với ý tưởng hiện có. Thử lại hoặc đổi nhóm nội dung.')
+      }
+      return filtered
     } catch (error) {
+      if (error instanceof BadRequestException) throw error
       throw new BadRequestException(error instanceof Error ? error.message : 'Gợi ý không hợp lệ.')
     }
   }
@@ -129,6 +142,7 @@ export class IdeasService {
       targetAudience: string
       appealReason: string
       suggestedCategory: string
+      pillar?: string
     },
   ) {
     let category: IdeaCategory = IdeaCategory.FISHING_TIPS
@@ -148,7 +162,8 @@ export class IdeasService {
         priority: 'MEDIUM',
         status: 'BACKLOG',
         source: IdeaSource.RESEARCH,
-        notes: '',
+        notes:
+          payload.pillar && isContentPillar(payload.pillar) ? formatIdeaContentPillarNote(payload.pillar) : '',
       },
     })
   }

@@ -58,6 +58,7 @@ export type SuggestIdeasInput = {
   pillars?: string[]
   count: number
   existingTitles: string[]
+  existingHooks?: string[]
 }
 
 export type IdeaSuggestionDto = {
@@ -85,5 +86,5 @@ export function geminiModel() {
 
 export function llmTimeoutMs() {
   const raw = Number(process.env.LLM_TIMEOUT_MS)
-  return Number.isFinite(raw) && raw > 0 ? raw : 25_000
+  return Number.isFinite(raw) && raw > 0 ? raw : 50_000
 }

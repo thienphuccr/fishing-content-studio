@@ -21,7 +21,7 @@ import {
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
-import { resolveDraftPlan } from '@fcs/shared'
+import { resolveContentPillarForIdea, resolveDraftPlan } from '@fcs/shared'
 import { formatVisualBibleBlock } from '../llm/llm-visual'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
 import { DEFAULT_TTS_VOICE } from '../tts/tts.types'
@@ -350,13 +350,19 @@ export class ScriptsService {
 
     let topic = topicRaw
     let category: string | undefined
+    let pillar: string | undefined
     let extra: string | undefined
     if (ideaId) {
       const idea = await this.prisma.idea.findFirst({ where: { id: ideaId, userId } })
       if (!idea) throw new BadRequestException('Idea does not belong to the current user.')
       topic = topicRaw || idea.title
       category = idea.category
-      extra = [idea.description, idea.contentAngle, idea.targetAudience, idea.notes].filter(Boolean).join('\n')
+      pillar = resolveContentPillarForIdea({ category: idea.category, notes: idea.notes })
+      extra = [idea.description, idea.contentAngle, idea.targetAudience, idea.notes]
+        .filter((line) => line.trim().length > 0)
+        .map((line) => line.replace(/^contentPillar=\w+\s*$/m, '').trim())
+        .filter(Boolean)
+        .join('\n')
     }
 
     const plan = resolveDraftPlan({
@@ -364,6 +370,7 @@ export class ScriptsService {
       maxScenes: dto.maxScenes,
       visualStyle: dto.visualStyle,
       category,
+      pillar,
     })
 
     if (this.generating.has(userId)) {
@@ -377,6 +384,7 @@ export class ScriptsService {
         raw = await this.llm.generateDraft({
           topic,
           category,
+          pillar,
           extra,
           targetDurationSec: plan.targetDurationSec,
           maxScenes: plan.maxScenes,

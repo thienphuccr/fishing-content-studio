@@ -12,6 +12,7 @@ import { FootageModule } from './modules/footage/footage.module'
 import { ImageGenerationModule } from './modules/image-generation/image-generation.module'
 import { VideoJobsModule } from './modules/video-jobs/video-jobs.module'
 import { WorkspaceModule } from './modules/workspace/workspace.module'
+import { LlmModule } from './modules/llm/llm.module'
 import { PrismaModule } from './database/prisma.module'
 
 @Module({
@@ -30,6 +31,7 @@ import { PrismaModule } from './database/prisma.module'
     ImageGenerationModule,
     VideoJobsModule,
     WorkspaceModule,
+    LlmModule,
   ],
 })
 export class AppModule {}

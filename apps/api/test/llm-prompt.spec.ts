@@ -1,0 +1,23 @@
+import { CONTENT_PILLARS } from '@fcs/shared'
+import { describe, expect, it } from 'vitest'
+import { buildScriptDraftPrompt, buildSuggestIdeasPrompt } from '../src/modules/llm/llm.prompt'
+
+describe('LLM prompts (5.7.1)', () => {
+  it('includes all five content pillars in suggest prompt', () => {
+    const prompt = buildSuggestIdeasPrompt({ count: 2, existingTitles: [] })
+    for (const pillar of CONTENT_PILLARS) {
+      expect(prompt).toContain(pillar)
+    }
+  })
+
+  it('embeds pillar guide in draft prompt when pillar set', () => {
+    const prompt = buildScriptDraftPrompt({
+      topic: 'Thả lưỡi đúng tầng',
+      pillar: 'FISH_DISCOVERY',
+      category: 'FISH_SPECIES',
+    })
+    expect(prompt).toContain('FISH_DISCOVERY')
+    expect(prompt).toContain('Khám phá loài cá')
+    expect(prompt).toContain('sceneVisual')
+  })
+})

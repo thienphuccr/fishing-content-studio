@@ -84,6 +84,16 @@ describe('POST /scripts/generate-draft', () => {
     expect(created.hashtags.length).toBeGreaterThan(0)
   })
 
+  it('uses content pillar stored on idea notes when generating draft', async () => {
+    const idea = await json('POST', '/ideas', tokenA, {
+      title: 'Quản lý ao bà ba mùa mưa',
+      category: IdeaCategory.FISHING_KNOWLEDGE,
+      notes: 'contentPillar=FISH_FARMING',
+    })
+    const created = await json('POST', '/scripts/generate-draft', tokenA, { ideaId: idea.id })
+    expect(created.hashtags).toContain('#nuoica')
+  })
+
   it('creates a draft from an owned idea and rejects another user idea', async () => {
     const ideaA = await json('POST', '/ideas', tokenA, {
       title: 'Câu khuya cửa sông',
