@@ -50,6 +50,7 @@ export interface Idea {
   createdAt: string
   updatedAt: string
   scriptCount: number
+  publishedScriptCount: number
   linkedScriptId?: string | null
 }
 
@@ -278,6 +279,8 @@ export interface VideoJob {
     id: string
     title: string
     ideaId: string | null
+    status: ScriptStatus
+    publishInfo?: ScriptPublishInfo | null
     idea?: { id: string; title: string } | null
   } | null
   scriptRenderMeta?: {

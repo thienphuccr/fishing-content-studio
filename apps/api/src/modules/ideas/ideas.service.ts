@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
-import { IdeaCategory, IdeaSource, Prisma } from '@prisma/client'
+import { IdeaCategory, IdeaSource, Prisma, ScriptStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
 import { isContentPillar, formatIdeaContentPillarNote } from '@fcs/shared'
@@ -12,6 +12,7 @@ import { CreateIdeaDto } from './dto/create-idea.dto'
 import { IDEA_SORT_FIELDS, QueryIdeaDto } from './dto/query-idea.dto'
 import { SuggestIdeasDto } from './dto/suggest-ideas.dto'
 import { UpdateIdeaDto } from './dto/update-idea.dto'
+import { countPublishedScriptsByIdea } from '../scripts/script-publish'
 
 @Injectable()
 export class IdeasService {
@@ -53,7 +54,7 @@ export class IdeasService {
         ? []
         : await this.prisma.script.findMany({
             where: { userId, ideaId: { in: ideaIds } },
-            select: { id: true, ideaId: true },
+            select: { id: true, ideaId: true, status: true },
             orderBy: { updatedAt: 'desc' },
           })
     const scriptsByIdea = new Map<string, string[]>()
@@ -63,12 +64,15 @@ export class IdeasService {
       bucket.push(script.id)
       scriptsByIdea.set(script.ideaId, bucket)
     }
+    const publishTallies = countPublishedScriptsByIdea(scripts)
     const enriched = data.map((row) => {
       const linkedIds = scriptsByIdea.get(row.id) ?? []
       const scriptCount = linkedIds.length
+      const publishedScriptCount = publishTallies.get(row.id)?.publishedScriptCount ?? 0
       return {
         ...row,
         scriptCount,
+        publishedScriptCount,
         linkedScriptId: scriptCount === 1 ? linkedIds[0]! : null,
       }
     })
@@ -80,13 +84,16 @@ export class IdeasService {
     if (!row) throw new NotFoundException('Không tìm thấy ý tưởng.')
     const scripts = await this.prisma.script.findMany({
       where: { userId, ideaId: id },
-      select: { id: true },
+      select: { id: true, ideaId: true, status: true },
       orderBy: { updatedAt: 'desc' },
     })
     const scriptCount = scripts.length
+    const publishedScriptCount =
+      scripts.filter((script) => script.status === ScriptStatus.PUBLISHED).length
     return {
       ...row,
       scriptCount,
+      publishedScriptCount,
       linkedScriptId: scriptCount === 1 ? scripts[0]!.id : null,
     }
   }

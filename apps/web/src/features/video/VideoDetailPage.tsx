@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDurationLabel } from '@/lib/format'
+import { ScriptPublishSummary } from '@/features/scripts/ScriptPublishSummary'
 import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
 import { useToast } from '@/components/ui/Toast'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -134,6 +135,18 @@ export function VideoDetailPage() {
             ) : (
               <Info label="Kịch bản nguồn" value="—" />
             )}
+            {data.script ? (
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted">Đăng TikTok (kịch bản)</p>
+                <div className="mt-1">
+                  <ScriptPublishSummary
+                    variant="detail"
+                    status={data.script.status}
+                    publishInfo={data.script.publishInfo}
+                  />
+                </div>
+              </div>
+            ) : null}
             {data.script?.idea?.id ? (
               <ButtonRowLink label="Chủ đề gốc" to="/ideas" text={data.script.idea.title} />
             ) : data.script?.ideaId ? (

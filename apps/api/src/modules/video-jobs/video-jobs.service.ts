@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
-import { Prisma, VideoJobRenderKind, VideoJobStatus } from '@prisma/client'
+import { Prisma, ScriptStatus, VideoJobRenderKind, VideoJobStatus } from '@prisma/client'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { resolveVideoTitleSnapshot } from '@fcs/shared'
@@ -51,6 +51,7 @@ import {
   buildSceneEffectiveDurationSec,
   type ScriptTimingPlan,
 } from './script-scene-timing'
+import { attachScriptPublishInfo } from '../scripts/script-publish'
 
 const workerId = `video-worker-${process.pid}`
 
@@ -61,6 +62,7 @@ const jobInclude = {
       id: true,
       title: true,
       ideaId: true,
+      status: true,
       idea: { select: { id: true, title: true } },
     },
   },
@@ -91,12 +93,9 @@ export class VideoJobsService {
       }),
       this.prisma.videoJob.count({ where }),
     ])
-    return paginated(
-      data.map((row) => this.mapVideoJobRow(row)),
-      total,
-      page,
-      limit,
-    )
+    const rows = data.map((row) => this.mapVideoJobRow(row))
+    const enriched = await this.enrichJobsScriptPublish(userId, rows)
+    return paginated(enriched, total, page, limit)
   }
 
   async get(userId: string, id: string) {
@@ -107,11 +106,37 @@ export class VideoJobsService {
     if (!row) throw new NotFoundException('Không tìm thấy video job.')
     const scriptRenderMeta = await this.readScriptRenderMeta(row)
     const base = this.mapVideoJobRow(row)
-    return scriptRenderMeta ? { ...base, scriptRenderMeta } : base
+    const [enriched] = await this.enrichJobsScriptPublish(userId, [base])
+    return scriptRenderMeta ? { ...enriched, scriptRenderMeta } : enriched
   }
 
   private mapVideoJobRow(row: Prisma.VideoJobGetPayload<{ include: typeof jobInclude }>) {
     return { ...row, transitionPreset: videoTransitionPresetFromDb(row.transitionPreset) }
+  }
+
+  private async enrichJobsScriptPublish<T extends ReturnType<VideoJobsService['mapVideoJobRow']>>(
+    userId: string,
+    jobs: T[],
+  ): Promise<T[]> {
+    const scriptRows = jobs.flatMap((job) =>
+      job.script ? [{ id: job.script.id, status: job.script.status }] : [],
+    )
+    if (scriptRows.length === 0) return jobs
+    const withPublish = await attachScriptPublishInfo(this.prisma, userId, scriptRows)
+    const publishByScriptId = new Map(withPublish.map((row) => [row.id, row.publishInfo]))
+    return jobs.map((job) => {
+      if (!job.script) return job
+      return {
+        ...job,
+        script: {
+          ...job.script,
+          publishInfo:
+            job.script.status === ScriptStatus.PUBLISHED
+              ? (publishByScriptId.get(job.script.id) ?? null)
+              : null,
+        },
+      }
+    })
   }
 
   private async readScriptRenderMeta(job: { userId: string; id: string; renderKind: VideoJobRenderKind }) {

@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
+import { ideaPublishedScriptLabel, ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
 
 describe('idea-script-link', () => {
   it('labels script counts', () => {
     expect(ideaScriptStatusLabel(0)).toBeNull()
     expect(ideaScriptStatusLabel(1)).toBe('Đã có 1 kịch bản')
     expect(ideaScriptStatusLabel(3)).toBe('Đã có 3 kịch bản')
+  })
+
+  it('labels published script counts', () => {
+    expect(ideaPublishedScriptLabel(3, 0)).toBeNull()
+    expect(ideaPublishedScriptLabel(1, 1)).toBe('Đã có video đăng')
+    expect(ideaPublishedScriptLabel(3, 1)).toBe('Đã đăng 1/3 kịch bản')
+    expect(ideaPublishedScriptLabel(2, 2)).toBe('Đã đăng 2/2 kịch bản')
   })
 
   it('routes view actions', () => {

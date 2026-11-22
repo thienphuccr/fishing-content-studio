@@ -19,6 +19,7 @@ import type { FootageAsset, VideoJob } from '@/types/api'
 import { Clapperboard, Download, Eye, Film, Plus, Trash2, Upload } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ScriptPublishSummary } from '@/features/scripts/ScriptPublishSummary'
 import { useScript } from '@/features/scripts/hooks'
 import { videoJobCanDelete } from './video-job-delete'
 import { videoJobDisplayTitle, videoJobIdeaTitle, videoJobScriptTitle } from './video-job-label'
@@ -385,6 +386,16 @@ export function VideoPage() {
                     </Link>
                   )
                 },
+              },
+              {
+                key: 'tiktok',
+                header: 'TikTok',
+                render: (row: VideoJob) =>
+                  row.script ? (
+                    <ScriptPublishSummary status={row.script.status} publishInfo={row.script.publishInfo} />
+                  ) : (
+                    <span className="text-xs text-muted">—</span>
+                  ),
               },
               {
                 key: 'status',

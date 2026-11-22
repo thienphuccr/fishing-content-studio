@@ -41,6 +41,8 @@ export function useScriptMutations() {
     void client.invalidateQueries({ queryKey: ['ideas'] })
     void client.invalidateQueries({ queryKey: ['footage'] })
     void client.invalidateQueries({ queryKey: queryKeys.dashboard })
+    void client.invalidateQueries({ queryKey: ['video-jobs'] })
+    void client.invalidateQueries({ queryKey: ['ideas'] })
     if (scriptId) void client.invalidateQueries({ queryKey: queryKeys.script(scriptId) })
   }
 

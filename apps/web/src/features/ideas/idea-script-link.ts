@@ -5,6 +5,12 @@ export function ideaScriptStatusLabel(scriptCount: number): string | null {
   return `Đã có ${scriptCount} kịch bản`
 }
 
+export function ideaPublishedScriptLabel(scriptCount: number, publishedScriptCount: number): string | null {
+  if (publishedScriptCount <= 0) return null
+  if (scriptCount <= 1) return 'Đã có video đăng'
+  return `Đã đăng ${publishedScriptCount}/${scriptCount} kịch bản`
+}
+
 export function ideaScriptViewPath(idea: {
   id: string
   scriptCount: number

@@ -39,7 +39,7 @@ import { ReorderScenesDto } from './dto/reorder-scenes.dto'
 import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
 import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
-import { normalizeTiktokUrl, parsePublishedAt, type ScriptPublishInfo } from './script-publish'
+import { attachScriptPublishInfo, normalizeTiktokUrl, parsePublishedAt } from './script-publish'
 
 const footageEmbed = {
   select: {
@@ -105,7 +105,7 @@ export class ScriptsService {
     ])
     const mapped = data.map(mapScriptRow)
     const enriched = await this.attachVideoCounts(userId, mapped)
-    const withPublish = await this.attachPublishInfo(userId, enriched)
+    const withPublish = await attachScriptPublishInfo(this.prisma, userId, enriched)
     return paginated(withPublish, total, page, limit)
   }
 
@@ -116,7 +116,7 @@ export class ScriptsService {
     })
     if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
     const [enriched] = await this.attachVideoCounts(userId, [mapScriptRow(row)])
-    const [withPublish] = await this.attachPublishInfo(userId, [enriched])
+    const [withPublish] = await attachScriptPublishInfo(this.prisma, userId, [enriched])
     return withPublish
   }
 
@@ -200,7 +200,7 @@ export class ScriptsService {
       include: scriptDetailInclude,
     })
     const mapped = mapScriptRow(updated)
-    const [withPublish] = await this.attachPublishInfo(userId, [mapped])
+    const [withPublish] = await attachScriptPublishInfo(this.prisma, userId, [mapped])
     return withPublish
   }
 
@@ -586,51 +586,6 @@ export class ScriptsService {
         publishedAt,
         postUrl,
       },
-    })
-  }
-
-  private async attachPublishInfo<T extends { id: string; status: ScriptStatus }>(
-    userId: string,
-    rows: T[],
-  ): Promise<(T & { publishInfo: ScriptPublishInfo | null })[]> {
-    if (rows.length === 0) return []
-    const publishedIds = rows.filter((row) => row.status === ScriptStatus.PUBLISHED).map((row) => row.id)
-    if (publishedIds.length === 0) {
-      return rows.map((row) => ({ ...row, publishInfo: null }))
-    }
-    const posts = await this.prisma.contentPost.findMany({
-      where: {
-        userId,
-        scriptId: { in: publishedIds },
-        platform: 'TIKTOK',
-        status: PostStatus.PUBLISHED,
-      },
-      select: { id: true, scriptId: true, publishedAt: true, postUrl: true },
-      orderBy: { updatedAt: 'desc' },
-    })
-    const byScript = new Map<string, (typeof posts)[number]>()
-    for (const post of posts) {
-      if (post.scriptId && !byScript.has(post.scriptId)) byScript.set(post.scriptId, post)
-    }
-    return rows.map((row) => {
-      if (row.status !== ScriptStatus.PUBLISHED) {
-        return { ...row, publishInfo: null }
-      }
-      const linked = byScript.get(row.id)
-      if (!linked) {
-        return {
-          ...row,
-          publishInfo: { contentPostId: null, publishedAt: null, tiktokUrl: null },
-        }
-      }
-      return {
-        ...row,
-        publishInfo: {
-          contentPostId: linked.id,
-          publishedAt: linked.publishedAt?.toISOString() ?? null,
-          tiktokUrl: linked.postUrl ? linked.postUrl : null,
-        },
-      }
     })
   }
 

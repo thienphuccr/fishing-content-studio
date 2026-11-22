@@ -39,7 +39,7 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { ideaFormSchema, type IdeaFormValues } from './schema'
 import { IdeaSuggestPanel } from './IdeaSuggestPanel'
-import { ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
+import { ideaPublishedScriptLabel, ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
 import { useIdeaMutations, useIdeas } from './hooks'
 
 export function IdeasPage() {
@@ -289,6 +289,17 @@ export function IdeasPage() {
               header: 'Ngày tạo',
               sortable: true,
               render: (row) => formatDate(row.createdAt),
+            },
+            {
+              key: 'publishedScripts',
+              header: 'Đăng TikTok',
+              render: (row) => {
+                const scriptCount = row.scriptCount ?? 0
+                const publishedScriptCount = row.publishedScriptCount ?? 0
+                const publishedLabel = ideaPublishedScriptLabel(scriptCount, publishedScriptCount)
+                if (!publishedLabel) return <span className="text-xs text-muted">—</span>
+                return <span className="text-xs font-medium text-[#16A34A]">{publishedLabel}</span>
+              },
             },
             {
               key: 'actions',
