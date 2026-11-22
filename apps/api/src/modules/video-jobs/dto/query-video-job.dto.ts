@@ -1,4 +1,4 @@
-import { IsIn, IsOptional } from 'class-validator'
+import { IsIn, IsOptional, IsUUID } from 'class-validator'
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto'
 
 export const VIDEO_JOB_SORT_FIELDS = ['createdAt', 'updatedAt'] as const
@@ -8,4 +8,8 @@ export class QueryVideoJobDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(VIDEO_JOB_SORT_FIELDS)
   declare sort?: VideoJobSortField
+
+  @IsOptional()
+  @IsUUID()
+  scriptId?: string
 }

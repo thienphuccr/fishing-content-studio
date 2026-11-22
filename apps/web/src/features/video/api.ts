@@ -2,7 +2,9 @@ import { apiClient } from '@/lib/api'
 import { compactParams } from '@/lib/params'
 import type { ListQuery, Paginated, VideoJob } from '@/types/api'
 
-export interface VideoJobQuery extends ListQuery {}
+export interface VideoJobQuery extends ListQuery {
+  scriptId?: string
+}
 
 export async function listVideoJobs(query: VideoJobQuery) {
   const { data } = await apiClient.get<Paginated<VideoJob>>('/video-jobs', { params: compactParams(query) })

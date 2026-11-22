@@ -145,6 +145,10 @@ describe('Video jobs', () => {
 
   it('marks the job FAILED when FFmpeg is missing', async () => {
     await drainActive()
+    await prisma.videoJob.updateMany({
+      where: { status: { in: [VideoJobStatus.QUEUED, VideoJobStatus.SYNTHESIZING, VideoJobStatus.RENDERING] } },
+      data: { status: VideoJobStatus.FAILED, lastError: 'global drain for isolated claim' },
+    })
     const previous = process.env.FFMPEG_PATH
     process.env.FFMPEG_PATH = path.join(storageDir, 'ffmpeg-missing.exe')
     try {
