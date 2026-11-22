@@ -22,6 +22,7 @@ import {
   ttsTimeoutMs,
   type TtsAdapter,
 } from '../tts/tts.types'
+import { paceEdgeAfterSceneTts } from '../tts/tts-pacing'
 import { withTtsRetry } from '../tts/tts-retry'
 import { buildAssDocument, buildCues } from './ass-subtitles'
 import { FfmpegRunner, MAX_NARRATION_DURATION_SEC } from './ffmpeg.runner'
@@ -434,7 +435,8 @@ export class VideoJobsService {
       const extendedScenes: number[] = []
       let offsetMs = 0
 
-      for (const scene of scenes) {
+      for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex += 1) {
+        const scene = scenes[sceneIndex]!
         const baseDurationSec = scene.duration
         const narration = scene.narration.trim()
         let effectiveSec = baseDurationSec
@@ -469,6 +471,7 @@ export class VideoJobsService {
           const sceneCapMs = offsetMs + Math.round(effectiveSec * 1000)
           globalCues.push(...buildGlobalCuesFromSceneTts(tts.words, offsetMs, tts.durationMs, sceneCapMs))
           voiceFile = path.basename(voicePath)
+          await paceEdgeAfterSceneTts(scenes, sceneIndex)
         }
 
         plan.push({

@@ -3,7 +3,7 @@ import { AzureSpeechTtsAdapter } from '../src/modules/tts/azure-speech.adapter'
 import { EdgeTtsAdapter } from '../src/modules/tts/edge-tts.adapter'
 import { createTtsAdapter } from '../src/modules/tts/tts.factory'
 import { FakeTtsAdapter } from '../src/modules/tts/fake-tts.adapter'
-import { isAuthTtsError, isRetryableTtsError, withTtsRetry } from '../src/modules/tts/tts-retry'
+import { isAuthTtsError, isEdgeQuotaTtsError, isRetryableTtsError, withTtsRetry } from '../src/modules/tts/tts-retry'
 import { ticksToMs } from '../src/modules/tts/tts.types'
 
 describe('TTS adapters and retry', () => {
@@ -45,6 +45,7 @@ describe('TTS adapters and retry', () => {
     expect(isAuthTtsError(new Error('401 Unauthorized: invalid subscription key.'))).toBe(true)
     expect(isRetryableTtsError(new Error('401 Unauthorized: invalid subscription key.'))).toBe(false)
     expect(isRetryableTtsError(new Error('503 network temporarily unavailable'))).toBe(true)
+    expect(isEdgeQuotaTtsError(new Error('429 too many requests'))).toBe(true)
 
     let authAttempts = 0
     await expect(
