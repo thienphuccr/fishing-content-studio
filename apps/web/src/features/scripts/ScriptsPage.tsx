@@ -22,7 +22,7 @@ import { emptyToNull, splitHashtags } from '@/lib/params'
 import { useFootage } from '@/features/video/hooks'
 import { SCRIPT_STATUSES, type Script, type ScriptProductionMode, type ScriptStatus } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, FileText, Film, Link as LinkIcon, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { FileText, Film, Link as LinkIcon, Plus, Sparkles } from 'lucide-react'
 import {
   DEFAULT_TARGET_DURATION_SEC,
   VISUAL_STYLES,
@@ -34,7 +34,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useScriptMutations, useScripts } from './hooks'
-import { scriptVideoStatusLabel, scriptVideoViewPath } from './script-video-link'
+import { ScriptTableActions } from './ScriptTableActions'
 import { scriptFormSchema, type ScriptFormValues } from './schema'
 
 export function ScriptsPage() {
@@ -322,38 +322,17 @@ export function ScriptsPage() {
             {
               key: 'actions',
               header: '',
-              render: (row) => {
-                const videoCount = row.videoCount ?? 0
-                const viewPath = scriptVideoViewPath({
-                  id: row.id,
-                  videoCount,
-                  linkedVideoId: row.linkedVideoId,
-                })
-                return (
-                  <div
-                    className="flex flex-wrap items-center justify-end gap-1"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <span className="px-1 text-xs text-muted">{scriptVideoStatusLabel(videoCount)}</span>
-                    {viewPath ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => navigate(viewPath)}
-                        icon={<Eye className="h-4 w-4" />}
-                      >
-                        Xem video
-                      </Button>
-                    ) : null}
-                    <Button variant="ghost" size="sm" onClick={() => openEdit(row)} icon={<Pencil className="h-4 w-4" />}>
-                      Sửa
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setPendingDelete(row)} icon={<Trash2 className="h-4 w-4" />}>
-                      Xóa
-                    </Button>
-                  </div>
-                )
-              },
+              className: 'min-w-[11rem]',
+              render: (row) => (
+                <div onClick={(event) => event.stopPropagation()}>
+                  <ScriptTableActions
+                    row={row}
+                    onViewVideo={(path) => navigate(path)}
+                    onEdit={() => openEdit(row)}
+                    onDelete={() => setPendingDelete(row)}
+                  />
+                </div>
+              ),
             },
           ]}
         />

@@ -23,11 +23,13 @@ export function ScriptTimestampLine({
   )
 }
 
+const listTimeClass = 'whitespace-nowrap text-xs font-normal text-slate-500 tabular-nums'
+
 export function ScriptListTimeCell({ iso, title }: { iso: string; title?: string }) {
   const when = formatDateTimeVn(iso)
-  if (!when) return <span className="text-muted">—</span>
+  if (!when) return <span className="text-xs text-slate-400">—</span>
   return (
-    <time className="whitespace-nowrap text-sm text-slate-700" dateTime={iso} title={title}>
+    <time className={listTimeClass} dateTime={iso} title={title}>
       {when}
     </time>
   )
@@ -41,22 +43,25 @@ export function ScriptListTikTokPublishedCell({
   publishInfo?: ScriptPublishInfo | null
 }) {
   if (status !== 'PUBLISHED') {
-    return <span className="text-sm text-muted">Chưa đăng</span>
+    return <span className={`${listTimeClass} text-slate-400`}>Chưa đăng</span>
   }
   const when = formatDateTimeVn(publishInfo?.publishedAt)
   if (!when) {
     return (
-      <span className="text-sm text-amber-800" title="Kịch bản đã PUBLISHED nhưng chưa có publishedAt trên bài TikTok">
+      <span
+        className="text-xs font-normal text-amber-800"
+        title="Kịch bản đã PUBLISHED nhưng chưa có publishedAt trên bài TikTok"
+      >
         Đã xác nhận (chưa có giờ)
       </span>
     )
   }
   return (
-    <span className="block min-w-0">
-      <time className="whitespace-nowrap text-sm text-slate-700" dateTime={publishInfo!.publishedAt!} title={SCRIPT_PUBLISH_TIME_TOOLTIP}>
+    <span className="block min-w-0 leading-tight">
+      <time className={listTimeClass} dateTime={publishInfo!.publishedAt!} title={SCRIPT_PUBLISH_TIME_TOOLTIP}>
         {when}
       </time>
-      <span className="mt-0.5 block text-[11px] leading-snug text-muted">Xác nhận đã đăng</span>
+      <span className="mt-0.5 block text-[10px] leading-none text-slate-400">Xác nhận đã đăng</span>
     </span>
   )
 }
