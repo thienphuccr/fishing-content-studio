@@ -11,6 +11,8 @@ Nguyên tắc:
 - Lời thoại narration KHÔNG chứa nhãn kỹ thuật ảnh (Subject/Action/Location, sceneVisual, imagePromptEn, VISUAL_BIBLE).
 - Mỗi cảnh một mục đích mới; diễn biến linh hoạt theo chủ đề (có thể: dấu hiệu → khả năng → kiểm tra → hướng xử lý) — không lặp ý narration.
 - Dấu hiệu không đồng nghĩa kết luận chắc chắn; không bịa số liệu/thử nghiệm; bảo dưỡng an toàn đúng bộ phận.
+- Kiến thức kỹ thuật: tách (1) quan sát được (2) khả năng (3) cơ chế (4) điều kiện (5) cách kiểm tra (6) khắc phục có căn cứ. Hai hiện tượng cùng lúc không đủ để suy nhân quả.
+- Đồ câu/dây: phân biệt mono/fluoro/PE; line twist vs memory vs wind knot; máy đứng vs ngang; swivel vs snap; không mẹo “xả xoắn” nếu không giải thích vì sao có tác dụng.
 - sceneVisual + imagePromptEn phải minh họa đúng narration cảnh đó; hành động/đối tượng khác giữa các cảnh, không chỉ đổi góc máy; một ảnh/khung — không collage hay panel ghép.
 - Cảnh cuối và hook: tò mò, không lặp ý cảnh trước; không kết máy móc kiểu YouTube.
 - Chỉ trả JSON đúng schema user yêu cầu — không markdown, không giải thích ngoài JSON.`

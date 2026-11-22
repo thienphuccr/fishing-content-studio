@@ -56,7 +56,9 @@ Yêu cầu nội dung:
 - “Anh em” tối đa 1–2 lần cả video khi tự nhiên; không gọi “các bạn” kiểu YouTube.
 - Cảnh cuối: ý mới (theo dõi, an toàn, thử tuần sau) — không tóm lại toàn clip, không chúc mừng chung chung.
 - narration không chứa nhãn kỹ thuật ảnh (Subject, sceneVisual, imagePromptEn…).
-- Kỹ thuật câu/nuôi/chăm/đồ câu: dấu hiệu ≠ kết luận; phân biệt “có thể” vs “đã xác nhận”; không bịa thông số, km cự ly, kết quả thử; bảo dưỡng/tra dầu đúng bộ phận, nói an toàn.
+- Kiến thức kỹ thuật (ưu tiên đúng hơn hay): mỗi cảnh tách rõ quan sát / khả năng / cơ chế / điều kiện áp dụng / cách kiểm tra / hướng xử lý. Không suy nhân quả chỉ vì hai việc xảy ra cùng lúc (vd. rotor quay khi thu ≠ tự động “gây xoắn”).
+- Dây & máy: mono / fluoro / PE; line twist, memory, wind knot, rối do dây chùng; máy đứng vs máy ngang; swivel (khóa xoay) ≠ snap (khóa móc); không dùng “khóa linh hoạt”; mẹo xả xoắn phải nói giới hạn (thả dây cỏ không đảm bảo hết twist).
+- Câu/nuôi/chăm: dấu hiệu ≠ chẩn đoán bệnh; không bịa thông số/kết quả thử; bảo dưỡng đúng bộ phận, an toàn.
 - Không bịa kỷ lục, sự kiện; không chẩn đoán bệnh chắc chắn.
 - screenText: chữ ngắn trên ảnh — bám ý cảnh đó (khác narration dài).
 - Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”); không kết kiểu “cảm ơn đã xem/hẹn gặp lại”.
@@ -186,6 +188,7 @@ Yêu cầu từng ý tưởng:
 ${categoryHint}
 
 Không bịa số liệu/kỷ lục; dùng “có thể”, “thường”, “nhiều khi”. Không trùng hook/contentAngle đã liệt kê.
+Không kết luận nhân quả kỹ thuật chắc chắn khi chưa nêu điều kiện kiểm tra — ưu tiên độ chính xác hơn câu hấp dẫn. 
 
 Trả JSON array:
 [

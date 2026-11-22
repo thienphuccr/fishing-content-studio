@@ -21,6 +21,7 @@ import {
 } from './llm.types'
 import { applyContentDrivenSceneDurations } from './llm-content-duration'
 import { validateDraftSceneDistinctness } from './llm-draft-scene-quality'
+import { validateDraftTechnicalPlausibility } from './llm-technical-plausibility'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { validateDraftNarrationVoice } from './llm-narration-voice'
@@ -271,6 +272,7 @@ export function parseScriptDraft(raw: unknown, planOrOptions?: DraftPlan | Parse
   validateDraftNarrationContent(parsed.data)
   validateDraftNarrationDuration(parsed.data, plan)
   validateDraftSceneDistinctness(parsed.data)
+  validateDraftTechnicalPlausibility(parsed.data)
   validateDraftSeriesGuard(parsed.data)
   validateDraftTikTokMetadata(parsed.data)
   validateCaptionNotNarrationDump(parsed.data.caption, parsed.data.scenes)

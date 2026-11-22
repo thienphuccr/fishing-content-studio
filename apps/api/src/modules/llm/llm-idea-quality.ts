@@ -5,6 +5,7 @@ import {
 } from '@fcs/shared'
 import type { IdeaSuggestionDto } from './llm.types'
 import { ideaPillarContentAlignmentError } from './llm-idea-pillar-alignment'
+import { ideaTechnicalPlausibilityError } from './llm-technical-plausibility'
 import {
   clickbaitError,
   fabricationClaimError,
@@ -114,6 +115,13 @@ export function ideaSuggestionQualityError(
 
   const align = ideaPillarContentAlignmentError(row, context?.allowedPillars)
   if (align) return align
+
+  const tech = ideaTechnicalPlausibilityError({
+    title: row.title,
+    hook: row.hook,
+    contentAngle: row.contentAngle,
+  })
+  if (tech) return tech
 
   return null
 }
