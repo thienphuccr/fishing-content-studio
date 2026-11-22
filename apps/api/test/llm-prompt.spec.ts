@@ -23,7 +23,7 @@ describe('LLM prompts (5.7.1)', () => {
       category: 'FISH_SPECIES',
     })
     expect(prompt).toContain('FISH_DISCOVERY')
-    expect(prompt).toContain('Khám phá loài cá')
+    expect(prompt).toContain('Khám phá & sinh học cá')
     expect(prompt).toContain('sceneVisual')
     expect(prompt).toContain('title (BẮT BUỘC)')
   })
