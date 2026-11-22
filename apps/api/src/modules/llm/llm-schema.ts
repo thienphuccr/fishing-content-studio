@@ -15,6 +15,7 @@ import {
   type LlmDraft,
 } from './llm.types'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
+import { tryReconcileSceneDurations } from './llm-narration-reconcile'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
 import { formatSceneVisualDescription, hasStructuredVisual } from './llm-visual'
@@ -154,6 +155,7 @@ export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
   const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
   validateDraftAgainstPlan(parsed.data, ctx)
   validateDraftNarrationQuality(parsed.data)
+  tryReconcileSceneDurations(parsed.data, ctx)
   validateDraftNarrationDuration(parsed.data, ctx)
   validateDraftSeriesGuard(parsed.data)
   validateDraftTikTokMetadata(parsed.data)
