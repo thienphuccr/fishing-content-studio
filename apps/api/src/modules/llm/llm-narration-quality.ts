@@ -1,3 +1,5 @@
+import { hollowNarrationError } from './llm-narration-voice'
+
 /** Mẫu narration filler/meta — từ chối cục bộ, không gọi AI lại. */
 const NARRATION_FILLER_PATTERNS: RegExp[] = [
   /giữ\s+nhịp\s+thở/i,
@@ -44,6 +46,8 @@ export function narrationSceneQualityError(
       return 'Lời thoại chứa mẫu filler/meta không phù hợp (ví dụ “giữ nhịp thở”, “góc N”, “bổ sung nhịp”).'
     }
   }
+  const hollow = hollowNarrationError(t, sceneIndex)
+  if (hollow) return hollow
   if (sceneIndex === 0 && hook?.trim() && !hookAlignsWithNarration(hook, t)) {
     return 'Lời thoại cảnh đầu cần thể hiện hook mở đầu.'
   }

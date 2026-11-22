@@ -84,6 +84,26 @@ export function narrationsOverlapTooMuch(a: string, b: string, threshold = 0.55)
   return containment >= 0.7
 }
 
+const COLLAGE_IMAGE_PATTERNS: RegExp[] = [
+  /\bcollage\b/i,
+  /\bcontact\s+sheet\b/i,
+  /\bsplit[- ]screen\b/i,
+  /\bmulti[- ]panel\b/i,
+  /\b(grid|montage)\s+of\s+(images|photos|pictures)\b/i,
+  /\btriptych\b/i,
+  /\bstoryboard\s+(grid|panel)\b/i,
+]
+
+export function collageImagePromptError(imagePromptEn: string, sceneIndex: number): string | null {
+  const t = imagePromptEn.trim()
+  for (const pattern of COLLAGE_IMAGE_PATTERNS) {
+    if (pattern.test(t)) {
+      return `Cảnh ${sceneIndex + 1}: imagePromptEn phải mô tả một ảnh đơn — không collage/contact sheet/panel ghép.`
+    }
+  }
+  return null
+}
+
 const TECHNICAL_OVERASSERT_PATTERNS: RegExp[] = [
   /nguyên nhân chính là do/i,
   /nguyên nhân (chính|duy nhất) (là|do)/i,
@@ -159,6 +179,8 @@ export function validateDraftSceneDistinctness(draft: LlmDraft): void {
   for (let i = 0; i < scenes.length; i++) {
     const err = technicalOverassertError(scenes[i]!.narration, i)
     if (err) throw new Error(err)
+    const collage = collageImagePromptError(scenes[i]!.imagePromptEn ?? '', i)
+    if (collage) throw new Error(collage)
 
     for (let j = 0; j < i; j++) {
       if (narrationsOverlapTooMuch(scenes[j]!.narration, scenes[i]!.narration)) {

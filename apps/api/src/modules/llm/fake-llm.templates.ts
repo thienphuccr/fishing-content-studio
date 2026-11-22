@@ -34,7 +34,7 @@ const FAKE_SCENE_OPENERS = [
   'Gợi ý thêm',
   'Lưu ý nhỏ',
   'So sánh nhanh',
-  'Kết luận mềm',
+  'Ghi chốt phiên',
   'Quan sát thêm',
   'Thử lại',
   'Xác nhận',
@@ -526,9 +526,9 @@ export function buildScenesForTopic(input: LlmDraftInput): {
       narration = topic.length <= 60 ? `${hookLead} — góc nhìn: ${topic}.` : row.narration
     } else if (cycle > 0) {
       const extra = FAKE_EXTRA_SCENE_LINES[(index + cycle) % FAKE_EXTRA_SCENE_LINES.length]!
-      narration = `Bước ${index + 1}: ${opener}, ${extra}`
+      narration = `${opener} — ${extra}`
     } else {
-      narration = `Bước ${index + 1}: ${opener}, ${row.narration.replace(/\.\s*$/, '')}.`
+      narration = `${opener} — ${row.narration.replace(/\.\s*$/, '')}.`
     }
     if (usedNarration.has(narration.trim().toLowerCase())) {
       narration = `Bước ${index + 1}: ${row.narration.replace(/\.\s*$/, '')} (mục ${index + 1}).`

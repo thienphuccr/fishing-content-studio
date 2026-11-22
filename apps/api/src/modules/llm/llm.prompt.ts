@@ -38,7 +38,7 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
       : `- Thời lượng MỤC TIÊU ~${plan.targetDurationSec}s (linh hoạt ± vài giây — ưu tiên nội dung, không cắt chữ để khớp số).
 - Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}); mỗi cảnh narration đủ ý, độ dài cảnh có thể khác nhau.`
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
-  return `Viết kịch bản TikTok dọc 9:16 — người xem chỉ cần duyệt và dựng video. Tiếng Việt tự nhiên, dễ nghe TTS, như đang chia sẻ thật.
+  return `Viết kịch bản TikTok dọc 9:16 — người xem chỉ cần duyệt và dựng video. Giọng người có kinh nghiệm đang nói bên bờ ao/sông/bể — ngắn gọn, có nhịp, KHÔNG văn thuyết minh AI.
 
 Chủ đề / một vấn đề cụ thể cho toàn video: ${input.topic.trim()}
 ${category}
@@ -49,9 +49,12 @@ ${extra}
 Yêu cầu nội dung:
 - title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.
 - Một video = một vấn đề; xây diễn biến theo chủ đề (không ép công thức cố định cho mọi video). Ví dụ có thể: dấu hiệu/tình huống → gợi ý nguyên nhân thận trọng → kiểm tra/quan sát thực tế → hướng xử lý/giải thích → kết khuyến nghị — bỏ bước không phù hợp.
-- Hook (metadata) 2–3 giây đầu: ≤ ${hookChars} ký tự — vào thẳng vấn đề; không câu dẫn dài; không khẳng định sai.
-- narration cảnh 1 cùng thông điệp hook, ngắn (2–4 giây nghe).
-- Mỗi cảnh MỘT mục đích và thông tin MỚI; không lặp ý narration với bất kỳ cảnh trước; narration ngắn, TTS tự nhiên.
+- Hook (metadata) 2–3 giây đầu: ≤ ${hookChars} ký tự — tò mò, vào thẳng tình huống; không spoil hết câu trả lời; không “Chào…”, “Trong video này…”.
+- narration cảnh 1 bám hook, 2–4 giây nghe; có thể câu hỏi ngắn hoặc hình ảnh hiện trường.
+- Mỗi cảnh MỘT mục đích và thông tin MỚI; không lặp ý narration; mỗi câu phải có giá trị (quan sát, hành động, so sánh, lưu ý) — tránh câu dẫn rỗng.
+- Đa dạng cách mở câu giữa các cảnh (hỏi / kể việc vừa làm / so sánh / đưa lưu ý) — không lặp cùng mẫu “Có thể…”, “Nên…”, “Hãy…” mọi cảnh.
+- “Anh em” tối đa 1–2 lần cả video khi tự nhiên; không gọi “các bạn” kiểu YouTube.
+- Cảnh cuối: ý mới (theo dõi, an toàn, thử tuần sau) — không tóm lại toàn clip, không chúc mừng chung chung.
 - narration không chứa nhãn kỹ thuật ảnh (Subject, sceneVisual, imagePromptEn…).
 - Kỹ thuật câu/nuôi/chăm/đồ câu: dấu hiệu ≠ kết luận; phân biệt “có thể” vs “đã xác nhận”; không bịa thông số, km cự ly, kết quả thử; bảo dưỡng/tra dầu đúng bộ phận, nói an toàn.
 - Không bịa kỷ lục, sự kiện; không chẩn đoán bệnh chắc chắn.
@@ -71,6 +74,7 @@ ${durationBlock}
 - Mỗi cảnh BẮT BUỘC có imagePromptEn: prompt tiếng Anh ngắn (80–1200 ký tự) chỉ để Flux Schnell tạo ảnh.
   Thứ tự ưu tiên: subject → action → location → time/lighting → camera → equipment.
   Photorealistic, documentary photography, realistic Vietnamese fishing environment, vertical 9:16.
+  Mỗi cảnh = MỘT khung ảnh độc lập (single photograph) — KHÔNG collage, contact sheet, multi-panel, storyboard ghép.
   Mỗi cảnh: Action/Subject khác rõ so với cảnh trước — minh họa đúng narration cảnh đó; không lặp cùng hành động chỉ đổi góc máy.
   KHÔNG đưa narration, screenText, caption, hashtag hoặc chữ overlay vào imagePromptEn.
   KHÔNG yêu cầu model vẽ chữ, logo, số hoặc watermark.
