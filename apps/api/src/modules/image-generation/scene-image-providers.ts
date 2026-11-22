@@ -41,9 +41,8 @@ export function geminiImageConfigured(): boolean {
 
 export function defaultSceneImageProvider(): SceneImageProvider {
   if (imageProvider() === 'fake') return 'fake'
-  if (geminiImageConfigured()) return 'gemini'
-  if (imageProvider() === 'cloudflare' && cloudflareImageConfigured()) return 'cloudflare'
   if (cloudflareImageConfigured()) return 'cloudflare'
+  if (geminiImageConfigured()) return 'gemini'
   return 'fake'
 }
 

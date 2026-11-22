@@ -27,8 +27,19 @@ describe('scene image providers', () => {
     expect(normalizeSceneImageProvider('gemini-image')).toBe('gemini')
   })
 
-  it('defaults to gemini when configured', () => {
+  it('defaults to cloudflare when both cloud and gemini are configured', () => {
     process.env.IMAGE_PROVIDER = 'cloudflare'
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc'
+    process.env.CLOUDFLARE_API_TOKEN = 'tok'
+    process.env.GEMINI_API_KEY = 'key'
+    process.env.GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image'
+    expect(defaultSceneImageProvider()).toBe('cloudflare')
+  })
+
+  it('defaults to gemini when only gemini is configured', () => {
+    process.env.IMAGE_PROVIDER = 'cloudflare'
+    delete process.env.CLOUDFLARE_ACCOUNT_ID
+    delete process.env.CLOUDFLARE_API_TOKEN
     process.env.GEMINI_API_KEY = 'key'
     process.env.GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image'
     expect(defaultSceneImageProvider()).toBe('gemini')

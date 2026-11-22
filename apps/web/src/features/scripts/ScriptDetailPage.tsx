@@ -61,8 +61,8 @@ export function ScriptDetailPage() {
   useEffect(() => {
     const cfg = imageGenConfig.data
     if (!cfg) return
-    if (cfg.gemini.available) setImageProvider('gemini')
-    else if (cfg.cloudflare.available) setImageProvider('cloudflare')
+    const d = cfg.defaultProvider
+    if (d === 'cloudflare' || d === 'gemini') setImageProvider(d)
   }, [imageGenConfig.data])
   const form = useForm<SceneFormValues>({
     resolver: zodResolver(sceneFormSchema),
