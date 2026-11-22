@@ -2,6 +2,69 @@ import type { ContentPillar } from '@fcs/shared'
 import { isContentPillar } from '@fcs/shared'
 import type { LlmSceneVisualFields, LlmSharedVisualContext } from './llm.types'
 
+export type PartialSceneVisualFields = Partial<Record<keyof LlmSceneVisualFields, string | undefined | null>>
+
+export type ResolveSceneVisualResult =
+  | { ok: true; fields: LlmSceneVisualFields }
+  | { ok: false; field: keyof LlmSceneVisualFields; message: string }
+
+/**
+ * Gộp sceneVisual từ Gemini — chỉ fallback từ sharedVisualContext trong cùng JSON
+ * (setting → location, timeLighting, equipment), không bịa địa điểm ngoài payload.
+ */
+export function resolveSceneVisualFields(
+  partial: PartialSceneVisualFields,
+  shared?: LlmSharedVisualContext,
+): ResolveSceneVisualResult {
+  const trim = (v: string | undefined | null) => (typeof v === 'string' ? v.trim() : '')
+  const subject = trim(partial.subject)
+  const action = trim(partial.action)
+  const location = trim(partial.location) || trim(shared?.setting)
+  const timeLighting = trim(partial.timeLighting) || trim(shared?.timeLighting)
+  const camera = trim(partial.camera)
+  const equipment = trim(partial.equipment) || trim(shared?.equipment)
+  const avoid = trim(partial.avoid)
+
+  const fields: LlmSceneVisualFields = {
+    subject,
+    action,
+    location,
+    timeLighting,
+    camera,
+    equipment,
+    avoid,
+  }
+
+  const minLens: Array<{ key: keyof LlmSceneVisualFields; min: number; hint?: string }> = [
+    { key: 'subject', min: 4 },
+    { key: 'action', min: 4 },
+    {
+      key: 'location',
+      min: 4,
+      hint: shared?.setting
+        ? 'Ghi location hoặc dùng sharedVisualContext.setting làm bối cảnh.'
+        : undefined,
+    },
+    { key: 'timeLighting', min: 4, hint: shared?.timeLighting ? 'Có thể lấy từ sharedVisualContext.timeLighting.' : undefined },
+    { key: 'camera', min: 4 },
+    { key: 'equipment', min: 2, hint: shared?.equipment ? 'Có thể lấy từ sharedVisualContext.equipment.' : undefined },
+    { key: 'avoid', min: 4 },
+  ]
+
+  for (const { key, min, hint } of minLens) {
+    if (fields[key].length < min) {
+      return {
+        ok: false,
+        field: key,
+        message:
+          `thiếu hoặc quá ngắn (cần ≥${min} ký tự).` + (hint ? ` ${hint}` : ''),
+      }
+    }
+  }
+
+  return { ok: true, fields }
+}
+
 export function formatSceneVisualDescription(fields: LlmSceneVisualFields): string {
   return [
     `Subject: ${fields.subject.trim()}`,

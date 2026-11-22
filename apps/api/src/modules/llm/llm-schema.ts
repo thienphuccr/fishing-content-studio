@@ -18,19 +18,29 @@ import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { tryReconcileSceneDurations } from './llm-narration-reconcile'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
-import { formatSceneVisualDescription, hasStructuredVisual } from './llm-visual'
+import {
+  formatSceneVisualDescription,
+  hasStructuredVisual,
+  resolveSceneVisualFields,
+  type PartialSceneVisualFields,
+} from './llm-visual'
 
 const MIN_TIKTOK_HASHTAGS = 3
 const MAX_TIKTOK_HASHTAGS = 5
 
-const structuredVisualSchema = z.object({
-  subject: z.string().trim().min(4),
-  action: z.string().trim().min(4),
-  location: z.string().trim().min(4),
-  timeLighting: z.string().trim().min(4),
-  camera: z.string().trim().min(4),
-  equipment: z.string().trim().min(2),
-  avoid: z.string().trim().min(4),
+const sceneVisualTextIn = z
+  .union([z.string(), z.undefined(), z.null()])
+  .transform((v) => (typeof v === 'string' ? v.trim() : ''))
+
+/** Gemini hay bỏ sót key — validate độ dài sau `resolveSceneVisualFields`. */
+const structuredVisualInSchema = z.object({
+  subject: sceneVisualTextIn.optional(),
+  action: sceneVisualTextIn.optional(),
+  location: sceneVisualTextIn.optional(),
+  timeLighting: sceneVisualTextIn.optional(),
+  camera: sceneVisualTextIn.optional(),
+  equipment: sceneVisualTextIn.optional(),
+  avoid: sceneVisualTextIn.optional(),
 })
 
 const llmDraftSceneInSchema = z
@@ -39,7 +49,7 @@ const llmDraftSceneInSchema = z
     screenText: z.string().trim().max(200).optional().default(''),
     durationSeconds: z.number().int().min(1).max(15).optional(),
     visualDescription: z.string().trim().max(2000).optional(),
-    sceneVisual: structuredVisualSchema.optional(),
+    sceneVisual: structuredVisualInSchema.optional(),
   })
   .superRefine((scene, ctx) => {
     const visual = scene.visualDescription?.trim() || ''
@@ -55,18 +65,6 @@ const llmDraftSceneInSchema = z
     }
   })
 
-const llmDraftSceneSchema = llmDraftSceneInSchema.transform((scene) => {
-  const visualDescription = scene.visualDescription?.trim()
-    ? scene.visualDescription.trim()
-    : formatSceneVisualDescription(scene.sceneVisual!)
-  return {
-    narration: scene.narration,
-    screenText: scene.screenText ?? '',
-    durationSeconds: scene.durationSeconds,
-    visualDescription,
-  }
-})
-
 const sharedVisualSchema = z
   .object({
     setting: z.string().trim().min(4),
@@ -78,7 +76,56 @@ const sharedVisualSchema = z
   })
   .optional()
 
-export const llmDraftSchema = z
+type LlmDraftGeminiIn = {
+  title: string
+  hook: string
+  cta: string
+  caption: string
+  hashtags: string[]
+  sharedVisualContext?: z.infer<typeof sharedVisualSchema>
+  scenes: Array<z.infer<typeof llmDraftSceneInSchema>>
+}
+
+function materializeDraftScenes(draft: LlmDraftGeminiIn): LlmDraft {
+  const scenes = draft.scenes.map((scene, index) => {
+    const visualRaw = scene.visualDescription?.trim()
+    if (visualRaw) {
+      return {
+        narration: scene.narration,
+        screenText: scene.screenText ?? '',
+        durationSeconds: scene.durationSeconds,
+        visualDescription: visualRaw,
+      }
+    }
+    if (scene.sceneVisual) {
+      const resolved = resolveSceneVisualFields(
+        scene.sceneVisual as PartialSceneVisualFields,
+        draft.sharedVisualContext,
+      )
+      if (!resolved.ok) {
+        throw new Error(`Cảnh ${index + 1} sceneVisual.${resolved.field}: ${resolved.message}`)
+      }
+      return {
+        narration: scene.narration,
+        screenText: scene.screenText ?? '',
+        durationSeconds: scene.durationSeconds,
+        visualDescription: formatSceneVisualDescription(resolved.fields),
+      }
+    }
+    throw new Error(`Cảnh ${index + 1}: thiếu visualDescription hoặc sceneVisual.`)
+  })
+  return {
+    title: draft.title,
+    hook: draft.hook,
+    cta: draft.cta,
+    caption: draft.caption,
+    hashtags: draft.hashtags,
+    sharedVisualContext: draft.sharedVisualContext,
+    scenes,
+  }
+}
+
+const llmDraftGeminiSchema = z
   .object({
     title: z.string().trim().min(1).max(80),
     hook: z.string().trim().min(1).max(SCRIPT_HOOK_METADATA_MAX_CHARS),
@@ -86,7 +133,7 @@ export const llmDraftSchema = z
     caption: z.string().trim().min(1).max(2000),
     hashtags: z.array(z.string().trim().min(1).max(40)).min(MIN_TIKTOK_HASHTAGS).max(MAX_TIKTOK_HASHTAGS),
     sharedVisualContext: sharedVisualSchema,
-    scenes: z.array(llmDraftSceneSchema).min(MIN_DRAFT_SCENES).max(MAX_DRAFT_SCENES),
+    scenes: z.array(llmDraftSceneInSchema).min(MIN_DRAFT_SCENES).max(MAX_DRAFT_SCENES),
   })
   .superRefine((draft, ctx) => {
     const narrations = draft.scenes.map((s) => s.narration.trim().toLowerCase())
@@ -94,6 +141,11 @@ export const llmDraftSchema = z
     if (dup) {
       ctx.addIssue({ code: 'custom', message: 'Lời thoại bị lặp giữa các cảnh.', path: ['scenes'] })
     }
+  })
+
+export const llmDraftSchema = llmDraftGeminiSchema
+  .transform((draft) => materializeDraftScenes(draft))
+  .superRefine((draft, ctx) => {
     for (const scene of draft.scenes) {
       if (!hasStructuredVisual(scene.visualDescription)) {
         ctx.addIssue({

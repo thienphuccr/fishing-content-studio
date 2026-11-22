@@ -65,6 +65,7 @@ Thời lượng & TTS (bắt buộc tuân thủ — validator sẽ từ chối n
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}
 - Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual HOẶC visualDescription:
   Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, khớp narration cảnh đó).
+  sceneVisual.location bắt buộc; nếu trùng bối cảnh chung thì copy sharedVisualContext.setting.
 - sharedVisualContext: bối cảnh chung (không hardcode một địa danh cố định).
 
 TikTok đăng tay (cùng JSON này):

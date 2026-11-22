@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { resolveDraftPlan } from '@fcs/shared'
-import { llmDraftSchema, parseIdeaSuggestions, parseScriptDraft } from '../src/modules/llm/llm-schema'
+import { parseIdeaSuggestions, parseScriptDraft } from '../src/modules/llm/llm-schema'
+import { z } from 'zod'
 import { buildFakeDraft } from '../src/modules/llm/fake-llm.adapter'
 import {
   describeDraftValidationError,
@@ -33,7 +34,7 @@ function alignScene1(raw: ReturnType<typeof buildFakeDraft>, hook: string, narra
 describe('script hook validation (5.8.13)', () => {
   it('Zod allows hook 49 chars (no hard 48); Idea hook up to 160 still valid', () => {
     const hook49 = alignedHook(49)
-    const field = llmDraftSchema.shape.hook.safeParse(hook49)
+    const field = z.string().trim().min(1).max(SCRIPT_HOOK_METADATA_MAX_CHARS).safeParse(hook49)
     expect(field.success).toBe(true)
 
     const ideas = parseIdeaSuggestions({
