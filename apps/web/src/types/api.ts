@@ -53,7 +53,7 @@ export interface Idea {
   linkedScriptId?: string | null
 }
 
-export const SCRIPT_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'ARCHIVED'] as const
+export const SCRIPT_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED'] as const
 export type ScriptStatus = (typeof SCRIPT_STATUSES)[number]
 
 export const SCRIPT_PRODUCTION_MODES = ['AI_GENERATED', 'FROM_FOOTAGE'] as const
@@ -95,6 +95,12 @@ export interface ScriptScene {
   updatedAt: string
 }
 
+export interface ScriptPublishInfo {
+  contentPostId: string | null
+  publishedAt: string | null
+  tiktokUrl: string | null
+}
+
 export interface Script {
   id: string
   userId: string
@@ -117,6 +123,7 @@ export interface Script {
   scenes?: ScriptScene[]
   videoCount?: number
   linkedVideoId?: string | null
+  publishInfo?: ScriptPublishInfo | null
 }
 
 export const POST_PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'] as const
@@ -143,6 +150,7 @@ export interface ContentPost {
   publishedAt: string | null
   status: PostStatus
   externalPostId: string | null
+  postUrl?: string
   notes: string
   createdAt: string
   updatedAt: string
@@ -203,6 +211,7 @@ export interface PostAnalytics {
 
 export interface AnalyticsSummary {
   totalRecords: number
+  publishedScripts: number
   totalViews: number
   totalLikes: number
   totalComments: number
@@ -281,6 +290,7 @@ export interface VideoJob {
 export interface DashboardSummary {
   totalIdeas: number
   totalScripts: number
+  publishedScripts: number
   plannedPosts: number
   publishedPosts: number
   totalProducts: number

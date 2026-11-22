@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
-import { Prisma } from '@prisma/client'
+import { Prisma, ScriptStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
 import { CreateAnalyticsDto } from './dto/create-analytics.dto'
@@ -32,7 +32,7 @@ export class AnalyticsService {
 
   async summary(userId: string, query: QueryAnalyticsSummaryDto) {
     const where = this.buildAnalyticsWhere(userId, query)
-    const [totals, viewsByDayRows] = await Promise.all([
+    const [totals, viewsByDayRows, publishedScripts] = await Promise.all([
       this.prisma.postAnalytics.aggregate({
         where,
         _count: { _all: true },
@@ -57,10 +57,12 @@ export class AnalyticsService {
         GROUP BY 1
         ORDER BY 1 ASC
       `),
+      this.prisma.script.count({ where: { userId, status: ScriptStatus.PUBLISHED } }),
     ])
     const sums = totals._sum
     return {
       totalRecords: jsonSafeInt(totals._count._all),
+      publishedScripts,
       totalViews: jsonSafeInt(sums.views),
       totalLikes: jsonSafeInt(sums.likes),
       totalComments: jsonSafeInt(sums.comments),

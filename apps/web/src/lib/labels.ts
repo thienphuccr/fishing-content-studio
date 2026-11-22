@@ -45,6 +45,7 @@ export const SCRIPT_STATUS_LABEL: Record<ScriptStatus, string> = {
   DRAFT: 'Nháp',
   REVIEW: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
+  PUBLISHED: 'Đã đăng',
   ARCHIVED: 'Lưu trữ',
 }
 

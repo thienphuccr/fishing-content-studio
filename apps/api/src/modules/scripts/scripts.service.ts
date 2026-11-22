@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common'
-import { Prisma, ScriptProductionMode, ScriptStatus, VideoJobStatus } from '@prisma/client'
+import { PostStatus, Prisma, ScriptProductionMode, ScriptStatus, VideoJobStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { rethrowUnique } from '../../common/prisma-errors'
 import fs from 'node:fs/promises'
@@ -38,6 +38,8 @@ import { SCRIPT_SORT_FIELDS, QueryScriptDto } from './dto/query-script.dto'
 import { ReorderScenesDto } from './dto/reorder-scenes.dto'
 import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
+import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
+import { normalizeTiktokUrl, parsePublishedAt, type ScriptPublishInfo } from './script-publish'
 
 const footageEmbed = {
   select: {
@@ -103,7 +105,8 @@ export class ScriptsService {
     ])
     const mapped = data.map(mapScriptRow)
     const enriched = await this.attachVideoCounts(userId, mapped)
-    return paginated(enriched, total, page, limit)
+    const withPublish = await this.attachPublishInfo(userId, enriched)
+    return paginated(withPublish, total, page, limit)
   }
 
   async get(userId: string, id: string) {
@@ -113,7 +116,8 @@ export class ScriptsService {
     })
     if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
     const [enriched] = await this.attachVideoCounts(userId, [mapScriptRow(row)])
-    return enriched
+    const [withPublish] = await this.attachPublishInfo(userId, [enriched])
+    return withPublish
   }
 
   async create(userId: string, dto: CreateScriptDto) {
@@ -161,6 +165,9 @@ export class ScriptsService {
 
   async update(userId: string, id: string, dto: UpdateScriptDto) {
     const current = await this.get(userId, id)
+    if (dto.status === ScriptStatus.PUBLISHED) {
+      throw new BadRequestException('Dùng "Đánh dấu đã đăng" thay vì đổi trạng thái trực tiếp.')
+    }
     const ideaId = dto.ideaId === undefined ? undefined : await this.ownedIdeaId(userId, dto.ideaId)
     const nextMode = dto.productionMode ?? current.productionMode
     const production = await this.resolveProductionFields(userId, {
@@ -192,7 +199,30 @@ export class ScriptsService {
       },
       include: scriptDetailInclude,
     })
-    return mapScriptRow(updated)
+    const mapped = mapScriptRow(updated)
+    const [withPublish] = await this.attachPublishInfo(userId, [mapped])
+    return withPublish
+  }
+
+  async markPublished(userId: string, id: string, dto: MarkScriptPublishedDto) {
+    const row = await this.prisma.script.findFirst({ where: { id, userId } })
+    if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
+    const publishedAt = parsePublishedAt(dto.publishedAt)
+    const postUrl = normalizeTiktokUrl(dto.tiktokUrl)
+
+    if (row.status === ScriptStatus.PUBLISHED) {
+      await this.upsertTikTokPublishPost(userId, id, row.title, publishedAt, postUrl)
+      return this.get(userId, id)
+    }
+    if (row.status !== ScriptStatus.APPROVED) {
+      throw new BadRequestException('Chỉ kịch bản đã duyệt mới được đánh dấu đã đăng.')
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.upsertTikTokPublishPostTx(tx, userId, id, row.title, publishedAt, postUrl)
+      await tx.script.update({ where: { id }, data: { status: ScriptStatus.PUBLISHED } })
+    })
+    return this.get(userId, id)
   }
 
   async remove(userId: string, id: string) {
@@ -508,6 +538,100 @@ export class ScriptsService {
       throw new BadRequestException('Chế độ AI tự tạo không gắn clip nguồn.')
     }
     return { productionMode, sourceFootageId: null }
+  }
+
+  private async upsertTikTokPublishPost(
+    userId: string,
+    scriptId: string,
+    title: string,
+    publishedAt: Date,
+    postUrl: string,
+  ) {
+    await this.prisma.$transaction((tx) =>
+      this.upsertTikTokPublishPostTx(tx, userId, scriptId, title, publishedAt, postUrl),
+    )
+  }
+
+  private async upsertTikTokPublishPostTx(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    scriptId: string,
+    title: string,
+    publishedAt: Date,
+    postUrl: string,
+  ) {
+    const existing = await tx.contentPost.findFirst({
+      where: {
+        userId,
+        scriptId,
+        platform: 'TIKTOK',
+        status: PostStatus.PUBLISHED,
+      },
+      orderBy: { updatedAt: 'desc' },
+    })
+    if (existing) {
+      await tx.contentPost.update({
+        where: { id: existing.id },
+        data: { publishedAt, postUrl, title: title.trim() },
+      })
+      return
+    }
+    await tx.contentPost.create({
+      data: {
+        userId,
+        scriptId,
+        title: title.trim(),
+        platform: 'TIKTOK',
+        status: PostStatus.PUBLISHED,
+        publishedAt,
+        postUrl,
+      },
+    })
+  }
+
+  private async attachPublishInfo<T extends { id: string; status: ScriptStatus }>(
+    userId: string,
+    rows: T[],
+  ): Promise<(T & { publishInfo: ScriptPublishInfo | null })[]> {
+    if (rows.length === 0) return []
+    const publishedIds = rows.filter((row) => row.status === ScriptStatus.PUBLISHED).map((row) => row.id)
+    if (publishedIds.length === 0) {
+      return rows.map((row) => ({ ...row, publishInfo: null }))
+    }
+    const posts = await this.prisma.contentPost.findMany({
+      where: {
+        userId,
+        scriptId: { in: publishedIds },
+        platform: 'TIKTOK',
+        status: PostStatus.PUBLISHED,
+      },
+      select: { id: true, scriptId: true, publishedAt: true, postUrl: true },
+      orderBy: { updatedAt: 'desc' },
+    })
+    const byScript = new Map<string, (typeof posts)[number]>()
+    for (const post of posts) {
+      if (post.scriptId && !byScript.has(post.scriptId)) byScript.set(post.scriptId, post)
+    }
+    return rows.map((row) => {
+      if (row.status !== ScriptStatus.PUBLISHED) {
+        return { ...row, publishInfo: null }
+      }
+      const linked = byScript.get(row.id)
+      if (!linked) {
+        return {
+          ...row,
+          publishInfo: { contentPostId: null, publishedAt: null, tiktokUrl: null },
+        }
+      }
+      return {
+        ...row,
+        publishInfo: {
+          contentPostId: linked.id,
+          publishedAt: linked.publishedAt?.toISOString() ?? null,
+          tiktokUrl: linked.postUrl ? linked.postUrl : null,
+        },
+      }
+    })
   }
 
   private async attachVideoCounts<T extends { id: string }>(userId: string, rows: T[]) {

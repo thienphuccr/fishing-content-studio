@@ -23,7 +23,9 @@ import {
   ImagePlus,
   Pencil,
   Plus,
+  ExternalLink,
   RefreshCw,
+  Send,
   Trash2,
 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,6 +40,7 @@ import { ScriptVideoHistory } from './ScriptVideoHistory'
 import { fetchImageGenerationConfig, preferredSceneImageProvider, type SceneImageProviderChoice } from './api'
 import { useScript, useScriptMutations } from './hooks'
 import { sceneFormSchema, type SceneFormValues } from './schema'
+import { ScriptPublishDialog } from './ScriptPublishDialog'
 import { formatTikTokPostCopy } from './tiktok-post'
 
 export function ScriptDetailPage() {
@@ -51,6 +54,7 @@ export function ScriptDetailPage() {
   const [imageBusyId, setImageBusyId] = useState<string | null>(null)
   const [renderJobId, setRenderJobId] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [publishOpen, setPublishOpen] = useState(false)
   const [imageProvider, setImageProvider] = useState<SceneImageProviderChoice>('cloudflare')
   const imageGenConfig = useQuery({
     queryKey: ['image-generation-config'],
@@ -220,6 +224,62 @@ export function ScriptDetailPage() {
           Bản nháp — hãy kiểm tra lời thoại, hình ảnh và CTA trước khi dựng video. Nội dung AI chỉ là gợi ý.
         </div>
       ) : null}
+
+      {data.status === 'APPROVED' || data.status === 'PUBLISHED' ? (
+        <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-medium text-ink">Đăng TikTok thủ công</p>
+              {data.status === 'PUBLISHED' && data.publishInfo?.publishedAt ? (
+                <p className="mt-1 text-muted">
+                  Đăng lúc {formatDate(data.publishInfo.publishedAt)}
+                  {data.publishInfo.tiktokUrl ? (
+                    <>
+                      {' · '}
+                      <a
+                        href={data.publishInfo.tiktokUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-brand hover:underline"
+                      >
+                        Link TikTok
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+              ) : (
+                <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
+              )}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={data.status === 'PUBLISHED' ? 'outline' : 'primary'}
+              icon={<Send className="h-4 w-4" />}
+              onClick={() => setPublishOpen(true)}
+            >
+              {data.status === 'PUBLISHED' ? 'Cập nhật thông tin đăng' : 'Đánh dấu đã đăng'}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <ScriptPublishDialog
+        open={publishOpen}
+        script={data}
+        busy={mutations.markPublished.isPending}
+        onClose={() => setPublishOpen(false)}
+        onSubmit={async (payload) => {
+          try {
+            await mutations.markPublished.mutateAsync({ scriptId: id, payload })
+            toast.success(data.status === 'PUBLISHED' ? 'Đã cập nhật thông tin đăng' : 'Đã đánh dấu đã đăng')
+          } catch (caught) {
+            toast.error(caught instanceof Error ? caught.message : 'Không lưu được thông tin đăng')
+            throw caught
+          }
+        }}
+      />
 
       <ScriptRenderPanel
         scriptId={id}

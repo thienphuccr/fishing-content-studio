@@ -25,6 +25,7 @@ import { QueryScriptDto } from './dto/query-script.dto'
 import { ReorderScenesDto } from './dto/reorder-scenes.dto'
 import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
+import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
 import { VideoJobsService } from '../video-jobs/video-jobs.service'
 import { RenderScriptVideoDto } from './dto/render-script-video.dto'
 import { ScriptsService } from './scripts.service'
@@ -87,6 +88,16 @@ export class ScriptsController {
     @Body() dto: UpdateScriptDto,
   ) {
     return this.scripts.update(user.userId, id, dto)
+  }
+
+  @Post(':id/mark-published')
+  @HttpCode(200)
+  markPublished(
+    @CurrentUser() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkScriptPublishedDto,
+  ) {
+    return this.scripts.markPublished(user.userId, id, dto)
   }
 
   @Delete(':id')

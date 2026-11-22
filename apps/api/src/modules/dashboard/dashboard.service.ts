@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { PostStatus } from '@prisma/client'
+import { PostStatus, ScriptStatus } from '@prisma/client'
 import { PrismaService } from '../../database/prisma.service'
 
 const ANALYTICS_WINDOW_DAYS = 14
@@ -26,6 +26,7 @@ export class DashboardService {
       ideasByStatus,
       ideasByCategory,
       totalScripts,
+      publishedScripts,
       scriptsByStatus,
       postsByStatus,
       postsByPlatform,
@@ -42,6 +43,7 @@ export class DashboardService {
       this.prisma.idea.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } }),
       this.prisma.idea.groupBy({ by: ['category'], where: { userId }, _count: { _all: true } }),
       this.prisma.script.count({ where: { userId } }),
+      this.prisma.script.count({ where: { userId, status: ScriptStatus.PUBLISHED } }),
       this.prisma.script.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } }),
       this.prisma.contentPost.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } }),
       this.prisma.contentPost.groupBy({ by: ['platform'], where: { userId }, _count: { _all: true } }),
@@ -113,6 +115,7 @@ export class DashboardService {
     return {
       totalIdeas,
       totalScripts,
+      publishedScripts,
       plannedPosts,
       publishedPosts,
       totalProducts,

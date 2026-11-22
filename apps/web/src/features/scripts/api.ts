@@ -75,6 +75,17 @@ export async function updateScript(id: string, payload: Partial<ScriptPayload>) 
   return data
 }
 
+export type MarkScriptPublishedPayload = {
+  confirm: true
+  publishedAt?: string
+  tiktokUrl?: string
+}
+
+export async function markScriptPublished(scriptId: string, payload: MarkScriptPublishedPayload) {
+  const { data } = await apiClient.post<Script>(`/scripts/${scriptId}/mark-published`, payload)
+  return data
+}
+
 export async function deleteScript(id: string) {
   const { data } = await apiClient.delete<{ ok: boolean }>(`/scripts/${id}`)
   return data

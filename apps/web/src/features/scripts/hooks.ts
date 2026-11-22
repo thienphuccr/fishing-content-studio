@@ -10,6 +10,7 @@ import {
   generateScriptDraft,
   getScript,
   listScripts,
+  markScriptPublished,
   reorderScenes,
   updateScene,
   updateScript,
@@ -100,6 +101,16 @@ export function useScriptMutations() {
     uploadSceneImage: useMutation({
       mutationFn: ({ scriptId, sceneId, file }: { scriptId: string; sceneId: string; file: File }) =>
         uploadSceneImage(scriptId, sceneId, file),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    markPublished: useMutation({
+      mutationFn: ({
+        scriptId,
+        payload,
+      }: {
+        scriptId: string
+        payload: Parameters<typeof markScriptPublished>[1]
+      }) => markScriptPublished(scriptId, payload),
       onSuccess: (_data, vars) => invalidate(vars.scriptId),
     }),
   }

@@ -209,7 +209,7 @@ export function AnalyticsPage() {
           size="lg"
           label="Lượt xem"
           value={totals?.totalViews ?? 0}
-          hint={`${formatNumber(totals?.totalRecords ?? 0)} bản ghi`}
+          hint={`${formatNumber(totals?.totalRecords ?? 0)} bản ghi · ${formatNumber(totals?.publishedScripts ?? 0)} kịch bản đã đăng`}
           icon={<Eye className="h-7 w-7 text-white" strokeWidth={2.25} />}
           tone="amber"
         />

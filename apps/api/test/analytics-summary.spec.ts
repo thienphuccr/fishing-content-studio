@@ -22,6 +22,7 @@ type Page<T> = {
 
 type AnalyticsSummary = {
   totalRecords: number
+  publishedScripts: number
   totalViews: number
   totalLikes: number
   totalComments: number
@@ -35,6 +36,7 @@ type AnalyticsSummary = {
 
 const EMPTY_SUMMARY: Omit<AnalyticsSummary, 'viewsByDay'> = {
   totalRecords: 0,
+  publishedScripts: 0,
   totalViews: 0,
   totalLikes: 0,
   totalComments: 0,

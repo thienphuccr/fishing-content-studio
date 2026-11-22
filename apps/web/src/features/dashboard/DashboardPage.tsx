@@ -75,7 +75,14 @@ export function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard size="lg" label="Ý tưởng" value={data.totalIdeas} icon={<Lightbulb className="h-7 w-7 text-white" strokeWidth={2.25} />} tone="amber" />
-        <StatCard size="lg" label="Kịch bản" value={data.totalScripts} icon={<FileText className="h-7 w-7 text-white" strokeWidth={2.25} />} tone="indigo" />
+        <StatCard
+          size="lg"
+          label="Kịch bản"
+          value={data.totalScripts}
+          hint={`${data.publishedScripts} đã đăng TikTok (thủ công)`}
+          icon={<FileText className="h-7 w-7 text-white" strokeWidth={2.25} />}
+          tone="indigo"
+        />
         <StatCard
           size="lg"
           label="Bài đăng"
