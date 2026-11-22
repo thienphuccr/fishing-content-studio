@@ -131,6 +131,13 @@ export type ImageGenerationConfig = {
   fake: { available: boolean }
 }
 
+/** Dropdown mặc định: Flux khi có Cloudflare, không phụ thuộc defaultProvider API (tránh process API cũ). */
+export function preferredSceneImageProvider(cfg: ImageGenerationConfig): SceneImageProviderChoice {
+  if (cfg.cloudflare.available) return 'cloudflare'
+  if (cfg.gemini.available) return 'gemini'
+  return 'cloudflare'
+}
+
 export async function fetchImageGenerationConfig() {
   const { data } = await apiClient.get<ImageGenerationConfig>('/config/image-generation')
   return data

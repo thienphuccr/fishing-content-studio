@@ -35,7 +35,7 @@ import { SceneGeneratedImagePreview } from './SceneGeneratedImagePreview'
 import { SceneImageGallery } from './SceneImageGallery'
 import { ScriptRenderPanel } from './ScriptRenderPanel'
 import { ScriptVideoHistory } from './ScriptVideoHistory'
-import { fetchImageGenerationConfig, type SceneImageProviderChoice } from './api'
+import { fetchImageGenerationConfig, preferredSceneImageProvider, type SceneImageProviderChoice } from './api'
 import { useScript, useScriptMutations } from './hooks'
 import { sceneFormSchema, type SceneFormValues } from './schema'
 import { formatTikTokPostCopy } from './tiktok-post'
@@ -61,8 +61,7 @@ export function ScriptDetailPage() {
   useEffect(() => {
     const cfg = imageGenConfig.data
     if (!cfg) return
-    const d = cfg.defaultProvider
-    if (d === 'cloudflare' || d === 'gemini') setImageProvider(d)
+    setImageProvider(preferredSceneImageProvider(cfg))
   }, [imageGenConfig.data])
   const form = useForm<SceneFormValues>({
     resolver: zodResolver(sceneFormSchema),
@@ -286,12 +285,12 @@ export function ScriptDetailPage() {
               value={imageProvider}
               onChange={(event) => setImageProvider(event.target.value as SceneImageProviderChoice)}
             >
+              <option value="cloudflare" disabled={!imageGenConfig.data?.cloudflare.available}>
+                Flux Schnell — Tiết kiệm
+              </option>
               <option value="gemini" disabled={!imageGenConfig.data?.gemini.available}>
                 Gemini — Chất lượng cao
                 {imageGenConfig.data?.gemini.model ? ` (${imageGenConfig.data.gemini.model})` : ''}
-              </option>
-              <option value="cloudflare" disabled={!imageGenConfig.data?.cloudflare.available}>
-                Flux Schnell — Tiết kiệm
               </option>
             </select>
           </label>
