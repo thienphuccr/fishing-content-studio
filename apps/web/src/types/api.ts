@@ -1,0 +1,252 @@
+export interface Paginated<T> {
+  data: T[]
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }
+}
+
+export interface ListQuery {
+  page?: number
+  limit?: number
+  order?: 'asc' | 'desc'
+  sort?: string
+  search?: string
+}
+
+export const IDEA_CATEGORIES = [
+  'FISHING_KNOWLEDGE',
+  'GEAR_REVIEW',
+  'FISH_SPECIES',
+  'FISHING_TIPS',
+  'PRODUCT_PROMOTION',
+  'ENTERTAINMENT',
+] as const
+export type IdeaCategory = (typeof IDEA_CATEGORIES)[number]
+
+export const IDEA_STATUSES = ['BACKLOG', 'SELECTED', 'IN_PRODUCTION', 'COMPLETED', 'ARCHIVED'] as const
+export type IdeaStatus = (typeof IDEA_STATUSES)[number]
+
+export const IDEA_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH'] as const
+export type IdeaPriority = (typeof IDEA_PRIORITIES)[number]
+
+export const IDEA_SOURCES = ['MANUAL', 'RESEARCH', 'DEMO'] as const
+export type IdeaSource = (typeof IDEA_SOURCES)[number]
+
+export interface Idea {
+  id: string
+  userId: string
+  title: string
+  description: string
+  category: IdeaCategory
+  targetAudience: string
+  contentAngle: string
+  priority: IdeaPriority
+  status: IdeaStatus
+  source: IdeaSource
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export const SCRIPT_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'ARCHIVED'] as const
+export type ScriptStatus = (typeof SCRIPT_STATUSES)[number]
+
+export interface ScriptScene {
+  id: string
+  scriptId: string
+  sceneOrder: number
+  duration: number
+  narration: string
+  visualDescription: string
+  screenText: string
+  transition: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Script {
+  id: string
+  userId: string
+  ideaId: string | null
+  title: string
+  hook: string
+  introduction: string
+  mainContent: string
+  conclusion: string
+  caption: string
+  hashtags: string[]
+  estimatedDuration: number
+  voiceStyle: string
+  status: ScriptStatus
+  createdAt: string
+  updatedAt: string
+  scenes?: ScriptScene[]
+}
+
+export const POST_PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'] as const
+export type PostPlatform = (typeof POST_PLATFORMS)[number]
+
+export const POST_STATUSES = [
+  'PLANNED',
+  'IN_PRODUCTION',
+  'READY_FOR_REVIEW',
+  'APPROVED',
+  'PUBLISHED',
+  'FAILED',
+  'CANCELLED',
+] as const
+export type PostStatus = (typeof POST_STATUSES)[number]
+
+export interface ContentPost {
+  id: string
+  userId: string
+  scriptId: string | null
+  title: string
+  platform: PostPlatform
+  scheduledAt: string | null
+  publishedAt: string | null
+  status: PostStatus
+  externalPostId: string | null
+  notes: string
+  createdAt: string
+  updatedAt: string
+  products?: ProductPost[]
+  analytics?: PostAnalytics[]
+}
+
+export const PRODUCT_CATEGORIES = ['ROD', 'REEL', 'LINE', 'LURE', 'BAIT', 'ACCESSORY', 'OTHER'] as const
+export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]
+
+export const PRODUCT_STATUSES = ['RESEARCHING', 'ACTIVE', 'INACTIVE', 'ARCHIVED'] as const
+export type ProductStatus = (typeof PRODUCT_STATUSES)[number]
+
+export interface Product {
+  id: string
+  userId: string
+  name: string
+  brand: string
+  category: ProductCategory
+  description: string
+  price: number | null
+  currency: string
+  productUrl: string
+  affiliateUrl: string
+  imageUrl: string
+  status: ProductStatus
+  notes: string
+  createdAt: string
+  updatedAt: string
+  posts?: ProductPost[]
+}
+
+export interface ProductPost {
+  id: string
+  productId: string
+  contentPostId: string
+  createdAt: string
+  product?: Product
+  contentPost?: ContentPost
+}
+
+export interface PostAnalytics {
+  id: string
+  contentPostId: string
+  recordedAt: string
+  views: number
+  likes: number
+  comments: number
+  shares: number
+  saves: number
+  clicks: number
+  orders: number
+  revenue: number
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AnalyticsSummary {
+  totalRecords: number
+  totalViews: number
+  totalLikes: number
+  totalComments: number
+  totalShares: number
+  totalSaves: number
+  totalClicks: number
+  totalOrders: number
+  totalRevenue: number
+  viewsByDay: { date: string; views: number }[]
+}
+
+export interface AnalyticsDay {
+  date: string
+  views: number
+  likes: number
+  comments: number
+  revenue: number
+}
+
+export const VIDEO_JOB_STATUSES = ['QUEUED', 'SYNTHESIZING', 'RENDERING', 'PREVIEW_READY', 'FAILED'] as const
+export type VideoJobStatus = (typeof VIDEO_JOB_STATUSES)[number]
+
+export interface FootageAsset {
+  id: string
+  userId: string
+  originalName: string
+  storedName: string
+  format: string
+  sizeBytes: number
+  durationMs: number
+  width: number
+  height: number
+  createdAt: string
+  jobCount?: number
+}
+
+export interface VideoJob {
+  id: string
+  userId: string
+  footageAssetId: string
+  status: VideoJobStatus
+  overlayText: string
+  narration: string
+  voiceName: string
+  audioDurationMs: number
+  lastError: string
+  attempts: number
+  workerId: string | null
+  claimedAt: string | null
+  startedAt: string | null
+  finishedAt: string | null
+  createdAt: string
+  updatedAt: string
+  footage?: FootageAsset
+}
+
+export interface DashboardSummary {
+  totalIdeas: number
+  totalScripts: number
+  plannedPosts: number
+  publishedPosts: number
+  totalProducts: number
+  totalViews: number
+  totalLikes: number
+  totalComments: number
+  totalShares: number
+  totalSaves: number
+  totalClicks: number
+  totalOrders: number
+  totalRevenue: number
+  ideasByStatus: Partial<Record<IdeaStatus, number>>
+  ideasByCategory: Partial<Record<IdeaCategory, number>>
+  scriptsByStatus: Partial<Record<ScriptStatus, number>>
+  postsByStatus: Partial<Record<PostStatus, number>>
+  postsByPlatform: Partial<Record<PostPlatform, number>>
+  productsByStatus: Partial<Record<ProductStatus, number>>
+  analyticsByDay: AnalyticsDay[]
+  upcomingPosts: ContentPost[]
+  recentPosts: ContentPost[]
+}

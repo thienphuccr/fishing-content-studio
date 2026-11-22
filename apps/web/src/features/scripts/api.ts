@@ -1,0 +1,81 @@
+import { apiClient } from '@/lib/api'
+import { compactParams } from '@/lib/params'
+import type { ListQuery, Paginated, Script, ScriptScene, ScriptStatus } from '@/types/api'
+
+export interface ScriptQuery extends ListQuery {
+  status?: ScriptStatus
+  ideaId?: string
+}
+
+export type ScriptPayload = {
+  title: string
+  ideaId?: string | null
+  hook?: string
+  introduction?: string
+  mainContent?: string
+  conclusion?: string
+  caption?: string
+  hashtags?: string[]
+  estimatedDuration?: number
+  voiceStyle?: string
+  status?: ScriptStatus
+}
+
+export type ScenePayload = {
+  sceneOrder?: number
+  duration?: number
+  narration?: string
+  visualDescription?: string
+  screenText?: string
+  transition?: string
+}
+
+export async function listScripts(query: ScriptQuery) {
+  const { data } = await apiClient.get<Paginated<Script>>('/scripts', { params: compactParams(query) })
+  return data
+}
+
+export async function getScript(id: string) {
+  const { data } = await apiClient.get<Script>(`/scripts/${id}`)
+  return data
+}
+
+export async function createScript(payload: ScriptPayload) {
+  const { data } = await apiClient.post<Script>('/scripts', payload)
+  return data
+}
+
+export async function generateScriptDraft(payload: { ideaId?: string; topic?: string }) {
+  const { data } = await apiClient.post<Script>('/scripts/generate-draft', payload, { timeout: 90_000 })
+  return data
+}
+
+export async function updateScript(id: string, payload: Partial<ScriptPayload>) {
+  const { data } = await apiClient.patch<Script>(`/scripts/${id}`, payload)
+  return data
+}
+
+export async function deleteScript(id: string) {
+  const { data } = await apiClient.delete<{ ok: boolean }>(`/scripts/${id}`)
+  return data
+}
+
+export async function createScene(scriptId: string, payload: ScenePayload) {
+  const { data } = await apiClient.post<ScriptScene>(`/scripts/${scriptId}/scenes`, payload)
+  return data
+}
+
+export async function updateScene(scriptId: string, sceneId: string, payload: ScenePayload) {
+  const { data } = await apiClient.patch<ScriptScene>(`/scripts/${scriptId}/scenes/${sceneId}`, payload)
+  return data
+}
+
+export async function deleteScene(scriptId: string, sceneId: string) {
+  const { data } = await apiClient.delete<{ ok: boolean }>(`/scripts/${scriptId}/scenes/${sceneId}`)
+  return data
+}
+
+export async function reorderScenes(scriptId: string, sceneIds: string[]) {
+  const { data } = await apiClient.post<ScriptScene[]>(`/scripts/${scriptId}/scenes/reorder`, { sceneIds })
+  return data
+}

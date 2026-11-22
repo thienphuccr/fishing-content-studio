@@ -1,0 +1,11 @@
+﻿# Giảm noise & token — không chặn source / prisma/migrations
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+coverage/
+**/coverage/
+*.log
+**/*.log

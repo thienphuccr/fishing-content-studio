@@ -1,0 +1,33 @@
+---
+description: Backend @fcs/api, Prisma, packages/shared — NestJS 11
+globs: apps/api/**,prisma/**,packages/shared/**
+alwaysApply: false
+---
+
+# Backend (`apps/api`, `prisma`, `packages/shared`)
+
+## Stack
+
+- NestJS 11, prefix `api/v1`, JWT + `class-validator` DTO.
+- Prisma 6 + PostgreSQL; migrate/seed chỉ khi user yêu cầu rõ.
+- Module pattern: `*.module.ts`, `*.service.ts`, `*.controller.ts`, `dto/`, `test/*.spec.ts` (vitest).
+
+## API & adapter
+
+- Ownership theo `userId`; không phá CRUD hiện có.
+- LLM: `LLM_PROVIDER` fake|gemini — **không** Groq/OpenAI; thiếu `GEMINI_API_KEY` → lỗi rõ, không mạng.
+- TTS: fake|edge|azure — không đổi default/worker khi task không thuộc TTS.
+- Validate output AI bằng Zod trước khi lưu DB; transaction khi tạo Script + Scene.
+
+## Shared
+
+- `packages/shared`: types/constants dùng chung; thay đổi nhỏ, tránh breaking workspace.
+
+## Kiểm tra sau sửa
+
+- `npm run lint -w @fcs/api` và/hoặc `npm run test -w @fcs/api` cho thay đổi API/Prisma logic.
+
+## Tránh
+
+- Migration/schema khi không cần; sửa `storage/` artifacts trong git.
+- Gọi Gemini thật / retry 503 trong automated flow.

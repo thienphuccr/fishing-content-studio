@@ -1,0 +1,33 @@
+---
+description: Quy tắc lõi Fishing Content Studio — tiết kiệm token, phạm vi rõ
+alwaysApply: true
+---
+
+# Fishing Content Studio — Core
+
+Monorepo npm: `apps/web` (@fcs/web), `apps/api` (@fcs/api), `packages/shared` (@fcs/shared). Prisma ở repo root.
+
+## Giao tiếp & phạm vi
+
+- Trả lời **ngắn gọn**, tiếng Việt; không recap dài trừ khi user yêu cầu.
+- Chỉ **đọc/sửa file liên quan** nhiệm vụ — không quét toàn repo, không đọc `node_modules`.
+- **Không refactor** ngoài phạm vi; diff tối thiểu, đúng convention hiện có.
+- Chỉ sửa file **thực sự cần**; sau sửa code chạy **lint/tsc/test của workspace liên quan** (không build full monorepo trừ khi user yêu cầu).
+
+## Cấm tự ý
+
+- Cài dependency mới (`npm install` package) trừ khi user duyệt.
+- `prisma migrate` / deploy / push production.
+- **Retry Gemini** hoặc gọi Gemini thật khi user chưa duyệt; không fallback provider.
+- Spawn background agents / task không được yêu cầu.
+- Git commit/push trừ khi user yêu cầu rõ.
+
+## Phạm vi đóng băng (trừ khi user mở task riêng)
+
+- Dashboard / Analytics UI+API.
+- FFmpeg, TTS, VideoJob khi không thuộc ticket video.
+- Giai đoạn 4B–4D nếu chỉ làm 4A hoặc ngược lại theo duyệt từng phase.
+
+## Bảo mật
+
+- Không in API key, JWT secret, `.env` vào báo cáo hoặc commit.

@@ -1,0 +1,119 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
+import { CurrentUser, type AuthPayload } from '../../common/decorators/current-user'
+import { JwtAuthGuard } from '../auth/jwt-auth.guard'
+import { CreateScriptDto, CreateScriptSceneDto } from './dto/create-script.dto'
+import { GenerateDraftDto } from './dto/generate-draft.dto'
+import { QueryScriptDto } from './dto/query-script.dto'
+import { ReorderScenesDto } from './dto/reorder-scenes.dto'
+import { UpdateSceneDto } from './dto/update-scene.dto'
+import { UpdateScriptDto } from './dto/update-script.dto'
+import { ScriptsService } from './scripts.service'
+
+@Controller('scripts')
+@UseGuards(JwtAuthGuard)
+export class ScriptsController {
+  constructor(private readonly scripts: ScriptsService) {}
+
+  @Get()
+  list(@CurrentUser() user: AuthPayload, @Query() query: QueryScriptDto) {
+    return this.scripts.list(user.userId, query)
+  }
+
+  @Post('generate-draft')
+  @HttpCode(201)
+  generateDraft(@CurrentUser() user: AuthPayload, @Body() dto: GenerateDraftDto) {
+    return this.scripts.generateDraft(user.userId, dto)
+  }
+
+  @Get(':id')
+  get(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
+    return this.scripts.get(user.userId, id)
+  }
+
+  @Post()
+  create(@CurrentUser() user: AuthPayload, @Body() dto: CreateScriptDto) {
+    return this.scripts.create(user.userId, dto)
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateScriptDto,
+  ) {
+    return this.scripts.update(user.userId, id, dto)
+  }
+
+  @Delete(':id')
+  remove(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
+    return this.scripts.remove(user.userId, id)
+  }
+
+  @Get(':scriptId/scenes')
+  listScenes(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.scripts.listScenes(user.userId, scriptId, query)
+  }
+
+  @Post(':scriptId/scenes/reorder')
+  reorderScenes(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Body() dto: ReorderScenesDto,
+  ) {
+    return this.scripts.reorderScenes(user.userId, scriptId, dto)
+  }
+
+  @Post(':scriptId/scenes')
+  addScene(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Body() dto: CreateScriptSceneDto,
+  ) {
+    return this.scripts.addScene(user.userId, scriptId, dto)
+  }
+
+  @Get(':scriptId/scenes/:sceneId')
+  getScene(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+  ) {
+    return this.scripts.getScene(user.userId, scriptId, sceneId)
+  }
+
+  @Patch(':scriptId/scenes/:sceneId')
+  updateScene(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+    @Body() dto: UpdateSceneDto,
+  ) {
+    return this.scripts.updateScene(user.userId, scriptId, sceneId, dto)
+  }
+
+  @Delete(':scriptId/scenes/:sceneId')
+  removeScene(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+  ) {
+    return this.scripts.removeScene(user.userId, scriptId, sceneId)
+  }
+}

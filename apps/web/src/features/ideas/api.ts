@@ -1,0 +1,47 @@
+import { apiClient } from '@/lib/api'
+import { compactParams } from '@/lib/params'
+import type { Idea, IdeaCategory, IdeaPriority, IdeaSource, IdeaStatus, ListQuery, Paginated } from '@/types/api'
+
+export interface IdeaQuery extends ListQuery {
+  category?: IdeaCategory
+  status?: IdeaStatus
+  priority?: IdeaPriority
+  source?: IdeaSource
+}
+
+export type IdeaPayload = {
+  title: string
+  description?: string
+  category: IdeaCategory
+  targetAudience?: string
+  contentAngle?: string
+  priority?: IdeaPriority
+  status?: IdeaStatus
+  source?: IdeaSource
+  notes?: string
+}
+
+export async function listIdeas(query: IdeaQuery) {
+  const { data } = await apiClient.get<Paginated<Idea>>('/ideas', { params: compactParams(query) })
+  return data
+}
+
+export async function getIdea(id: string) {
+  const { data } = await apiClient.get<Idea>(`/ideas/${id}`)
+  return data
+}
+
+export async function createIdea(payload: IdeaPayload) {
+  const { data } = await apiClient.post<Idea>('/ideas', payload)
+  return data
+}
+
+export async function updateIdea(id: string, payload: Partial<IdeaPayload>) {
+  const { data } = await apiClient.patch<Idea>(`/ideas/${id}`, payload)
+  return data
+}
+
+export async function deleteIdea(id: string) {
+  const { data } = await apiClient.delete<{ ok: boolean }>(`/ideas/${id}`)
+  return data
+}

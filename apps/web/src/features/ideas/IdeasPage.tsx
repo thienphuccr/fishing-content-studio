@@ -1,0 +1,418 @@
+import { Card, CardFooter, CardToolbar } from '@/components/ui/Card'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { DataTable } from '@/components/ui/DataTable'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { ErrorState } from '@/components/ui/ErrorState'
+import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/Field'
+import { FilterBar, FilterSelect } from '@/components/ui/FilterBar'
+import { FormDialog } from '@/components/ui/FormDialog'
+import { LoadingState } from '@/components/ui/LoadingState'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Pagination } from '@/components/ui/Pagination'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import { Button } from '@/components/ui/Button'
+import { useToast } from '@/components/ui/Toast'
+import { useScriptMutations } from '@/features/scripts/hooks'
+import {
+  IDEA_CATEGORY_LABEL,
+  IDEA_PRIORITY_LABEL,
+  IDEA_SOURCE_LABEL,
+  IDEA_STATUS_LABEL,
+} from '@/lib/labels'
+import { formatDate } from '@/lib/format'
+import {
+  IDEA_CATEGORIES,
+  IDEA_PRIORITIES,
+  IDEA_SOURCES,
+  IDEA_STATUSES,
+  type Idea,
+  type IdeaCategory,
+  type IdeaPriority,
+  type IdeaSource,
+  type IdeaStatus,
+} from '@/types/api'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Lightbulb, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router-dom'
+import { ideaFormSchema, type IdeaFormValues } from './schema'
+import { useIdeaMutations, useIdeas } from './hooks'
+
+export function IdeasPage() {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [status, setStatus] = useState('')
+  const [priority, setPriority] = useState('')
+  const [source, setSource] = useState('')
+  const [sort, setSort] = useState('updatedAt')
+  const [order, setOrder] = useState<'asc' | 'desc'>('desc')
+  const [editing, setEditing] = useState<Idea | null | 'new'>(null)
+  const [pendingDelete, setPendingDelete] = useState<Idea | null>(null)
+
+  const query = {
+    page,
+    limit: 10,
+    search,
+    sort,
+    order,
+    category: (category || undefined) as IdeaCategory | undefined,
+    status: (status || undefined) as IdeaStatus | undefined,
+    priority: (priority || undefined) as IdeaPriority | undefined,
+    source: (source || undefined) as IdeaSource | undefined,
+  }
+  const { data, isLoading, isError, error, refetch } = useIdeas(query)
+  const mutations = useIdeaMutations()
+  const scripts = useScriptMutations()
+
+  const form = useForm<IdeaFormValues>({
+    resolver: zodResolver(ideaFormSchema),
+    defaultValues: emptyIdea(),
+  })
+
+  const openCreate = () => {
+    form.reset(emptyIdea())
+    setEditing('new')
+  }
+
+  const openEdit = (idea: Idea) => {
+    form.reset({
+      title: idea.title,
+      description: idea.description,
+      category: idea.category,
+      targetAudience: idea.targetAudience,
+      contentAngle: idea.contentAngle,
+      priority: idea.priority,
+      status: idea.status,
+      source: idea.source,
+      notes: idea.notes,
+    })
+    setEditing(idea)
+  }
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    try {
+      if (editing === 'new') {
+        await mutations.create.mutateAsync(values)
+        toast.success('Đã tạo ý tưởng')
+      } else if (editing) {
+        await mutations.update.mutateAsync({ id: editing.id, payload: values })
+        toast.success('Đã cập nhật ý tưởng')
+      }
+      setEditing(null)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không lưu được ý tưởng')
+    }
+  })
+
+  const generateFromIdea = async (idea: Idea) => {
+    if (scripts.generateDraft.isPending) return
+    try {
+      const script = await scripts.generateDraft.mutateAsync({ ideaId: idea.id })
+      toast.success('Đã tạo bản nháp kịch bản')
+      navigate(`/scripts/${script.id}`)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không tạo được bản nháp')
+    }
+  }
+
+  const onSort = (key: string) => {
+    if (sort === key) setOrder((current) => (current === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSort(key)
+      setOrder('asc')
+    }
+    setPage(1)
+  }
+
+  if (isLoading) return <LoadingState />
+  if (isError) {
+    return <ErrorState message={error instanceof Error ? error.message : 'Không tải được ý tưởng'} onRetry={() => void refetch()} />
+  }
+
+  const rows = data?.data ?? []
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Chủ đề"
+        description="Tạo, tìm kiếm và theo dõi trạng thái ý tưởng nội dung."
+        actions={
+          <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+            Thêm ý tưởng
+          </Button>
+        }
+      />
+
+      <Card>
+        <CardToolbar>
+          <FilterBar>
+            <SearchInput
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+              placeholder="Tìm kiếm theo tiêu đề..."
+            />
+            <FilterSelect
+              label="Danh mục"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {IDEA_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_CATEGORY_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Trạng thái"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {IDEA_STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_STATUS_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Ưu tiên"
+              value={priority}
+              onChange={(event) => {
+                setPriority(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {IDEA_PRIORITIES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_PRIORITY_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Nguồn"
+              value={source}
+              onChange={(event) => {
+                setSource(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {IDEA_SOURCES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_SOURCE_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
+          </FilterBar>
+        </CardToolbar>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          icon={<Lightbulb className="h-5 w-5" />}
+          title="Chưa có ý tưởng"
+          description="Tạo ý tưởng đầu tiên hoặc đổi bộ lọc."
+          action={
+            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
+              Thêm ý tưởng
+            </Button>
+          }
+        />
+      ) : (
+        <DataTable
+          rows={rows}
+          sort={sort}
+          order={order}
+          onSort={onSort}
+          columns={[
+            { key: 'title', header: 'Tiêu đề', sortable: true },
+            {
+              key: 'category',
+              header: 'Danh mục',
+              render: (row) => (
+                <span className="inline-flex rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-medium text-accent">
+                  {IDEA_CATEGORY_LABEL[row.category]}
+                </span>
+              ),
+            },
+            {
+              key: 'priority',
+              header: 'Ưu tiên',
+              sortable: true,
+              render: (row) => <StatusBadge value={row.priority} label={IDEA_PRIORITY_LABEL[row.priority]} />,
+            },
+            {
+              key: 'status',
+              header: 'Trạng thái',
+              sortable: true,
+              render: (row) => <StatusBadge value={row.status} label={IDEA_STATUS_LABEL[row.status]} />,
+            },
+            {
+              key: 'source',
+              header: 'Nguồn',
+              render: (row) => IDEA_SOURCE_LABEL[row.source],
+            },
+            {
+              key: 'createdAt',
+              header: 'Ngày tạo',
+              sortable: true,
+              render: (row) => formatDate(row.createdAt),
+            },
+            {
+              key: 'actions',
+              header: '',
+              render: (row) => (
+                <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={scripts.generateDraft.isPending}
+                    onClick={() => void generateFromIdea(row)}
+                    icon={<Sparkles className="h-4 w-4" />}
+                  >
+                    {scripts.generateDraft.isPending ? 'Đang tạo...' : 'Tạo kịch bản AI'}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(row)} icon={<Pencil className="h-4 w-4" />}>
+                    Sửa
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setPendingDelete(row)} icon={<Trash2 className="h-4 w-4" />}>
+                    Xóa
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
+
+        <CardFooter>
+          <Pagination
+            page={data?.pagination.page ?? 1}
+            totalPages={data?.pagination.totalPages ?? 1}
+            total={data?.pagination.total ?? 0}
+            limit={10}
+            onPage={setPage}
+          />
+        </CardFooter>
+      </Card>
+
+      <FormDialog
+        open={editing !== null}
+        title={editing === 'new' ? 'Thêm ý tưởng' : 'Sửa ý tưởng'}
+        onClose={() => setEditing(null)}
+        onSubmit={onSubmit}
+        submitting={mutations.create.isPending || mutations.update.isPending}
+        wide
+      >
+        <div>
+          <Label htmlFor="idea-title">Tiêu đề</Label>
+          <Input id="idea-title" {...form.register('title')} />
+          <FieldError message={form.formState.errors.title?.message} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="idea-category">Danh mục</Label>
+            <Select id="idea-category" {...form.register('category')}>
+              {IDEA_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_CATEGORY_LABEL[item]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="idea-priority">Ưu tiên</Label>
+            <Select id="idea-priority" {...form.register('priority')}>
+              {IDEA_PRIORITIES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_PRIORITY_LABEL[item]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="idea-status">Trạng thái</Label>
+            <Select id="idea-status" {...form.register('status')}>
+              {IDEA_STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_STATUS_LABEL[item]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="idea-source">Nguồn</Label>
+            <Select id="idea-source" {...form.register('source')}>
+              {IDEA_SOURCES.map((item) => (
+                <option key={item} value={item}>
+                  {IDEA_SOURCE_LABEL[item]}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <div>
+          <Label htmlFor="idea-audience">Đối tượng</Label>
+          <Input id="idea-audience" {...form.register('targetAudience')} />
+        </div>
+        <div>
+          <Label htmlFor="idea-angle">Góc nội dung</Label>
+          <Input id="idea-angle" {...form.register('contentAngle')} />
+        </div>
+        <div>
+          <Label htmlFor="idea-desc">Mô tả</Label>
+          <Textarea id="idea-desc" {...form.register('description')} />
+        </div>
+        <div>
+          <Label htmlFor="idea-notes">Ghi chú</Label>
+          <Textarea id="idea-notes" {...form.register('notes')} />
+        </div>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Xóa ý tưởng"
+        message={`Xóa “${pendingDelete?.title ?? ''}”? Thao tác không hoàn tác.`}
+        confirmLabel="Xóa"
+        danger
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          void mutations.remove
+            .mutateAsync(pendingDelete.id)
+            .then(() => toast.success('Đã xóa ý tưởng'))
+            .catch((caught: unknown) => toast.error(caught instanceof Error ? caught.message : 'Không xóa được'))
+        }}
+      />
+    </div>
+  )
+}
+
+function emptyIdea(): IdeaFormValues {
+  return {
+    title: '',
+    description: '',
+    category: 'FISHING_TIPS',
+    targetAudience: '',
+    contentAngle: '',
+    priority: 'MEDIUM',
+    status: 'BACKLOG',
+    source: 'MANUAL',
+    notes: '',
+  }
+}

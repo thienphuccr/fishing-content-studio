@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum IdeaCategory {
+  FISHING_KNOWLEDGE
+  GEAR_REVIEW
+  FISH_SPECIES
+  FISHING_TIPS
+  PRODUCT_PROMOTION
+  ENTERTAINMENT
+}
+
+enum IdeaStatus {
+  BACKLOG
+  SELECTED
+  IN_PRODUCTION
+  COMPLETED
+  ARCHIVED
+}
+
+enum IdeaPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum IdeaSource {
+  MANUAL
+  RESEARCH
+  DEMO
+}
+
+enum ScriptStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  ARCHIVED
+}
+
+enum PostPlatform {
+  TIKTOK
+  YOUTUBE_SHORTS
+  FACEBOOK_REELS
+}
+
+enum PostStatus {
+  PLANNED
+  IN_PRODUCTION
+  READY_FOR_REVIEW
+  APPROVED
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum ProductStatus {
+  RESEARCHING
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum ProductCategory {
+  ROD
+  REEL
+  LINE
+  LURE
+  BAIT
+  ACCESSORY
+  OTHER
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  displayName  String
+  role         UserRole  @default(MEMBER)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  ideas         Idea[]
+  scripts       Script[]
+  posts         ContentPost[]
+  products      Product[]
+  footageAssets FootageAsset[]
+  videoJobs     VideoJob[]
+}
+
+model Idea {
+  id             String       @id @default(uuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  description    String       @default("")
+  category       IdeaCategory
+  targetAudience String       @default("")
+  contentAngle   String       @default("")
+  priority       IdeaPriority @default(MEDIUM)
+  status         IdeaStatus   @default(BACKLOG)
+  source         IdeaSource   @default(MANUAL)
+  notes          String       @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  scripts        Script[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, category])
+}
+
+model Script {
+  id                String       @id @default(uuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ideaId            String?
+  idea              Idea?        @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  title             String
+  hook              String       @default("")
+  introduction      String       @default("")
+  mainContent       String       @default("")
+  conclusion        String       @default("")
+  caption           String       @default("")
+  hashtags          String[]     @default([])
+  estimatedDuration Int          @default(0)
+  voiceStyle        String       @default("")
+  status            ScriptStatus @default(DRAFT)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  scenes            ScriptScene[]
+  posts             ContentPost[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([ideaId])
+}
+
+model ScriptScene {
+  id                String   @id @default(uuid())
+  scriptId          String
+  script            Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  sceneOrder        Int
+  duration          Int      @default(0)
+  narration         String   @default("")
+  visualDescription String   @default("")
+  screenText        String   @default("")
+  transition        String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([scriptId, sceneOrder])
+  @@index([scriptId])
+}
+
+model ContentPost {
+  id             String          @id @default(uuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scriptId       String?
+  script         Script?         @relation(fields: [scriptId], references: [id], onDelete: SetNull)
+  title          String
+  platform       PostPlatform
+  scheduledAt    DateTime?
+  publishedAt    DateTime?
+  status         PostStatus      @default(PLANNED)
+  externalPostId String?
+  notes          String          @default("")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  products       ProductPost[]
+  analytics      PostAnalytics[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, platform])
+  @@index([scheduledAt])
+  @@index([scriptId])
+}
+
+model Product {
+  id           String          @id @default(uuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  brand        String          @default("")
+  category     ProductCategory
+  description  String          @default("")
+  price        Int?
+  currency     String          @default("VND")
+  productUrl   String          @default("")
+  affiliateUrl String          @default("")
+  imageUrl     String          @default("")
+  status       ProductStatus   @default(RESEARCHING)
+  notes        String          @default("")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  posts        ProductPost[]
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([userId, category])
+}
+
+model ProductPost {
+  id            String      @id @default(uuid())
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  contentPostId String
+  contentPost   ContentPost @relation(fields: [contentPostId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+
+  @@unique([productId, contentPostId])
+  @@index([contentPostId])
+}
+
+model PostAnalytics {
+  id            String      @id @default(uuid())
+  contentPostId String
+  contentPost   ContentPost @relation(fields: [contentPostId], references: [id], onDelete: Cascade)
+  recordedAt    DateTime
+  views         Int         @default(0)
+  likes         Int         @default(0)
+  comments      Int         @default(0)
+  shares        Int         @default(0)
+  saves         Int         @default(0)
+  clicks        Int         @default(0)
+  orders        Int         @default(0)
+  revenue       Int         @default(0)
+  notes         String      @default("")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([contentPostId, recordedAt])
+}
+
+enum VideoJobStatus {
+  QUEUED
+  SYNTHESIZING
+  RENDERING
+  PREVIEW_READY
+  FAILED
+}
+
+model FootageAsset {
+  id           String     @id @default(uuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  originalName String
+  storedName   String
+  format       String     @default("")
+  sizeBytes    Int        @default(0)
+  durationMs   Int        @default(0)
+  width        Int        @default(0)
+  height       Int        @default(0)
+  createdAt    DateTime   @default(now())
+  jobs         VideoJob[]
+
+  @@index([userId])
+}
+
+model VideoJob {
+  id             String         @id @default(uuid())
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  footageAssetId String
+  footage        FootageAsset   @relation(fields: [footageAssetId], references: [id], onDelete: Restrict)
+  status          VideoJobStatus @default(QUEUED)
+  overlayText     String         @default("Fishing Content Studio")
+  narration       String         @default("")
+  voiceName       String         @default("vi-VN-HoaiMyNeural")
+  audioDurationMs Int            @default(0)
+  lastError       String         @default("")
+  attempts        Int            @default(0)
+  workerId       String?
+  claimedAt      DateTime?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([status, createdAt])
+}

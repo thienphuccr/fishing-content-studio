@@ -1,0 +1,31 @@
+import { Module } from '@nestjs/common'
+import { ConfigModule } from '@nestjs/config'
+import { AnalyticsModule } from './modules/analytics/analytics.module'
+import { AuthModule } from './modules/auth/auth.module'
+import { CalendarModule } from './modules/calendar/calendar.module'
+import { DashboardModule } from './modules/dashboard/dashboard.module'
+import { IdeasModule } from './modules/ideas/ideas.module'
+import { ProductsModule } from './modules/products/products.module'
+import { ScriptsModule } from './modules/scripts/scripts.module'
+import { UsersModule } from './modules/users/users.module'
+import { FootageModule } from './modules/footage/footage.module'
+import { VideoJobsModule } from './modules/video-jobs/video-jobs.module'
+import { PrismaModule } from './database/prisma.module'
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../../.env', '.env'] }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    DashboardModule,
+    IdeasModule,
+    ScriptsModule,
+    CalendarModule,
+    ProductsModule,
+    AnalyticsModule,
+    FootageModule,
+    VideoJobsModule,
+  ],
+})
+export class AppModule {}

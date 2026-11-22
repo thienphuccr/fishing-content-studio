@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fishing-content-studio-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fishing
+      POSTGRES_PASSWORD: fishing
+      POSTGRES_DB: fishing_content_studio
+    ports:
+      - "5432:5432"
+    volumes:
+      - fishing_pg:/var/lib/postgresql/data
+
+volumes:
+  fishing_pg:

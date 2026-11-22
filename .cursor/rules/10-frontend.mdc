@@ -1,0 +1,29 @@
+---
+description: Frontend @fcs/web — React 19, Vite 8, Tailwind 4, TanStack Query
+globs: apps/web/**
+alwaysApply: false
+---
+
+# Frontend (`apps/web`)
+
+## Stack
+
+- React 19 + TypeScript, Vite 8, Tailwind v4 (`@tailwindcss/vite`).
+- Router: `react-router-dom`. Data: TanStack Query + axios (`@/lib/api`).
+- Form: react-hook-form + Zod (`@hookform/resolvers`).
+
+## UI & code
+
+- Giữ **Flat Modern**: component trong `apps/web/src/components/ui`, feature trong `apps/web/src/features`.
+- Tiếng Việt cho copy UI; không mock data trong UI sản phẩm.
+- JWT trong `localStorage` — dùng client axios hiện có, không đổi auth flow trừ khi được yêu cầu.
+- Code citation / navigate: dùng format ```startLine:endLine:path.
+
+## Kiểm tra sau sửa
+
+- `npm run lint -w @fcs/web` và/hoặc `npm run test -w @fcs/web` khi đổi logic FE.
+
+## Tránh
+
+- Thêm UI framework mới, đổi Dashboard/Analytics khi task không liên quan.
+- `npm run build` full trừ khi user yêu cầu.

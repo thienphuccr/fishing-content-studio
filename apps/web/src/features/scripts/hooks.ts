@@ -1,0 +1,85 @@
+import { queryKeys } from '@/lib/query-keys'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  createScene,
+  createScript,
+  deleteScene,
+  deleteScript,
+  generateScriptDraft,
+  getScript,
+  listScripts,
+  reorderScenes,
+  updateScene,
+  updateScript,
+  type ScenePayload,
+  type ScriptPayload,
+  type ScriptQuery,
+} from './api'
+
+export function useScripts(query: ScriptQuery) {
+  return useQuery({
+    queryKey: queryKeys.scripts(query),
+    queryFn: () => listScripts(query),
+  })
+}
+
+export function useScript(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.script(id ?? ''),
+    queryFn: () => getScript(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useScriptMutations() {
+  const client = useQueryClient()
+  const invalidate = (scriptId?: string) => {
+    void client.invalidateQueries({ queryKey: ['scripts'] })
+    void client.invalidateQueries({ queryKey: queryKeys.dashboard })
+    if (scriptId) void client.invalidateQueries({ queryKey: queryKeys.script(scriptId) })
+  }
+
+  return {
+    create: useMutation({
+      mutationFn: createScript,
+      onSuccess: (script) => invalidate(script.id),
+    }),
+    generateDraft: useMutation({
+      mutationFn: generateScriptDraft,
+      onSuccess: (script) => invalidate(script.id),
+    }),
+    update: useMutation({
+      mutationFn: ({ id, payload }: { id: string; payload: Partial<ScriptPayload> }) => updateScript(id, payload),
+      onSuccess: (_data, vars) => invalidate(vars.id),
+    }),
+    remove: useMutation({
+      mutationFn: deleteScript,
+      onSuccess: () => invalidate(),
+    }),
+    addScene: useMutation({
+      mutationFn: ({ scriptId, payload }: { scriptId: string; payload: ScenePayload }) => createScene(scriptId, payload),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    patchScene: useMutation({
+      mutationFn: ({
+        scriptId,
+        sceneId,
+        payload,
+      }: {
+        scriptId: string
+        sceneId: string
+        payload: ScenePayload
+      }) => updateScene(scriptId, sceneId, payload),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    removeScene: useMutation({
+      mutationFn: ({ scriptId, sceneId }: { scriptId: string; sceneId: string }) => deleteScene(scriptId, sceneId),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    reorder: useMutation({
+      mutationFn: ({ scriptId, sceneIds }: { scriptId: string; sceneIds: string[] }) =>
+        reorderScenes(scriptId, sceneIds),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+  }
+}

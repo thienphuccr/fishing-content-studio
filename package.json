@@ -1,0 +1,42 @@
+{
+  "name": "fishing-content-studio",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,green \"npm run dev -w @fcs/api\" \"npm run dev -w @fcs/web\"",
+    "dev:web": "npm run dev -w @fcs/web",
+    "dev:api": "npm run dev -w @fcs/api",
+    "tunnel": "node scripts/tunnel.mjs",
+    "dev:remote": "concurrently -n api,web,ngrok -c cyan,green,magenta \"npm run dev:api\" \"npm run dev:web\" \"npm run tunnel\"",
+    "build": "npm run build -w @fcs/shared && npm run build -w @fcs/api && npm run build -w @fcs/web",
+    "lint": "npm run lint -w @fcs/web && npm run lint -w @fcs/api",
+    "test": "npm run test -w @fcs/web && npm run test -w @fcs/api",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "db:setup": "prisma generate && prisma migrate deploy && prisma db seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "devDependencies": {
+    "@ngrok/ngrok": "^1.8.0",
+    "@types/bcryptjs": "^2.4.6",
+    "concurrently": "^9.2.1",
+    "dotenv": "^18.0.10",
+    "prisma": "^6.19.0",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "@fcs/shared": "*",
+    "@prisma/client": "^6.19.0",
+    "bcryptjs": "^2.4.3"
+  }
+}
