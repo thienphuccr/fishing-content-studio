@@ -45,3 +45,23 @@ export async function deleteIdea(id: string) {
   const { data } = await apiClient.delete<{ ok: boolean }>(`/ideas/${id}`)
   return data
 }
+
+export type IdeaSuggestion = {
+  title: string
+  hook: string
+  contentAngle: string
+  targetAudience: string
+  appealReason: string
+  pillar: string
+  suggestedCategory: string
+}
+
+export async function suggestIdeas(payload: { count: number; pillars?: string[] }) {
+  const { data } = await apiClient.post<IdeaSuggestion[]>('/ideas/suggest', payload, { timeout: 90_000 })
+  return data
+}
+
+export async function createIdeaFromSuggestion(suggestion: IdeaSuggestion) {
+  const { data } = await apiClient.post<Idea>('/ideas/from-suggestion', suggestion)
+  return data
+}

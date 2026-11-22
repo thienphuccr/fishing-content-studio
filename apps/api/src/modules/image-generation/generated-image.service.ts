@@ -1,0 +1,307 @@
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common'
+import fs from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { PrismaService } from '../../database/prisma.service'
+import {
+  assertInsideStorage,
+  ensureDir,
+  generatedImageDir,
+  generatedImageFile,
+} from '../video-jobs/storage-paths'
+import {
+  IMAGE_ADAPTER,
+  IMAGE_MAX_GENERATIONS_PER_SCENE,
+  IMAGE_MAX_PER_SCRIPT_PER_DAY,
+  DEFAULT_IMAGE_HEIGHT,
+  DEFAULT_IMAGE_WIDTH,
+  imageProvider,
+  type ImageGenerationAdapter,
+} from './image.types'
+import { imageExtFromMime, rasterToPortraitPng } from './image-postprocess'
+import type { UploadedSceneImage } from './scene-image-upload'
+import { assertSceneHasImageFields, buildSceneImagePrompt } from './scene-image-prompt'
+
+const STORED_NAME = 'image.png'
+
+export const generatedImageEmbed = {
+  select: {
+    id: true,
+    prompt: true,
+    mimeType: true,
+    width: true,
+    height: true,
+    provider: true,
+    variant: true,
+    createdAt: true,
+  },
+} as const
+
+export type GeneratedImageRow = {
+  id: string
+  prompt: string
+  mimeType: string
+  width: number
+  height: number
+  provider: string
+  variant: number
+  createdAt: Date
+}
+
+export function withImagePreviewUrl<T extends { id: string } | null | undefined>(row: T) {
+  if (!row) return null
+  return { ...row, previewUrl: `/generated-images/${row.id}/file` }
+}
+
+@Injectable()
+export class GeneratedImageService {
+  private readonly logger = new Logger(GeneratedImageService.name)
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(IMAGE_ADAPTER) private readonly imageAdapter: ImageGenerationAdapter,
+  ) {}
+
+  async filePath(userId: string, id: string) {
+    const row = await this.prisma.generatedImageAsset.findFirst({ where: { id, userId } })
+    if (!row) throw new NotFoundException('Không tìm thấy ảnh.')
+    const filePath = assertInsideStorage(generatedImageFile(userId, row.id, row.storedName))
+    try {
+      await fs.access(filePath)
+    } catch {
+      throw new NotFoundException('File ảnh không tồn tại.')
+    }
+    return { filePath, mimeType: row.mimeType }
+  }
+
+  async uploadForScene(userId: string, scriptId: string, sceneId: string, file: UploadedSceneImage) {
+    if (!file?.path) throw new BadRequestException('Thiếu file ảnh.')
+    const scene = await this.prisma.scriptScene.findFirst({
+      where: { id: sceneId, scriptId, script: { userId } },
+      include: { generatedImage: true },
+    })
+    if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
+
+    await this.assertImageQuota(userId, scriptId, scene)
+
+    const variant = (scene.generatedImage?.variant ?? -1) + 1
+    const previousId = scene.generatedImageAssetId
+    const assetId = randomUUID()
+    await ensureDir(generatedImageDir(userId, assetId))
+    const filePath = generatedImageFile(userId, assetId, STORED_NAME)
+
+    let png: Buffer
+    try {
+      const raw = await fs.readFile(file.path)
+      const ext = imageExtFromMime(file.mimetype)
+      png = await rasterToPortraitPng(raw, ext, DEFAULT_IMAGE_WIDTH, DEFAULT_IMAGE_HEIGHT)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Ảnh không hợp lệ.'
+      throw new BadRequestException(message)
+    } finally {
+      await fs.unlink(file.path).catch(() => undefined)
+    }
+
+    try {
+      await fs.writeFile(filePath, png)
+    } catch {
+      await this.safeUnlink(filePath)
+      throw new InternalServerErrorException('Không ghi được file ảnh.')
+    }
+
+    const prompt = scene.visualDescription.trim() || 'Ảnh upload thủ công cho cảnh.'
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.generatedImageAsset.create({
+          data: {
+            id: assetId,
+            userId,
+            scriptId,
+            prompt,
+            storedName: STORED_NAME,
+            mimeType: 'image/png',
+            width: DEFAULT_IMAGE_WIDTH,
+            height: DEFAULT_IMAGE_HEIGHT,
+            provider: 'upload',
+            variant,
+          },
+        })
+        await tx.scriptScene.update({
+          where: { id: sceneId },
+          data: { generatedImageAssetId: created.id },
+        })
+        return created
+      })
+      if (previousId && previousId !== row.id) {
+        await this.cleanupIfOrphan(userId, previousId)
+      }
+      return row
+    } catch (error) {
+      await this.safeUnlink(filePath)
+      await this.prisma.generatedImageAsset.deleteMany({ where: { id: assetId } }).catch(() => {})
+      throw error
+    }
+  }
+
+  async generateForScene(userId: string, scriptId: string, sceneId: string) {
+    const scene = await this.prisma.scriptScene.findFirst({
+      where: { id: sceneId, scriptId, script: { userId } },
+      include: { generatedImage: true, script: { select: { title: true } } },
+    })
+    if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
+
+    const provider = resolveImageProvider()
+    const fields = {
+      visualDescription: scene.visualDescription,
+      narration: scene.narration,
+      screenText: scene.screenText,
+      sceneOrder: scene.sceneOrder,
+    }
+    const fieldCheck = assertSceneHasImageFields(fields)
+    if (!fieldCheck.ok) throw new BadRequestException(fieldCheck.message)
+
+    await this.assertImageQuota(userId, scriptId, scene)
+
+    let prompt: string
+    try {
+      prompt =
+        provider === 'cloudflare'
+          ? buildSceneImagePrompt(fields, 'cloudflare', {
+              scriptTitle: scene.script.title,
+              sceneOrder: scene.sceneOrder,
+            })
+          : buildSceneImagePrompt(fields, 'fake')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Prompt không hợp lệ.'
+      throw new BadRequestException(message)
+    }
+
+    const variant = (scene.generatedImage?.variant ?? -1) + 1
+    const previousId = scene.generatedImageAssetId
+
+    const assetId = randomUUID()
+    await ensureDir(generatedImageDir(userId, assetId))
+    const filePath = generatedImageFile(userId, assetId, STORED_NAME)
+
+    let output
+    try {
+      output = await this.imageAdapter.generate({ prompt, variant })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Không tạo được ảnh.'
+      this.logger.warn(`generate scene image failed: ${message}`)
+      if (
+        message.includes('Thiếu CLOUDFLARE') ||
+        message.includes('Cloudflare hết quota') ||
+        message.includes('từ chối xác thực') ||
+        message.includes('mô phỏng') ||
+        message.includes('provider không khả dụng')
+      ) {
+        throw new ServiceUnavailableException(message)
+      }
+      throw new InternalServerErrorException(message)
+    }
+
+    try {
+      await fs.writeFile(filePath, output.buffer)
+    } catch (error) {
+      await this.safeUnlink(filePath)
+      throw new InternalServerErrorException('Không ghi được file ảnh.')
+    }
+
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.generatedImageAsset.create({
+          data: {
+            id: assetId,
+            userId,
+            scriptId,
+            prompt,
+            storedName: STORED_NAME,
+            mimeType: output.mimeType,
+            width: output.width,
+            height: output.height,
+            provider,
+            variant,
+          },
+        })
+        await tx.scriptScene.update({
+          where: { id: sceneId },
+          data: { generatedImageAssetId: created.id },
+        })
+        return created
+      })
+
+      if (previousId && previousId !== row.id) {
+        await this.cleanupIfOrphan(userId, previousId)
+      }
+
+      return row
+    } catch (error) {
+      await this.safeUnlink(filePath)
+      await this.prisma.generatedImageAsset.deleteMany({ where: { id: assetId } }).catch(() => {})
+      throw error
+    }
+  }
+
+  private async cleanupIfOrphan(userId: string, imageId: string) {
+    const refs = await this.prisma.scriptScene.count({ where: { generatedImageAssetId: imageId } })
+    if (refs > 0) return
+
+    const row = await this.prisma.generatedImageAsset.findFirst({ where: { id: imageId, userId } })
+    if (!row) return
+
+    const filePath = generatedImageFile(userId, row.id, row.storedName)
+    await this.safeUnlink(filePath)
+    await this.prisma.generatedImageAsset.delete({ where: { id: row.id } }).catch(() => {})
+  }
+
+  private async safeUnlink(filePath: string) {
+    try {
+      await fs.unlink(filePath)
+    } catch {
+      // ignore
+    }
+  }
+
+  private async assertImageQuota(userId: string, scriptId: string, scene: { generatedImage: { variant: number } | null }) {
+    const priorVariant = scene.generatedImage?.variant ?? -1
+    if (priorVariant >= IMAGE_MAX_GENERATIONS_PER_SCENE - 1) {
+      throw new HttpException(
+        `Đã đạt tối đa ${IMAGE_MAX_GENERATIONS_PER_SCENE} ảnh cho cảnh này. Không tạo thêm.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      )
+    }
+
+    const dayStart = startOfUtcDay()
+    const today = await this.prisma.generatedImageAsset.count({
+      where: { userId, scriptId, createdAt: { gte: dayStart } },
+    })
+    if (today >= IMAGE_MAX_PER_SCRIPT_PER_DAY) {
+      throw new HttpException(
+        `Đã đạt tối đa ${IMAGE_MAX_PER_SCRIPT_PER_DAY} ảnh/kịch bản/ngày. Thử lại sau (UTC).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      )
+    }
+  }
+}
+
+function resolveImageProvider(): string {
+  const provider = imageProvider()
+  if (provider === 'cloudflare') return 'cloudflare'
+  if (provider === 'fake') return 'fake'
+  throw new ServiceUnavailableException(`IMAGE_PROVIDER không hỗ trợ: ${provider}. Chỉ fake hoặc cloudflare.`)
+}
+
+function startOfUtcDay() {
+  const now = new Date()
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+}

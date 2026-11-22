@@ -1,0 +1,1 @@
+export { CONTENT_PILLARS, CONTENT_PILLAR_LABELS, type ContentPillar } from '@fcs/shared'

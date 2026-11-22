@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -9,8 +10,11 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common'
+import { sceneImageFileInterceptor, type UploadedSceneImage } from '../image-generation/scene-image-upload'
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
 import { CurrentUser, type AuthPayload } from '../../common/decorators/current-user'
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'
@@ -20,12 +24,16 @@ import { QueryScriptDto } from './dto/query-script.dto'
 import { ReorderScenesDto } from './dto/reorder-scenes.dto'
 import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
+import { VideoJobsService } from '../video-jobs/video-jobs.service'
 import { ScriptsService } from './scripts.service'
 
 @Controller('scripts')
 @UseGuards(JwtAuthGuard)
 export class ScriptsController {
-  constructor(private readonly scripts: ScriptsService) {}
+  constructor(
+    private readonly scripts: ScriptsService,
+    private readonly videoJobs: VideoJobsService,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: AuthPayload, @Query() query: QueryScriptDto) {
@@ -36,6 +44,12 @@ export class ScriptsController {
   @HttpCode(201)
   generateDraft(@CurrentUser() user: AuthPayload, @Body() dto: GenerateDraftDto) {
     return this.scripts.generateDraft(user.userId, dto)
+  }
+
+  @Post(':id/render-video')
+  @HttpCode(202)
+  renderVideo(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
+    return this.videoJobs.createFromScript(user.userId, id)
   }
 
   @Get(':id')
@@ -96,6 +110,29 @@ export class ScriptsController {
     @Param('sceneId', ParseUUIDPipe) sceneId: string,
   ) {
     return this.scripts.getScene(user.userId, scriptId, sceneId)
+  }
+
+  @Post(':scriptId/scenes/:sceneId/generate-image')
+  @HttpCode(201)
+  generateSceneImage(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+  ) {
+    return this.scripts.generateSceneImage(user.userId, scriptId, sceneId)
+  }
+
+  @Post(':scriptId/scenes/:sceneId/upload-image')
+  @HttpCode(201)
+  @UseInterceptors(sceneImageFileInterceptor())
+  uploadSceneImage(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+    @UploadedFile() file: UploadedSceneImage | undefined,
+  ) {
+    if (!file) throw new BadRequestException('Cần file ảnh (field image).')
+    return this.scripts.uploadSceneImage(user.userId, scriptId, sceneId, file)
   }
 
   @Patch(':scriptId/scenes/:sceneId')

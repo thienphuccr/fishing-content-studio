@@ -38,6 +38,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { ideaFormSchema, type IdeaFormValues } from './schema'
+import { IdeaSuggestPanel } from './IdeaSuggestPanel'
 import { useIdeaMutations, useIdeas } from './hooks'
 
 export function IdeasPage() {
@@ -147,6 +148,8 @@ export function IdeasPage() {
           </Button>
         }
       />
+
+      <IdeaSuggestPanel />
 
       <Card>
         <CardToolbar>

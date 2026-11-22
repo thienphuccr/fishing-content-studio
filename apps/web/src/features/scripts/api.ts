@@ -1,6 +1,14 @@
 import { apiClient } from '@/lib/api'
 import { compactParams } from '@/lib/params'
-import type { ListQuery, Paginated, Script, ScriptScene, ScriptStatus } from '@/types/api'
+import type {
+  ListQuery,
+  Paginated,
+  Script,
+  ScriptProductionMode,
+  ScriptScene,
+  ScriptStatus,
+  VideoJob,
+} from '@/types/api'
 
 export interface ScriptQuery extends ListQuery {
   status?: ScriptStatus
@@ -19,6 +27,8 @@ export type ScriptPayload = {
   estimatedDuration?: number
   voiceStyle?: string
   status?: ScriptStatus
+  productionMode?: ScriptProductionMode
+  sourceFootageId?: string | null
 }
 
 export type ScenePayload = {
@@ -28,6 +38,7 @@ export type ScenePayload = {
   visualDescription?: string
   screenText?: string
   transition?: string
+  footageAssetId?: string | null
 }
 
 export async function listScripts(query: ScriptQuery) {
@@ -77,5 +88,38 @@ export async function deleteScene(scriptId: string, sceneId: string) {
 
 export async function reorderScenes(scriptId: string, sceneIds: string[]) {
   const { data } = await apiClient.post<ScriptScene[]>(`/scripts/${scriptId}/scenes/reorder`, { sceneIds })
+  return data
+}
+
+export async function generateSceneImage(scriptId: string, sceneId: string) {
+  const { data } = await apiClient.post<ScriptScene>(
+    `/scripts/${scriptId}/scenes/${sceneId}/generate-image`,
+    {},
+    { timeout: 60_000 },
+  )
+  return data
+}
+
+export async function uploadSceneImage(scriptId: string, sceneId: string, file: File) {
+  const form = new FormData()
+  form.append('image', file)
+  const { data } = await apiClient.post<ScriptScene>(
+    `/scripts/${scriptId}/scenes/${sceneId}/upload-image`,
+    form,
+    { timeout: 120_000, headers: { 'Content-Type': 'multipart/form-data' } },
+  )
+  return data
+}
+
+export async function renderScriptVideo(scriptId: string) {
+  const { data } = await apiClient.post<VideoJob>(`/scripts/${scriptId}/render-video`, {}, { timeout: 60_000 })
+  return data
+}
+
+export async function fetchGeneratedImageBlob(id: string) {
+  const { data } = await apiClient.get<Blob>(`/generated-images/${id}/file`, {
+    responseType: 'blob',
+    timeout: 60_000,
+  })
   return data
 }

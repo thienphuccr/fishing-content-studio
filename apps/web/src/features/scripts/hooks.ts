@@ -5,6 +5,8 @@ import {
   createScript,
   deleteScene,
   deleteScript,
+  generateSceneImage,
+  uploadSceneImage,
   generateScriptDraft,
   getScript,
   listScripts,
@@ -35,6 +37,7 @@ export function useScriptMutations() {
   const client = useQueryClient()
   const invalidate = (scriptId?: string) => {
     void client.invalidateQueries({ queryKey: ['scripts'] })
+    void client.invalidateQueries({ queryKey: ['footage'] })
     void client.invalidateQueries({ queryKey: queryKeys.dashboard })
     if (scriptId) void client.invalidateQueries({ queryKey: queryKeys.script(scriptId) })
   }
@@ -79,6 +82,16 @@ export function useScriptMutations() {
     reorder: useMutation({
       mutationFn: ({ scriptId, sceneIds }: { scriptId: string; sceneIds: string[] }) =>
         reorderScenes(scriptId, sceneIds),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    generateSceneImage: useMutation({
+      mutationFn: ({ scriptId, sceneId }: { scriptId: string; sceneId: string }) =>
+        generateSceneImage(scriptId, sceneId),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    uploadSceneImage: useMutation({
+      mutationFn: ({ scriptId, sceneId, file }: { scriptId: string; sceneId: string; file: File }) =>
+        uploadSceneImage(scriptId, sceneId, file),
       onSuccess: (_data, vars) => invalidate(vars.scriptId),
     }),
   }

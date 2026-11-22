@@ -1,0 +1,102 @@
+import { Button } from '@/components/ui/Button'
+import { Card, CardFooter } from '@/components/ui/Card'
+import { Label, Select } from '@/components/ui/Field'
+import { useToast } from '@/components/ui/Toast'
+import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS, type ContentPillar } from '@/lib/content-pillars'
+import { Sparkles } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { createIdeaFromSuggestion, suggestIdeas, type IdeaSuggestion } from './api'
+export function IdeaSuggestPanel() {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [pillar, setPillar] = useState<ContentPillar | ''>('')
+  const [count, setCount] = useState(3)
+  const [loading, setLoading] = useState(false)
+  const [suggestions, setSuggestions] = useState<IdeaSuggestion[]>([])
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const rows = await suggestIdeas({
+        count,
+        pillars: pillar ? [pillar] : undefined,
+      })
+      setSuggestions(rows)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không gợi ý được chủ đề')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const save = async (row: IdeaSuggestion) => {
+    try {
+      await createIdeaFromSuggestion(row)
+      void queryClient.invalidateQueries({ queryKey: ['ideas'] })
+      toast.success('Đã lưu ý tưởng')
+      setSuggestions((prev) => prev.filter((s) => s.title !== row.title))
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không lưu được')
+    }
+  }
+
+  return (
+    <Card>
+      <div className="grid gap-3 p-4 md:grid-cols-4 md:items-end">
+        <div>
+          <Label htmlFor="suggest-pillar">Nhóm nội dung</Label>
+          <Select id="suggest-pillar" value={pillar} onChange={(e) => setPillar(e.target.value as ContentPillar | '')}>
+            <option value="">Tất cả nhóm</option>
+            {CONTENT_PILLARS.map((p) => (
+              <option key={p} value={p}>
+                {CONTENT_PILLAR_LABELS[p]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="suggest-count">Số ý tưởng</Label>
+          <Select id="suggest-count" value={String(count)} onChange={(e) => setCount(Number(e.target.value))}>
+            {[1, 2, 3, 5, 8].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <Button
+          className="md:col-span-2"
+          icon={<Sparkles className="h-4 w-4" />}
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          {loading ? 'Đang gợi ý...' : 'AI gợi ý chủ đề (nháp)'}
+        </Button>
+      </div>
+      {suggestions.length > 0 ? (
+        <CardFooter className="flex flex-col items-stretch gap-3 border-t border-border p-4">
+          {suggestions.map((row) => (
+            <motionless key={row.title} className="rounded-lg border border-border p-3 text-sm">
+              <p className="font-semibold text-foreground">{row.title}</p>
+              <p className="mt-1 text-muted">{row.hook}</p>
+              <p className="mt-1 text-xs text-muted">
+                {CONTENT_PILLAR_LABELS[row.pillar as ContentPillar]} · {row.targetAudience}
+              </p>
+              <p className="mt-1 text-xs">{row.appealReason}</p>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" onClick={() => void save(row)}>
+                  Lưu ý tưởng
+                </Button>
+              </div>
+            </motionless>
+          ))}
+        </CardFooter>
+      ) : null}
+    </Card>
+  )
+}
+
+function motionless({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={className}>{children}</div>
+}
