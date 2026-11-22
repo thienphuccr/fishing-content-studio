@@ -30,7 +30,7 @@ describe('scene image providers', () => {
   it('defaults to gemini when configured', () => {
     process.env.IMAGE_PROVIDER = 'cloudflare'
     process.env.GEMINI_API_KEY = 'key'
-    process.env.GEMINI_IMAGE_MODEL = 'imagen-4.0-fast-generate-001'
+    process.env.GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image'
     expect(defaultSceneImageProvider()).toBe('gemini')
   })
 

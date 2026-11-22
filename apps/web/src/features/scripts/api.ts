@@ -126,7 +126,7 @@ export type SceneImageProviderChoice = 'gemini' | 'cloudflare'
 export type ImageGenerationConfig = {
   defaultProvider: SceneImageProviderChoice | 'fake'
   envImageProvider: string
-  gemini: { available: boolean; model: string | null }
+  gemini: { available: boolean; model: string | null; recommendedModel?: string; api?: string }
   cloudflare: { available: boolean; model: string }
   fake: { available: boolean }
 }

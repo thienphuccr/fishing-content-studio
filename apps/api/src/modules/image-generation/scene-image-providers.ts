@@ -3,6 +3,9 @@ import { imageProvider } from './image.types'
 
 export type SceneImageProvider = 'fake' | 'cloudflare' | 'gemini'
 
+/** Model Nano Banana khuyến nghị khi key hỗ trợ generateContent + IMAGE (không Imagen). */
+export const RECOMMENDED_GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image'
+
 const PROVIDER_ALIASES: Record<string, SceneImageProvider> = {
   fake: 'fake',
   cloudflare: 'cloudflare',
@@ -86,6 +89,8 @@ export function imageGenerationConfigForClient() {
     gemini: {
       available: geminiImageConfigured(),
       model: geminiImageConfigured() ? geminiImageModel() : null,
+      recommendedModel: RECOMMENDED_GEMINI_IMAGE_MODEL,
+      api: 'generateContent',
     },
     cloudflare: {
       available: cloudflareImageConfigured(),

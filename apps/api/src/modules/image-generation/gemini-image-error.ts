@@ -26,7 +26,7 @@ export function mapGeminiImageErrorToHttpException(error: unknown): HttpExceptio
     }
     if (status === 404 || /model.*not found|not supported/i.test(bodyMessage)) {
       return new ServiceUnavailableException(
-        'Model Gemini Image không khả dụng trên tài khoản này. Kiểm tra GEMINI_IMAGE_MODEL.',
+        'Model Gemini Image không khả dụng. Dùng Nano Banana (ví dụ gemini-3.1-flash-image) qua generateContent, không Imagen.',
       )
     }
     if (status === 400) {

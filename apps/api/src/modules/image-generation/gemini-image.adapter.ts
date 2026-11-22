@@ -19,23 +19,45 @@ export type GeminiImageClient = {
   generate(input: { prompt: string; model: string; signal?: AbortSignal }): Promise<GeminiImageGenerateResult>
 }
 
+type InlineDataPart = {
+  inlineData?: { mimeType?: string; data?: string }
+  text?: string
+}
+
+export type GeminiGenerateContentImageResponse = {
+  candidates?: Array<{
+    content?: { parts?: InlineDataPart[] }
+    finishReason?: string
+  }>
+  promptFeedback?: { blockReason?: string }
+}
+
 function decodeImageBytes(value: string) {
   const trimmed = value.replace(/^data:image\/\w+;base64,/, '').trim()
   return Buffer.from(trimmed, 'base64')
 }
 
-export function extractGeminiGeneratedImageBytes(response: {
-  generatedImages?: Array<{ image?: { imageBytes?: string; mimeType?: string } | null } | null>
-}): GeminiImageGenerateResult {
-  const row = response.generatedImages?.find((item) => item?.image?.imageBytes)
-  const imageBytes = row?.image?.imageBytes
-  if (!imageBytes || imageBytes.length < 32) {
-    throw new Error('Gemini Image không trả ảnh (imageBytes).')
+/** Nano Banana / Gemini Image: ảnh nằm trong `generateContent` → `candidates[0].content.parts[].inlineData`. */
+export function extractGeminiImageFromGenerateContent(response: GeminiGenerateContentImageResponse): GeminiImageGenerateResult {
+  if (response.promptFeedback?.blockReason) {
+    throw new Error(`Gemini Image bị chặn: ${response.promptFeedback.blockReason}.`)
   }
-  const bytes = decodeImageBytes(imageBytes)
-  if (bytes.length < 32) throw new Error('Gemini Image bytes không hợp lệ.')
-  const mime = row?.image?.mimeType?.includes('png') ? 'image/png' : 'image/jpeg'
-  return { bytes, mimeType: mime }
+  const candidate = response.candidates?.[0]
+  const parts = candidate?.content?.parts ?? []
+  for (const part of parts) {
+    const data = part.inlineData?.data
+    if (!data || data.length < 32) continue
+    const bytes = decodeImageBytes(data)
+    if (bytes.length < 32) continue
+    const mimeType = (part.inlineData?.mimeType || 'image/png').toLowerCase()
+    const mime = mimeType.includes('png') ? 'image/png' : mimeType.includes('webp') ? 'image/webp' : 'image/jpeg'
+    return { bytes, mimeType: mime }
+  }
+  const finish = candidate?.finishReason
+  if (finish) {
+    throw new Error(`Gemini Image không trả ảnh (finishReason: ${finish}).`)
+  }
+  throw new Error('Gemini Image không trả ảnh trong phản hồi generateContent.')
 }
 
 function createDefaultClient(): GeminiImageClient {
@@ -48,17 +70,16 @@ function createDefaultClient(): GeminiImageClient {
         apiKey: key,
         httpOptions: { retryOptions: { attempts: 1 } },
       })
-      const response = await ai.models.generateImages({
+      const response = await ai.models.generateContent({
         model,
-        prompt,
+        contents: prompt,
         config: {
-          numberOfImages: 1,
-          includeRaiReason: false,
-          aspectRatio: '9:16',
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: '9:16' },
         },
       })
       signal?.throwIfAborted()
-      return extractGeminiGeneratedImageBytes(response)
+      return extractGeminiImageFromGenerateContent(response as GeminiGenerateContentImageResponse)
     },
   }
 }
@@ -96,7 +117,11 @@ export class GeminiImageAdapter implements ImageGenerationAdapter {
       throw new Error(message)
     }
 
-    const ext = raw.mimeType.includes('png') ? '.png' : '.jpg'
+    const ext: '.jpg' | '.png' | '.webp' = raw.mimeType.includes('png')
+      ? '.png'
+      : raw.mimeType.includes('webp')
+        ? '.webp'
+        : '.jpg'
     const png = await rasterToPortraitPng(
       raw.bytes,
       ext,
