@@ -238,8 +238,8 @@ export class ScriptsService {
     return this.getScene(userId, scriptId, sceneId)
   }
 
-  async generateSceneImage(userId: string, scriptId: string, sceneId: string) {
-    await this.generatedImages.generateForScene(userId, scriptId, sceneId)
+  async generateSceneImage(userId: string, scriptId: string, sceneId: string, provider?: string) {
+    await this.generatedImages.generateForScene(userId, scriptId, sceneId, provider)
     return this.getScene(userId, scriptId, sceneId)
   }
 

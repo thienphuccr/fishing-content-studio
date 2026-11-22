@@ -1,4 +1,8 @@
-import { buildCloudflarePromptFromImagePromptEn } from '../llm/llm-image-prompt-en'
+import {
+  buildCloudflarePromptFromImagePromptEn,
+  buildGeminiImagePromptFromEn,
+  GEMINI_IMAGE_HINTS,
+} from '../llm/llm-image-prompt-en'
 import { hasStructuredVisual } from '../llm/llm-visual'
 
 export type ScenePromptInput = {
@@ -434,6 +438,22 @@ export function previewCloudflarePromptsForScript(
       sceneOrder: scene.sceneOrder,
     }),
   }))
+}
+
+export function buildSceneImagePromptForGemini(
+  scene: ScenePromptInput,
+  context: CloudflarePromptContext = {},
+): string {
+  const en = scene.imagePromptEn?.trim()
+  if (en) {
+    try {
+      return buildGeminiImagePromptFromEn(en)
+    } catch {
+      // legacy fallback
+    }
+  }
+  const legacy = buildSceneImagePrompt(scene, 'cloudflare', context)
+  return `${legacy} ${GEMINI_IMAGE_HINTS}`.replace(/\s+/g, ' ').trim().slice(0, CLOUDFLARE_PROMPT_MAX)
 }
 
 /** Prompt stored on the asset and sent to the image provider. */

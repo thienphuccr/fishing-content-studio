@@ -86,8 +86,15 @@ export function useScriptMutations() {
       onSuccess: (_data, vars) => invalidate(vars.scriptId),
     }),
     generateSceneImage: useMutation({
-      mutationFn: ({ scriptId, sceneId }: { scriptId: string; sceneId: string }) =>
-        generateSceneImage(scriptId, sceneId),
+      mutationFn: ({
+        scriptId,
+        sceneId,
+        provider,
+      }: {
+        scriptId: string
+        sceneId: string
+        provider?: import('./api').SceneImageProviderChoice
+      }) => generateSceneImage(scriptId, sceneId, provider),
       onSuccess: (_data, vars) => invalidate(vars.scriptId),
     }),
     uploadSceneImage: useMutation({

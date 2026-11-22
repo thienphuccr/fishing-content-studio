@@ -3,7 +3,6 @@ import {
   ConflictException,
   HttpException,
   HttpStatus,
-  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -20,17 +19,22 @@ import {
   generatedImageFile,
 } from '../video-jobs/storage-paths'
 import {
-  IMAGE_ADAPTER,
   IMAGE_MAX_GENERATIONS_PER_SCENE,
   IMAGE_MAX_PER_SCRIPT_PER_DAY,
   DEFAULT_IMAGE_HEIGHT,
   DEFAULT_IMAGE_WIDTH,
-  imageProvider,
-  type ImageGenerationAdapter,
 } from './image.types'
+import { createImageAdapter } from './image.factory'
+import { mapGeminiImageErrorToHttpException } from './gemini-image-error'
 import { imageExtFromMime, rasterToPortraitPng } from './image-postprocess'
 import type { UploadedSceneImage } from './scene-image-upload'
-import { assertSceneHasImageFields, buildSceneImagePrompt } from './scene-image-prompt'
+import { assertSceneHasImageFields, buildSceneImagePrompt, buildSceneImagePromptForGemini } from './scene-image-prompt'
+import {
+  geminiImageModel,
+  resolveSceneImageProvider,
+  storedProviderLabel,
+  type SceneImageProvider,
+} from './scene-image-providers'
 import { buildSceneTextOverlayCopy } from './scene-image-text-content'
 import { applySceneTextOverlayToPng } from './scene-image-text-overlay'
 import {
@@ -75,10 +79,7 @@ export function withImagePreviewUrl<T extends { id: string } | null | undefined>
 export class GeneratedImageService {
   private readonly logger = new Logger(GeneratedImageService.name)
 
-  constructor(
-    private readonly prisma: PrismaService,
-    @Inject(IMAGE_ADAPTER) private readonly imageAdapter: ImageGenerationAdapter,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async listForScene(userId: string, scriptId: string, sceneId: string) {
     const scene = await this.prisma.scriptScene.findFirst({
@@ -226,14 +227,26 @@ export class GeneratedImageService {
     }
   }
 
-  async generateForScene(userId: string, scriptId: string, sceneId: string) {
+  async generateForScene(
+    userId: string,
+    scriptId: string,
+    sceneId: string,
+    requestedProvider?: string | null,
+  ) {
     const scene = await this.prisma.scriptScene.findFirst({
       where: { id: sceneId, scriptId, script: { userId } },
       include: { generatedImage: true, script: { select: { title: true } } },
     })
     if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
 
-    const provider = resolveImageProvider()
+    let provider: SceneImageProvider
+    try {
+      provider = resolveSceneImageProvider(requestedProvider)
+    } catch (error) {
+      if (error instanceof HttpException) throw error
+      throw new BadRequestException(error instanceof Error ? error.message : 'Provider không hợp lệ.')
+    }
+
     const fields = {
       visualDescription: scene.visualDescription,
       imagePromptEn: scene.imagePromptEn,
@@ -246,32 +259,38 @@ export class GeneratedImageService {
 
     await this.assertImageQuota(userId, scriptId, sceneId)
 
+    const promptContext = { scriptTitle: scene.script.title, sceneOrder: scene.sceneOrder }
     let prompt: string
     try {
-      prompt =
-        provider === 'cloudflare'
-          ? buildSceneImagePrompt(fields, 'cloudflare', {
-              scriptTitle: scene.script.title,
-              sceneOrder: scene.sceneOrder,
-            })
-          : buildSceneImagePrompt(fields, 'fake')
+      if (provider === 'gemini') {
+        prompt = buildSceneImagePromptForGemini(fields, promptContext)
+      } else if (provider === 'cloudflare') {
+        prompt = buildSceneImagePrompt(fields, 'cloudflare', promptContext)
+      } else {
+        prompt = buildSceneImagePrompt(fields, 'fake')
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Prompt không hợp lệ.'
       throw new BadRequestException(message)
     }
 
     const variant = await this.nextVariantForScene(sceneId)
+    const storedProvider = storedProviderLabel(provider, provider === 'gemini' ? geminiImageModel() : undefined)
 
     const assetId = randomUUID()
     await ensureDir(generatedImageDir(userId, assetId))
     const filePath = generatedImageFile(userId, assetId, STORED_NAME)
 
+    const adapter = createImageAdapter(provider)
     let output
     try {
-      output = await this.imageAdapter.generate({ prompt, variant })
+      output = await adapter.generate({ prompt, variant })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Không tạo được ảnh.'
-      this.logger.warn(`generate scene image failed: ${message}`)
+      this.logger.warn(`generate scene image failed (${provider}): ${message}`)
+      if (provider === 'gemini') {
+        throw mapGeminiImageErrorToHttpException(error)
+      }
       if (
         message.includes('Thiếu CLOUDFLARE') ||
         message.includes('Cloudflare hết quota') ||
@@ -317,7 +336,7 @@ export class GeneratedImageService {
             mimeType: output.mimeType,
             width: output.width,
             height: output.height,
-            provider,
+            provider: storedProvider,
             variant,
           },
         })
@@ -372,13 +391,6 @@ export class GeneratedImageService {
       )
     }
   }
-}
-
-function resolveImageProvider(): string {
-  const provider = imageProvider()
-  if (provider === 'cloudflare') return 'cloudflare'
-  if (provider === 'fake') return 'fake'
-  throw new ServiceUnavailableException(`IMAGE_PROVIDER không hỗ trợ: ${provider}. Chỉ fake hoặc cloudflare.`)
 }
 
 function startOfUtcDay() {

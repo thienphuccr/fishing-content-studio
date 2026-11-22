@@ -49,10 +49,11 @@ describe('Cloudflare image adapter (5.5B, no network)', () => {
     expect(url).not.toContain(encodeURIComponent(CLOUDFLARE_FLUX_SCHNELL))
   })
 
-  it('factory selects fake and cloudflare only', () => {
+  it('factory selects fake, cloudflare and gemini adapters', () => {
     expect(createImageAdapter('fake')).toBeInstanceOf(FakeImageAdapter)
     expect(createImageAdapter('cloudflare')).toBeInstanceOf(CloudflareImageAdapter)
-    expect(() => createImageAdapter('gemini')).toThrow(/không hỗ trợ/)
+    expect(createImageAdapter('gemini').constructor.name).toBe('GeminiImageAdapter')
+    expect(() => createImageAdapter('unknown')).toThrow(/không hỗ trợ/)
   })
 
   it('builds cloudflare prompt from visualDescription with style guardrails', () => {

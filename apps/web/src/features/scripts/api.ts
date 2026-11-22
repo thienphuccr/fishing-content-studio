@@ -121,11 +121,30 @@ export async function deleteSceneGeneratedImage(scriptId: string, sceneId: strin
   return data
 }
 
-export async function generateSceneImage(scriptId: string, sceneId: string) {
+export type SceneImageProviderChoice = 'gemini' | 'cloudflare'
+
+export type ImageGenerationConfig = {
+  defaultProvider: SceneImageProviderChoice | 'fake'
+  envImageProvider: string
+  gemini: { available: boolean; model: string | null }
+  cloudflare: { available: boolean; model: string }
+  fake: { available: boolean }
+}
+
+export async function fetchImageGenerationConfig() {
+  const { data } = await apiClient.get<ImageGenerationConfig>('/config/image-generation')
+  return data
+}
+
+export async function generateSceneImage(
+  scriptId: string,
+  sceneId: string,
+  provider?: SceneImageProviderChoice,
+) {
   const { data } = await apiClient.post<ScriptScene>(
     `/scripts/${scriptId}/scenes/${sceneId}/generate-image`,
-    {},
-    { timeout: 60_000 },
+    provider ? { provider } : {},
+    { timeout: 120_000 },
   )
   return data
 }

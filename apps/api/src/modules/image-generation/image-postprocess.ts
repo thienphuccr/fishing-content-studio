@@ -97,12 +97,19 @@ function assertRasterMagic(bytes: Buffer, ext: '.jpg' | '.png' | '.webp') {
   }
 }
 
+function isPortraitNineSixteen(width: number, height: number) {
+  if (height <= 0) return false
+  const ratio = width / height
+  return Math.abs(ratio - 9 / 16) < 0.04
+}
+
 export async function rasterToPortraitPng(
   bytes: Buffer,
   ext: '.jpg' | '.png' | '.webp',
   width: number,
   height: number,
   timeoutMs = 60_000,
+  options?: { portraitScaleOnly?: boolean },
 ) {
   assertRasterMagic(bytes, ext)
   const dir = await mkdtemp(path.join(os.tmpdir(), 'fcs-img-norm-'))
@@ -114,7 +121,11 @@ export async function rasterToPortraitPng(
     const alreadyFits = source.width === width && source.height === height
     const args = ['-y', '-hide_banner', '-loglevel', 'error', '-i', input]
     if (!alreadyFits) {
-      args.push('-filter_complex', portraitBlurPadStillFilter(), '-map', '[v]', '-update', '1')
+      if (options?.portraitScaleOnly && isPortraitNineSixteen(source.width, source.height)) {
+        args.push('-vf', `scale=${width}:${height}`)
+      } else {
+        args.push('-filter_complex', portraitBlurPadStillFilter(), '-map', '[v]', '-update', '1')
+      }
     }
     args.push('-frames:v', '1', output)
     await runFfmpeg(args, timeoutMs)

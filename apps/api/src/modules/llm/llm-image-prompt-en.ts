@@ -46,3 +46,13 @@ export function buildCloudflarePromptFromImagePromptEn(imagePromptEn: string): s
   if (merged.length <= 2048) return merged
   return merged.slice(0, 2048)
 }
+
+export const GEMINI_IMAGE_HINTS =
+  'Photorealistic Vietnamese fishing documentary. Natural lighting and realistic water physics. Accurate fishing equipment and environment. Visually distinct scene composition. No text, subtitles, watermarks or logos.'
+
+export function buildGeminiImagePromptFromEn(imagePromptEn: string): string {
+  const core = assertImagePromptEn(imagePromptEn)
+  const merged = `${core} ${GEMINI_IMAGE_HINTS}`.replace(/\s+/g, ' ').trim()
+  if (merged.length <= 2048) return merged
+  return merged.slice(0, 2048)
+}

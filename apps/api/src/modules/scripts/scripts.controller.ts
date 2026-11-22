@@ -18,6 +18,7 @@ import { sceneImageFileInterceptor, type UploadedSceneImage } from '../image-gen
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
 import { CurrentUser, type AuthPayload } from '../../common/decorators/current-user'
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'
+import { GenerateSceneImageDto } from '../image-generation/dto/generate-scene-image.dto'
 import { CreateScriptDto, CreateScriptSceneDto } from './dto/create-script.dto'
 import { GenerateDraftDto } from './dto/generate-draft.dto'
 import { QueryScriptDto } from './dto/query-script.dto'
@@ -151,8 +152,9 @@ export class ScriptsController {
     @CurrentUser() user: AuthPayload,
     @Param('scriptId', ParseUUIDPipe) scriptId: string,
     @Param('sceneId', ParseUUIDPipe) sceneId: string,
+    @Body() dto: GenerateSceneImageDto,
   ) {
-    return this.scripts.generateSceneImage(user.userId, scriptId, sceneId)
+    return this.scripts.generateSceneImage(user.userId, scriptId, sceneId, dto?.provider)
   }
 
   @Post(':scriptId/scenes/:sceneId/upload-image')

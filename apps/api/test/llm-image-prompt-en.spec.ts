@@ -4,6 +4,7 @@ import { parseScriptDraft } from '../src/modules/llm/llm-schema'
 import { resolveDraftPlan } from '@fcs/shared'
 import {
   buildCloudflarePromptFromImagePromptEn,
+  buildGeminiImagePromptFromEn,
   IMAGE_PROMPT_EN_MIN,
 } from '../src/modules/llm/llm-image-prompt-en'
 import { buildSceneImagePrompt } from '../src/modules/image-generation/scene-image-prompt'
@@ -53,6 +54,14 @@ describe('imagePromptEn (Flux 2/2)', () => {
     )
     expect(prompt).toMatch(/Subject:/)
     expect(prompt).not.toMatch(/Narration context/)
+  })
+
+  it('buildGeminiImagePromptFromEn appends short hints only', () => {
+    const built = buildGeminiImagePromptFromEn(
+      'Photorealistic vertical 9:16. Single angler at pond. Midday. Fishing float focus. Eye-level. No text.',
+    )
+    expect(built).toMatch(/water physics/i)
+    expect(built).not.toMatch(/Narration context/)
   })
 
   it('buildCloudflarePromptFromImagePromptEn keeps compact guardrail only', () => {

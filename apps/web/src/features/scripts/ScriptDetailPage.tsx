@@ -26,8 +26,8 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useParams } from 'react-router-dom'
 import { SceneFootageDialog } from './SceneFootageDialog'
@@ -35,6 +35,7 @@ import { SceneGeneratedImagePreview } from './SceneGeneratedImagePreview'
 import { SceneImageGallery } from './SceneImageGallery'
 import { ScriptRenderPanel } from './ScriptRenderPanel'
 import { ScriptVideoHistory } from './ScriptVideoHistory'
+import { fetchImageGenerationConfig, type SceneImageProviderChoice } from './api'
 import { useScript, useScriptMutations } from './hooks'
 import { sceneFormSchema, type SceneFormValues } from './schema'
 import { formatTikTokPostCopy } from './tiktok-post'
@@ -50,6 +51,19 @@ export function ScriptDetailPage() {
   const [imageBusyId, setImageBusyId] = useState<string | null>(null)
   const [renderJobId, setRenderJobId] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [imageProvider, setImageProvider] = useState<SceneImageProviderChoice>('cloudflare')
+  const imageGenConfig = useQuery({
+    queryKey: ['image-generation-config'],
+    queryFn: fetchImageGenerationConfig,
+    staleTime: 60_000,
+  })
+
+  useEffect(() => {
+    const cfg = imageGenConfig.data
+    if (!cfg) return
+    if (cfg.gemini.available) setImageProvider('gemini')
+    else if (cfg.cloudflare.available) setImageProvider('cloudflare')
+  }, [imageGenConfig.data])
   const form = useForm<SceneFormValues>({
     resolver: zodResolver(sceneFormSchema),
     defaultValues: emptyScene(),
@@ -117,7 +131,7 @@ export function ScriptDetailPage() {
   const generateImage = async (scene: ScriptScene) => {
     setImageBusyId(scene.id)
     try {
-      await mutations.generateSceneImage.mutateAsync({ scriptId: id, sceneId: scene.id })
+      await mutations.generateSceneImage.mutateAsync({ scriptId: id, sceneId: scene.id, provider: imageProvider })
       toast.success(scene.generatedImage ? 'Đã tạo lại ảnh' : 'Đã tạo ảnh')
       invalidateSceneGallery(scene.id)
     } catch (caught) {
@@ -264,6 +278,24 @@ export function ScriptDetailPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />
         <span className="text-sm text-muted">Danh sách cảnh ({scenes.length})</span>
+        {data.productionMode === 'AI_GENERATED' ? (
+          <label className="ml-auto flex items-center gap-2 text-sm text-muted">
+            Tạo ảnh bằng
+            <select
+              className="rounded-md border border-line bg-canvas px-2 py-1 text-sm text-ink"
+              value={imageProvider}
+              onChange={(event) => setImageProvider(event.target.value as SceneImageProviderChoice)}
+            >
+              <option value="gemini" disabled={!imageGenConfig.data?.gemini.available}>
+                Gemini — Chất lượng cao
+                {imageGenConfig.data?.gemini.model ? ` (${imageGenConfig.data.gemini.model})` : ''}
+              </option>
+              <option value="cloudflare" disabled={!imageGenConfig.data?.cloudflare.available}>
+                Flux Schnell — Tiết kiệm
+              </option>
+            </select>
+          </label>
+        ) : null}
         {data.hashtags.map((tag) => (
           <span key={tag} className="text-xs text-slate-500">
             {tag}
