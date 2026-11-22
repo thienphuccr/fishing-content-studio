@@ -1,9 +1,9 @@
 import {
+  DRAFT_SCENE_DURATION_MAX_SEC,
   HOOK_MAX_CHARS,
-  maxNarrationCharsForScene,
-  maxNarrationCharsForSpeakingPlan,
-  speakingBudgetSeconds,
-  VIETNAMESE_NARRATION_CHARS_PER_SEC,
+  absoluteMaxDraftTimelineSec,
+  estimateDraftTimelineSeconds,
+  estimatedSpeechSecondsForNarration,
   type DraftPlan,
 } from '@fcs/shared'
 
@@ -21,10 +21,6 @@ const OVERASSERT_NARRATION_PATTERNS: RegExp[] = [
   /luôn luôn (đúng|hiệu quả|thành công)/i,
   /tuyệt đối không (sai|thất bại)/i,
 ]
-
-function totalNarrationChars(draft: { scenes: { narration: string }[] }) {
-  return draft.scenes.reduce((sum, scene) => sum + scene.narration.trim().length, 0)
-}
 
 function significantWords(text: string): string[] {
   return text
@@ -44,51 +40,34 @@ function scenesOverlapTooMuch(a: string, b: string): boolean {
   return shared / wb.length >= 0.72
 }
 
+/**
+ * Kiểm tra chất lượng + giới hạn kỹ thuật thật (thời lượng TTS/render), không bắt theo ngân sách ký tự ước lượng.
+ */
 export function validateDraftNarrationDuration(
   draft: { hook: string; cta: string; scenes: { narration: string; durationSeconds?: number }[] },
-  plan: DraftPlan,
+  _plan: DraftPlan,
 ): void {
-  const sceneCount = draft.scenes.length
-  const totalMax = maxNarrationCharsForSpeakingPlan(plan.targetDurationSec, sceneCount)
-  const totalChars = totalNarrationChars(draft)
-  if (totalChars > totalMax) {
-    throw new Error(
-      `Tổng lời thoại ${totalChars} ký tự vượt ngân sách ${totalMax} cho ~${plan.targetDurationSec}s ` +
-        `(ước tính ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây, đã trừ pause giữa cảnh).`,
-    )
-  }
-
-  const speakBudget = speakingBudgetSeconds(plan.targetDurationSec, sceneCount)
-  const defaultSceneSec = speakBudget / sceneCount
-
-  const scene1 = draft.scenes[0]
-  const scene1Slot =
-    scene1?.durationSeconds && scene1.durationSeconds > 0 ? scene1.durationSeconds : defaultSceneSec
-  const hookCap = Math.min(HOOK_MAX_CHARS, maxNarrationCharsForScene(scene1Slot))
   const hookLen = draft.hook.trim().length
-  if (hookLen > hookCap) {
+  if (hookLen > HOOK_MAX_CHARS) {
+    throw new Error(`Hook metadata ${hookLen} ký tự — tối đa ${HOOK_MAX_CHARS} cho mở đầu TikTok.`)
+  }
+
+  const timeline = estimateDraftTimelineSeconds(draft.scenes)
+  if (timeline > absoluteMaxDraftTimelineSec()) {
     throw new Error(
-      `Hook ${hookLen} ký tự — tối đa ${hookCap} (hook ≤ cảnh 1, ~${scene1Slot.toFixed(1)}s).`,
+      `Tổng thời lượng ước tính ~${timeline.toFixed(1)}s vượt ${absoluteMaxDraftTimelineSec()}s (giới hạn render).`,
     )
   }
 
-  let charsUsed = 0
-  for (let i = 0; i < sceneCount; i++) {
+  for (let i = 0; i < draft.scenes.length; i++) {
     const scene = draft.scenes[i]!
-    const declared = scene.durationSeconds
-    const slotSec = declared && declared > 0 ? declared : defaultSceneSec
-    const remainingTotal = totalMax - charsUsed
-    const scenesLeft = sceneCount - i
-    const shareCap = Math.max(12, Math.floor(remainingTotal / Math.max(1, scenesLeft)))
-    const sceneMax = Math.min(maxNarrationCharsForScene(slotSec), shareCap)
-    const len = scene.narration.trim().length
-    if (len > sceneMax) {
-      const label = declared ? `durationSeconds=${declared}` : `~${slotSec.toFixed(1)}s (ước lượng)`
+    const speechSec = estimatedSpeechSecondsForNarration(scene.narration)
+    if (speechSec > DRAFT_SCENE_DURATION_MAX_SEC) {
       throw new Error(
-        `Cảnh ${i + 1}: lời thoại ${len} ký tự vượt ngân sách ${sceneMax} cho ${label}.`,
+        `Cảnh ${i + 1}: lời thoại cần ~${speechSec.toFixed(1)}s đọc — vượt tối đa ${DRAFT_SCENE_DURATION_MAX_SEC}s/cảnh. Rút gọn nội dung hoặc tách cảnh.`,
       )
     }
-    charsUsed += len
+
     if (i > 0 && scenesOverlapTooMuch(draft.scenes[i - 1]!.narration, scene.narration)) {
       throw new Error(`Cảnh ${i + 1} lặp nội dung gần giống cảnh trước — mỗi cảnh chỉ một ý.`)
     }

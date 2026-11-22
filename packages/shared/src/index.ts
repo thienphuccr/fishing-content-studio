@@ -295,6 +295,17 @@ export {
 } from './narration-budget'
 
 export {
+  DRAFT_SCENE_DURATION_MIN_SEC,
+  DRAFT_SCENE_DURATION_MAX_SEC,
+  estimateSceneDurationSecondsFromNarration,
+  estimatedSpeechSecondsForNarration,
+  estimateDraftTimelineSeconds,
+  manualTargetSlackSec,
+  absoluteMaxDraftTimelineSec,
+  type DraftDurationMode,
+} from './content-duration'
+
+export {
   UNNAMED_VIDEO_LABEL,
   resolveVideoDisplayTitle,
   resolveVideoTitleSnapshot,

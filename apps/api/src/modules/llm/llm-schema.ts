@@ -1,9 +1,14 @@
 import { z } from 'zod'
 import {
+  absoluteMaxDraftTimelineSec,
+  clampDuration,
   DEFAULT_TARGET_DURATION_SEC,
-  VIETNAMESE_NARRATION_CHARS_PER_SEC,
+  estimateDraftTimelineSeconds,
+  sceneCountBounds,
+  type DraftDurationMode,
   type DraftPlan,
   resolveDraftPlan,
+  VIETNAMESE_NARRATION_CHARS_PER_SEC,
 } from '@fcs/shared'
 import { formatDraftSchemaZodError, SCRIPT_HOOK_METADATA_MAX_CHARS } from './llm-draft-validation'
 import { isContentPillar } from '@fcs/shared'
@@ -14,9 +19,8 @@ import {
   TARGET_DRAFT_DURATION_MIN,
   type LlmDraft,
 } from './llm.types'
+import { applyContentDrivenSceneDurations } from './llm-content-duration'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
-import { tryReconcileSceneDurations } from './llm-narration-reconcile'
-import { narrationBudgetForDraft, trySoftTrimDraftNarrationToBudget } from './llm-narration-trim'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
 import {
@@ -46,9 +50,9 @@ const structuredVisualInSchema = z.object({
 
 const llmDraftSceneInSchema = z
   .object({
-    narration: z.string().trim().min(1, 'Thiếu lời thoại cảnh.').max(120),
+    narration: z.string().trim().min(1, 'Thiếu lời thoại cảnh.').max(360),
     screenText: z.string().trim().max(200).optional().default(''),
-    durationSeconds: z.number().int().min(1).max(15).optional(),
+    durationSeconds: z.number().int().min(1).max(30).optional(),
     visualDescription: z.string().trim().max(2000).optional(),
     sceneVisual: structuredVisualInSchema.optional(),
   })
@@ -175,49 +179,57 @@ export const ideaSuggestionsSchema = z.object({
   suggestions: z.array(ideaSuggestionSchema).min(1).max(12),
 })
 
-function validateDraftAgainstPlan(draft: LlmDraft, plan: DraftPlan) {
-  const maxAllowed = Math.min(plan.maxScenes, plan.sceneMax)
-  if (draft.scenes.length < plan.sceneMin || draft.scenes.length > maxAllowed) {
-    throw new Error(
-      `Số cảnh (${draft.scenes.length}) phải trong ${plan.sceneMin}–${maxAllowed} cho mục tiêu ${plan.targetDurationSec}s.`,
-    )
-  }
-  const totalMax = narrationBudgetForDraft(plan, draft.scenes.length)
-  const total = totalNarrationChars(draft)
-  if (total > totalMax) {
-    throw new Error(
-      `Tổng lời thoại vượt ${totalMax} ký tự cho ${plan.targetDurationSec}s / ${draft.scenes.length} cảnh (nhận ${total}).`,
-    )
-  }
-  const durationGuess = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
-  if (durationGuess > 0) {
-    const slackLow = 5
-    const slackHigh = 12
-    if (durationGuess < plan.targetDurationSec - slackLow || durationGuess > plan.targetDurationSec + slackHigh) {
-      throw new Error(
-        `Tổng durationSeconds (${durationGuess}s) không khớp mục tiêu ~${plan.targetDurationSec}s (±${slackLow}/${slackHigh}).`,
-      )
+export type ParseScriptDraftOptions = {
+  plan: DraftPlan
+  durationMode?: DraftDurationMode
+}
+
+function resolveParseContext(planOrOptions?: DraftPlan | ParseScriptDraftOptions) {
+  if (planOrOptions && 'plan' in planOrOptions) {
+    return {
+      plan: planOrOptions.plan,
+      durationMode: planOrOptions.durationMode ?? ('manual' satisfies DraftDurationMode),
     }
+  }
+  const plan = planOrOptions ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
+  return { plan, durationMode: 'manual' as DraftDurationMode }
+}
+
+function validateDraftAgainstPlan(draft: LlmDraft, plan: DraftPlan, durationMode: DraftDurationMode) {
+  const timeline = estimateDraftTimelineSeconds(draft.scenes)
+  if (timeline > absoluteMaxDraftTimelineSec()) {
+    throw new Error(
+      `Tổng thời lượng ước tính ~${timeline.toFixed(1)}s vượt giới hạn render ${absoluteMaxDraftTimelineSec()}s.`,
+    )
+  }
+
+  if (durationMode === 'auto') {
+    if (draft.scenes.length < MIN_DRAFT_SCENES || draft.scenes.length > MAX_DRAFT_SCENES) {
+      throw new Error(`Số cảnh (${draft.scenes.length}) phải trong ${MIN_DRAFT_SCENES}–${MAX_DRAFT_SCENES}.`)
+    }
+    return
+  }
+
+  const boundsTarget = clampDuration(plan.targetDurationSec)
+  const { min, max } = sceneCountBounds(boundsTarget)
+  const maxAllowed = Math.min(plan.maxScenes, max)
+  if (draft.scenes.length < min || draft.scenes.length > maxAllowed) {
+    throw new Error(
+      `Số cảnh (${draft.scenes.length}) phải trong ${min}–${maxAllowed} (gợi ý cho ~${boundsTarget}s).`,
+    )
   }
 }
 
-export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
+export function parseScriptDraft(raw: unknown, planOrOptions?: DraftPlan | ParseScriptDraftOptions): LlmDraft {
   const parsed = llmDraftSchema.safeParse(raw)
   if (!parsed.success) {
     throw new Error(formatDraftSchemaZodError(parsed.error))
   }
-  const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
-  if (!trySoftTrimDraftNarrationToBudget(parsed.data, ctx)) {
-    const totalMax = narrationBudgetForDraft(ctx, parsed.data.scenes.length)
-    const total = totalNarrationChars(parsed.data)
-    throw new Error(
-      `Tổng lời thoại ${total} ký tự vượt ngân sách ${totalMax} — vượt quá mức có thể chỉnh nhẹ an toàn.`,
-    )
-  }
-  validateDraftAgainstPlan(parsed.data, ctx)
+  const { plan, durationMode } = resolveParseContext(planOrOptions)
+  applyContentDrivenSceneDurations(parsed.data)
+  validateDraftAgainstPlan(parsed.data, plan, durationMode)
   validateDraftNarrationQuality(parsed.data)
-  tryReconcileSceneDurations(parsed.data, ctx)
-  validateDraftNarrationDuration(parsed.data, ctx)
+  validateDraftNarrationDuration(parsed.data, plan)
   validateDraftSeriesGuard(parsed.data)
   validateDraftTikTokMetadata(parsed.data)
   return parsed.data
@@ -239,12 +251,10 @@ export function totalNarrationChars(draft: { scenes: { narration: string }[] }) 
 
 /** Ước lượng thô cho estimatedDuration — không thay thế độ dài TTS thật lúc render. */
 export function estimateDraftDurationSeconds(draft: LlmDraft, targetDurationSec?: number): number {
-  const fromScenes = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
-  if (fromScenes >= TARGET_DRAFT_DURATION_MIN && fromScenes <= TARGET_DRAFT_DURATION_MAX) {
-    return fromScenes
+  const timeline = Math.round(estimateDraftTimelineSeconds(draft.scenes))
+  if (timeline >= TARGET_DRAFT_DURATION_MIN && timeline <= TARGET_DRAFT_DURATION_MAX) {
+    return timeline
   }
-  const chars = totalNarrationChars(draft)
-  const est = Math.round(chars / VIETNAMESE_NARRATION_CHARS_PER_SEC)
   const cap = targetDurationSec ?? TARGET_DRAFT_DURATION_MAX
-  return Math.min(TARGET_DRAFT_DURATION_MAX, Math.max(TARGET_DRAFT_DURATION_MIN, Math.min(est, cap)))
+  return Math.min(TARGET_DRAFT_DURATION_MAX, Math.max(TARGET_DRAFT_DURATION_MIN, Math.min(timeline, cap)))
 }

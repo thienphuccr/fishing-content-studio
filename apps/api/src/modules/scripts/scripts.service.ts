@@ -23,7 +23,12 @@ import { buildDraftValidationFailureLog } from '../llm/llm-draft-validation'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { buildIdeaContextFromRow } from '../llm/llm-idea-script-context'
 import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
-import { resolveContentPillarForIdea, resolveDraftPlan } from '@fcs/shared'
+import {
+  DEFAULT_TARGET_DURATION_SEC,
+  estimateDraftTimelineSeconds,
+  resolveContentPillarForIdea,
+  resolveDraftPlan,
+} from '@fcs/shared'
 import { formatVisualBibleBlock } from '../llm/llm-visual'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
 import { DEFAULT_TTS_VOICE } from '../tts/tts.types'
@@ -373,8 +378,9 @@ export class ScriptsService {
         .join('\n')
     }
 
+    const durationMode = dto.targetDurationSec != null ? 'manual' : 'auto'
     const plan = resolveDraftPlan({
-      targetDurationSec: dto.targetDurationSec,
+      targetDurationSec: dto.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC,
       maxScenes: dto.maxScenes,
       visualStyle: dto.visualStyle,
       category,
@@ -399,6 +405,7 @@ export class ScriptsService {
           maxScenes: plan.maxScenes,
           visualStyle: plan.visualStyle,
           targetSceneCount: plan.targetSceneCount,
+          durationMode,
         })
       } catch (error) {
         const log = buildLlmFailureLog(error, Date.now() - llmStarted, 'draft')
@@ -408,13 +415,13 @@ export class ScriptsService {
 
       let draft: LlmDraft
       try {
-        draft = parseScriptDraft(raw, plan)
+        draft = parseScriptDraft(raw, { plan, durationMode })
       } catch (error) {
         this.logger.warn(JSON.stringify(buildDraftValidationFailureLog(error)))
         throw new BadRequestException(error instanceof Error ? error.message : 'Bản nháp AI không hợp lệ.')
       }
 
-      return await this.persistGeneratedDraft(userId, ideaId, draft, plan)
+      return await this.persistGeneratedDraft(userId, ideaId, draft, plan, durationMode)
     } finally {
       this.generating.delete(userId)
     }
@@ -425,8 +432,15 @@ export class ScriptsService {
     ideaId: string | null,
     draft: LlmDraft,
     plan: ReturnType<typeof resolveDraftPlan>,
+    durationMode: 'auto' | 'manual',
   ) {
-    const estimatedDuration = estimateDraftDurationSeconds(draft, plan.targetDurationSec)
+    const timelineSec = Math.round(estimateDraftTimelineSeconds(draft.scenes))
+    const durationLabel =
+      durationMode === 'auto' ? `Thời lượng auto ~${timelineSec}s` : `Mục tiêu ~${plan.targetDurationSec}s`
+    const estimatedDuration = estimateDraftDurationSeconds(
+      draft,
+      durationMode === 'auto' ? timelineSec : plan.targetDurationSec,
+    )
     const sceneCount = draft.scenes.length
     const hashtags = draft.hashtags.map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
     return this.prisma.$transaction(async (tx) => {
@@ -437,8 +451,8 @@ export class ScriptsService {
           title: draft.title,
           hook: draft.hook,
           introduction: draft.sharedVisualContext
-            ? `${AI_DRAFT_NOTE}\n\n${formatVisualBibleBlock(draft.sharedVisualContext)}\nPhong cách hình: ${plan.visualStyle} · Mục tiêu ~${plan.targetDurationSec}s, ${draft.scenes.length} cảnh.`
-            : `${AI_DRAFT_NOTE}\nPhong cách hình: ${plan.visualStyle} · Mục tiêu ~${plan.targetDurationSec}s.`,
+            ? `${AI_DRAFT_NOTE}\n\n${formatVisualBibleBlock(draft.sharedVisualContext)}\nPhong cách hình: ${plan.visualStyle} · ${durationLabel}, ${draft.scenes.length} cảnh.`
+            : `${AI_DRAFT_NOTE}\nPhong cách hình: ${plan.visualStyle} · ${durationLabel}.`,
           mainContent: draft.scenes.map((scene) => scene.narration).join('\n\n'),
           conclusion: draft.cta,
           caption: draft.caption,

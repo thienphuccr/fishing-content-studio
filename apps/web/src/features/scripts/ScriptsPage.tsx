@@ -50,17 +50,18 @@ export function ScriptsPage() {
   const [pendingDelete, setPendingDelete] = useState<Script | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiTopic, setAiTopic] = useState('')
+  const [aiDurationMode, setAiDurationMode] = useState<'auto' | 'manual'>('auto')
   const [aiTargetDuration, setAiTargetDuration] = useState(DEFAULT_TARGET_DURATION_SEC)
   const [aiMaxScenes, setAiMaxScenes] = useState<number | ''>(8)
   const [aiVisualStyle, setAiVisualStyle] = useState<VisualStyle | ''>('')
   const draftPreview = useMemo(
     () =>
       previewDraftPlan({
-        targetDurationSec: aiTargetDuration,
+        targetDurationSec: aiDurationMode === 'manual' ? aiTargetDuration : DEFAULT_TARGET_DURATION_SEC,
         maxScenes: aiMaxScenes === '' ? undefined : aiMaxScenes,
         visualStyle: aiVisualStyle || undefined,
       }),
-    [aiMaxScenes, aiTargetDuration, aiVisualStyle],
+    [aiDurationMode, aiMaxScenes, aiTargetDuration, aiVisualStyle],
   )
   const [aiDraftError, setAiDraftError] = useState('')
   const [inputMode, setInputMode] = useState<ScriptProductionMode>('AI_GENERATED')
@@ -454,7 +455,7 @@ export function ScriptsPage() {
             void mutations.generateDraft
               .mutateAsync({
                 topic,
-                targetDurationSec: aiTargetDuration,
+                ...(aiDurationMode === 'manual' ? { targetDurationSec: aiTargetDuration } : {}),
                 maxScenes: aiMaxScenes === '' ? undefined : aiMaxScenes,
                 visualStyle: aiVisualStyle || undefined,
               })
@@ -529,12 +530,24 @@ export function ScriptsPage() {
             ) : null}
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <Label htmlFor="ai-duration">Thời lượng mục tiêu (giây)</Label>
+                <Label htmlFor="ai-duration-mode">Thời lượng</Label>
+                <Select
+                  id="ai-duration-mode"
+                  value={aiDurationMode}
+                  onChange={(event) => setAiDurationMode(event.target.value as 'auto' | 'manual')}
+                >
+                  <option value="auto">Tự động (theo nội dung)</option>
+                  <option value="manual">Mục tiêu cố định</option>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="ai-duration">Mục tiêu (giây, khi cố định)</Label>
                 <Input
                   id="ai-duration"
                   type="number"
                   min={15}
                   max={60}
+                  disabled={aiDurationMode === 'auto'}
                   value={aiTargetDuration}
                   onChange={(event) => {
                     const next = Number(event.target.value)

@@ -1,10 +1,12 @@
+import type { DraftDurationMode } from '@fcs/shared'
+
 export const LLM_ADAPTER = Symbol('LLM_ADAPTER')
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 export const MIN_DRAFT_SCENES = 3
 export const MAX_DRAFT_SCENES = 15
 export const TARGET_DRAFT_DURATION_MIN = 15
 export const TARGET_DRAFT_DURATION_MAX = 60
-export const MAX_SCENE_DURATION_SEC = 15
+export const MAX_SCENE_DURATION_SEC = 30
 
 export type LlmDraftInput = {
   topic: string
@@ -16,6 +18,7 @@ export type LlmDraftInput = {
   visualStyle?: string
   /** Gợi ý số cảnh cho Fake/Gemini (từ resolveDraftPlan). */
   targetSceneCount?: number
+  durationMode?: DraftDurationMode
   /** Ngữ cảnh Idea khi generate-draft từ ideaId (Phase 5.8.10). */
   ideaContext?: {
     title: string

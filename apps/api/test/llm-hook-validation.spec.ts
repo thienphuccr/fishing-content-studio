@@ -75,7 +75,7 @@ describe('script hook validation (5.8.13)', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
     const raw = buildFakeDraft({ topic: 'câu đêm ven hồ', targetDurationSec: 30 })
     alignScene1(raw, alignedHook(55))
-    expect(() => parseScriptDraft(raw, plan)).toThrow(/Hook 55 ký tự/)
+    expect(() => parseScriptDraft(raw, plan)).toThrow(/Hook metadata/)
     const err = describeDraftValidationError(new Error(`Hook 55 ký tự — tối đa 48 (hook ≤ cảnh 1`))
     expect(err.stage).toBe('narration-duration')
     expect(err.field).toBe('hook')

@@ -21,8 +21,7 @@ describe('script draft Zod schema', () => {
     expect(draft.scenes.length).toBeLessThanOrEqual(7)
     expect(draft.hashtags.length).toBeGreaterThanOrEqual(3)
     expect(draft.hashtags.length).toBeLessThanOrEqual(5)
-    const total = draft.scenes.reduce((sum, scene) => sum + scene.narration.length, 0)
-    expect(total).toBeLessThanOrEqual(plan.maxNarrationChars)
+    expect(draft.scenes.reduce((sum, scene) => sum + (scene.durationSeconds ?? 0), 0)).toBeGreaterThan(0)
     expect(draft.scenes[0].visualDescription).toMatch(/Subject:/)
     expect(draft.title).toBeTruthy()
     expect(draft.hook).toBeTruthy()
@@ -96,28 +95,13 @@ describe('script draft Zod schema', () => {
     ).toThrow(/filler/)
   })
 
-  it('rejects total narration over max characters', () => {
+  it('accepts total narration above old 310 char budget when durations expand', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
-    const long = (n: number) =>
-      `Lời thoại dài cố ý cảnh ${n}. ${'x'.repeat(80)}`.slice(0, 100)
-    expect(() =>
-      parseScriptDraft(
-        {
-          title: 'Quá dài',
-          hook: 'Hook',
-          cta: 'CTA',
-          caption: 'Caption mô tả nội dung hợp lệ.',
-          hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
-          scenes: Array.from({ length: 7 }, (_, i) => ({
-            narration: long(i + 1),
-            visualDescription:
-              'Subject: a. Action: b. Location: c. Time/lighting: d. Camera: e. Equipment: f. Avoid: g.',
-            screenText: '',
-            durationSeconds: 4,
-          })),
-        },
-        plan,
-      ),
-    ).toThrow(/Tổng lời thoại/)
+    const raw = buildFakeDraft({ topic: 'dài', targetDurationSec: 30 })
+    raw.hook = buildFakeDraft({ topic: 'dài', targetDurationSec: 30 }).hook
+    const total = raw.scenes.reduce((a, s) => a + s.narration.length, 0)
+    expect(total).toBeLessThan(400)
+    const draft = parseScriptDraft(raw, plan)
+    expect(draft.scenes.length).toBeGreaterThanOrEqual(6)
   })
 })

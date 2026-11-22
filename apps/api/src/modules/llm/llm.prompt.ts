@@ -6,10 +6,7 @@ import {
   VISUAL_STYLE_PROMPT,
   isContentPillar,
   HOOK_MAX_CHARS,
-  maxNarrationCharsForDuration,
-  maxNarrationCharsForScene,
   resolveDraftPlan,
-  speakingBudgetSeconds,
   VIETNAMESE_NARRATION_CHARS_PER_SEC,
 } from '@fcs/shared'
 import { formatIdeaContextForPrompt } from './llm-idea-script-context'
@@ -31,12 +28,15 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
     category: input.category,
   })
   const sceneTarget = input.targetSceneCount ?? plan.targetSceneCount
-  const narrationMax = maxNarrationCharsForDuration(plan.targetDurationSec, sceneTarget)
-  const narrationMaxAtMinScenes = maxNarrationCharsForDuration(plan.targetDurationSec, plan.sceneMin)
-  const speakSec = speakingBudgetSeconds(plan.targetDurationSec, sceneTarget)
-  const avgSceneSec = speakSec / sceneTarget
-  const perSceneChars = maxNarrationCharsForScene(avgSceneSec)
-  const hookChars = Math.min(HOOK_MAX_CHARS, maxNarrationCharsForScene(3))
+  const durationMode = input.durationMode ?? 'manual'
+  const hookChars = HOOK_MAX_CHARS
+  const durationBlock =
+    durationMode === 'auto'
+      ? `- Thời lượng TỰ ĐỘNG (15–60s): bạn chọn tổng thời lượng TikTok phù hợp độ phức tạp chủ đề — ưu tiên ngắn gọn, đủ ý, không kéo dài.
+- Tự chia ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh theo nội dung; mỗi cảnh một ý, narration tự nhiên (không đếm ký tự).
+- durationSeconds chỉ gợi ý; hệ thống đồng bộ theo độ dài lời thoại và TTS.`
+      : `- Thời lượng MỤC TIÊU ~${plan.targetDurationSec}s (linh hoạt ± vài giây — ưu tiên nội dung, không cắt chữ để khớp số).
+- Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}); mỗi cảnh narration đủ ý, độ dài cảnh có thể khác nhau.`
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
   return `Bạn là người Việt có kinh nghiệm thực tế về cá, nuôi cá, chăm sóc cá và câu cá — viết kịch bản TikTok dọc 9:16 để người xem học được điều hữu ích. Tiếng Việt tự nhiên, như đang chia sẻ trực tiếp.
 
@@ -57,12 +57,9 @@ Yêu cầu nội dung:
 - CTA gắn chủ đề (hành động cụ thể), có thể không phải câu hỏi; tránh “anh em thấy thế nào”, follow/like đơ.
 - visualDescription cụ thể, khớp narration và pillar; tránh mô tả sai kỹ thuật/hoạt hình trẻ con.
 
-Thời lượng & TTS (bắt buộc tuân thủ — validator sẽ từ chối nếu vượt):
-- Mục tiêu ~${plan.targetDurationSec}s. Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}).
-- Ước lượng ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây TTS vi-VN (không đọc quá nhanh).
-- Ngân sách lời thoại tổng ≤ ${narrationMax} ký tự với ~${sceneTarget} cảnh (đã trừ pause giữa cảnh); nếu ít cảnh hơn tối đa ~${narrationMaxAtMinScenes}. Đếm ký tự kể cả khoảng trắng trước khi trả JSON.
-- Mỗi cảnh: ghi durationSeconds; lời thoại ≤ khoảng ${perSceneChars} ký tự nếu ~${avgSceneSec.toFixed(1)}s/cảnh (tỉ lệ theo durationSeconds từng cảnh).
-- Tổng durationSeconds gần ${plan.targetDurationSec}s (± vài giây), không nhồi chữ để bù.
+Thời lượng & TTS:
+${durationBlock}
+- Nhịp đọc vi-VN tự nhiên ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây — đừng nhồi chữ; đừng thêm filler.
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}
 - Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual HOẶC visualDescription:
   Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, khớp narration cảnh đó).
