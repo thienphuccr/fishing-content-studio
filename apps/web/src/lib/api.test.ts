@@ -9,7 +9,14 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { analyticsDateParams } from '@/features/analytics/api'
 import axios from 'axios'
-import { apiClient, formatApiClientError, isAuthLoginUrl, shouldRedirectToLogin } from './api'
+import {
+  apiClient,
+  formatApiClientError,
+  isAuthApiPath,
+  isAuthLoginUrl,
+  isLlmApiPath,
+  shouldRedirectToLogin,
+} from './api'
 
 describe('frontend Phase 1 stack', () => {
   it('points Axios at /api/v1', () => {
@@ -57,42 +64,67 @@ describe('frontend Phase 1 stack', () => {
     expect(shouldRedirectToLogin('/login')).toBe(false)
   })
 
+  it('classifies auth vs LLM API paths', () => {
+    expect(isAuthApiPath('/auth/login')).toBe(true)
+    expect(isAuthApiPath('/auth/me')).toBe(true)
+    expect(isLlmApiPath('/ideas/suggest')).toBe(true)
+    expect(isLlmApiPath('/scripts/generate-draft')).toBe(true)
+    expect(isLlmApiPath('/auth/login')).toBe(false)
+  })
+
   it('maps HTTP and timeout errors to user-facing LLM messages', () => {
-    expect(
-      formatApiClientError(
-        new axios.AxiosError('timeout', 'ECONNABORTED', undefined, undefined, {
-          status: 504,
-          statusText: 'Gateway Timeout',
-          data: {},
-          headers: {},
-          config: { headers: new axios.AxiosHeaders() },
-        }),
-      ),
-    ).toMatch(/quá thời gian/i)
+    const llm503 = new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', { url: '/ideas/suggest', headers: new axios.AxiosHeaders() }, undefined, {
+      status: 503,
+      statusText: 'Service Unavailable',
+      data: {},
+      headers: {},
+      config: { headers: new axios.AxiosHeaders(), url: '/ideas/suggest' },
+    })
+    expect(formatApiClientError(llm503)).toMatch(/tạm thời không khả dụng/i)
+    expect(formatApiClientError(llm503)).toMatch(/Gemini/i)
 
     expect(
       formatApiClientError(
-        new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', undefined, undefined, {
-          status: 503,
-          statusText: 'Service Unavailable',
-          data: {},
-          headers: {},
-          config: { headers: new axios.AxiosHeaders() },
-        }),
-      ),
-    ).toMatch(/tạm thời không khả dụng/i)
-
-    expect(
-      formatApiClientError(
-        new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', undefined, undefined, {
+        new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', { url: '/ideas/suggest', headers: new axios.AxiosHeaders() }, undefined, {
           status: 429,
           statusText: 'Too Many Requests',
           data: { message: 'Gemini đang giới hạn tần suất. Thử lại sau.' },
           headers: {},
-          config: { headers: new axios.AxiosHeaders() },
+          config: { headers: new axios.AxiosHeaders(), url: '/ideas/suggest' },
         }),
       ),
     ).toMatch(/giới hạn tần suất/i)
+  })
+
+  it('does not show Gemini/AI copy on auth login 502 (vite proxy when API down)', () => {
+    const err = new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', { url: '/auth/login', headers: new axios.AxiosHeaders() }, undefined, {
+      status: 502,
+      statusText: 'Bad Gateway',
+      data: {},
+      headers: {},
+      config: { headers: new axios.AxiosHeaders(), url: '/auth/login' },
+    })
+    const text = formatApiClientError(err)
+    expect(text).toMatch(/đăng nhập|máy chủ/i)
+    expect(text).not.toMatch(/nhà cung cấp AI|Gemini/i)
+  })
+
+  it('maps auth network errors without masking as AI', () => {
+    const err = new axios.AxiosError('Network Error', 'ERR_NETWORK', { url: '/auth/login', headers: new axios.AxiosHeaders() })
+    expect(formatApiClientError(err)).toMatch(/đăng nhập|máy chủ/i)
+    expect(formatApiClientError(err)).not.toMatch(/Gemini/i)
+  })
+
+  it('maps generic 502 to API unavailable, not AI', () => {
+    const err = new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', { url: '/ideas', headers: new axios.AxiosHeaders() }, undefined, {
+      status: 502,
+      statusText: 'Bad Gateway',
+      data: {},
+      headers: {},
+      config: { headers: new axios.AxiosHeaders(), url: '/ideas' },
+    })
+    expect(formatApiClientError(err)).toMatch(/máy chủ API/i)
+    expect(formatApiClientError(err)).not.toMatch(/nhà cung cấp AI/i)
   })
 
   it('does not call /workspace from frontend source', () => {

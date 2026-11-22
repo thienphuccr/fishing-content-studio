@@ -22,6 +22,18 @@ export function isAuthLoginUrl(url: string | undefined) {
   return /(?:^|\/)auth\/login(?:\?|$)/.test(url)
 }
 
+/** JWT auth — không liên quan LLM/Gemini/ảnh. */
+export function isAuthApiPath(url: string | undefined) {
+  if (!url) return false
+  return /(?:^|\/)auth\//.test(url)
+}
+
+/** Endpoint gọi Gemini/LLM — giữ thông báo lỗi AI có chủ đích. */
+export function isLlmApiPath(url: string | undefined) {
+  if (!url) return false
+  return /(?:^|\/)(ideas\/suggest|ideas\/from-suggestion|scripts\/generate-draft)/.test(url)
+}
+
 export function shouldRedirectToLogin(pathname: string) {
   return !pathname.startsWith('/login')
 }
@@ -62,26 +74,60 @@ apiClient.interceptors.response.use(
   },
 )
 
-const STATUS_FALLBACK: Record<number, string> = {
+const GENERIC_STATUS_FALLBACK: Record<number, string> = {
+  429: 'Quá nhiều yêu cầu. Thử lại sau.',
+  502: 'Máy chủ API không phản hồi. Kiểm tra backend đang chạy rồi thử lại.',
+  503: 'Dịch vụ tạm thời không khả dụng. Thử lại sau.',
+  504: 'Yêu cầu quá thời gian. Thử lại sau.',
+}
+
+const AUTH_STATUS_FALLBACK: Record<number, string> = {
+  502: 'Không kết nối được máy chủ đăng nhập. Kiểm tra API (npm run dev:api) rồi thử lại.',
+  503: 'Dịch vụ đăng nhập tạm thời không khả dụng. Thử lại sau.',
+  504: 'Đăng nhập quá thời gian. Thử lại sau.',
+}
+
+const LLM_STATUS_FALLBACK: Record<number, string> = {
   429: 'Gemini đang giới hạn tần suất. Thử lại sau.',
   502: 'Không kết nối được nhà cung cấp AI. Thử lại sau.',
   503: 'Gemini tạm thời không khả dụng. Thử lại sau.',
   504: 'Yêu cầu quá thời gian. Thử lại sau.',
 }
 
+function statusFallbackForUrl(status: number, url: string | undefined): string | undefined {
+  const table = isAuthApiPath(url)
+    ? AUTH_STATUS_FALLBACK
+    : isLlmApiPath(url)
+      ? LLM_STATUS_FALLBACK
+      : GENERIC_STATUS_FALLBACK
+  return table[status]
+}
+
 export function formatApiClientError(error: unknown) {
   if (!isAxiosError(error)) {
     return error instanceof Error ? error.message : 'Request failed'
   }
+  const requestUrl = error.config?.url
   const payload = error.response?.data as { message?: string | string[] } | undefined
   const message = payload?.message
   if (Array.isArray(message)) return message.join(', ')
   if (typeof message === 'string' && message.length > 0) return message
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-    return 'Yêu cầu quá thời gian. Thử lại sau.'
+    if (isAuthApiPath(requestUrl)) return AUTH_STATUS_FALLBACK[504] ?? 'Đăng nhập quá thời gian. Thử lại sau.'
+    if (isLlmApiPath(requestUrl)) return LLM_STATUS_FALLBACK[504] ?? 'Yêu cầu quá thời gian. Thử lại sau.'
+    return GENERIC_STATUS_FALLBACK[504]
+  }
+  if (!error.response && (error.code === 'ERR_NETWORK' || /network/i.test(error.message))) {
+    if (isAuthApiPath(requestUrl)) {
+      return 'Không kết nối được máy chủ đăng nhập. Kiểm tra API đang chạy (cổng 3001).'
+    }
+    return 'Không kết nối được máy chủ API. Kiểm tra backend đang chạy.'
   }
   const status = error.response?.status
-  if (typeof status === 'number' && STATUS_FALLBACK[status]) return STATUS_FALLBACK[status]
+  if (typeof status === 'number') {
+    const fallback = statusFallbackForUrl(status, requestUrl)
+    if (fallback) return fallback
+  }
   return error.message || 'Request failed'
 }
 
