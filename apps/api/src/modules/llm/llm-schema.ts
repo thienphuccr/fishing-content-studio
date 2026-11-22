@@ -1,11 +1,11 @@
 import { z } from 'zod'
 import {
   DEFAULT_TARGET_DURATION_SEC,
-  HOOK_MAX_CHARS,
   VIETNAMESE_NARRATION_CHARS_PER_SEC,
   type DraftPlan,
   resolveDraftPlan,
 } from '@fcs/shared'
+import { formatDraftSchemaZodError, SCRIPT_HOOK_METADATA_MAX_CHARS } from './llm-draft-validation'
 import { isContentPillar } from '@fcs/shared'
 import {
   MAX_DRAFT_SCENES,
@@ -80,7 +80,7 @@ const sharedVisualSchema = z
 export const llmDraftSchema = z
   .object({
     title: z.string().trim().min(1).max(80),
-    hook: z.string().trim().min(1).max(HOOK_MAX_CHARS),
+    hook: z.string().trim().min(1).max(SCRIPT_HOOK_METADATA_MAX_CHARS),
     cta: z.string().trim().min(1).max(160),
     caption: z.string().trim().min(1).max(2000),
     hashtags: z.array(z.string().trim().min(1).max(40)).min(MIN_TIKTOK_HASHTAGS).max(MAX_TIKTOK_HASHTAGS),
@@ -149,8 +149,7 @@ function validateDraftAgainstPlan(draft: LlmDraft, plan: DraftPlan) {
 export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
   const parsed = llmDraftSchema.safeParse(raw)
   if (!parsed.success) {
-    const first = parsed.error.issues[0]
-    throw new Error(first?.message || 'Bản nháp AI không đúng schema.')
+    throw new Error(formatDraftSchemaZodError(parsed.error))
   }
   const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
   validateDraftAgainstPlan(parsed.data, ctx)

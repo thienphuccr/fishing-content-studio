@@ -19,6 +19,7 @@ import {
   withImagePreviewUrl,
 } from '../image-generation/generated-image.service'
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
+import { buildDraftValidationFailureLog } from '../llm/llm-draft-validation'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { buildIdeaContextFromRow } from '../llm/llm-idea-script-context'
 import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
@@ -409,6 +410,7 @@ export class ScriptsService {
       try {
         draft = parseScriptDraft(raw, plan)
       } catch (error) {
+        this.logger.warn(JSON.stringify(buildDraftValidationFailureLog(error)))
         throw new BadRequestException(error instanceof Error ? error.message : 'Bản nháp AI không hợp lệ.')
       }
 

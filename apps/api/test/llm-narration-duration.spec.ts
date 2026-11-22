@@ -111,10 +111,14 @@ describe('narration duration validation (5.8.8)', () => {
 
   it('rejects hook that is too long', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
+    const hook = `Trôi chì khi dòng xiết ${'chi tiết '.repeat(10)}`.slice(0, 90)
     const draft = baseDraft({
-      hook: 'Hook '.repeat(20),
+      hook,
+      scenes: baseDraft().scenes.map((s, i) =>
+        i === 0 ? { ...s, narration: hook.slice(0, 50), durationSeconds: 4 } : s,
+      ),
     })
-    expect(() => parseScriptDraft(draft, plan)).toThrow(/Hook.*tối đa|Too big/)
+    expect(() => parseScriptDraft(draft, plan)).toThrow(/Hook.*tối đa/)
   })
 
   it('rejects awkward engagement CTA', () => {
@@ -155,12 +159,13 @@ describe('narration duration validation (5.8.8)', () => {
 
   it('rejects hook longer than scene-1 narration budget', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
+    const hook = `Trôi chì khi dòng mạnh? ${'X'.repeat(30)}`
     const draft = baseDraft({
-      hook: 'X'.repeat(50),
+      hook,
       scenes: baseDraft().scenes.map((s, i) =>
-        i === 0 ? { ...s, durationSeconds: 3, narration: 'Trôi chì khi dòng mạnh?' } : s,
+        i === 0 ? { ...s, durationSeconds: 3, narration: hook.slice(0, 40) } : s,
       ),
     })
-    expect(() => parseScriptDraft(draft, plan)).toThrow(/Hook.*tối đa|Too big/)
+    expect(() => parseScriptDraft(draft, plan)).toThrow(/Hook.*tối đa/)
   })
 })

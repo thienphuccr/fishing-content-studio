@@ -48,7 +48,7 @@ ${extra}
 Yêu cầu nội dung:
 - Một video = một vấn đề rõ ràng; các cảnh nối tiếp: hook → giải thích → kiểm tra/xử lý thực tế → kết luận nhẹ.
 - Mỗi cảnh chỉ MỘT ý chính; không lặp cảnh trước, không câu chung chung/sáo rỗng.
-- Hook (2–3 giây): ≤ ${hookChars} ký tự, gây tò mò, không giật tít, không hứa chắc chắn.
+- Hook JSON (metadata, 2–3 giây đầu): ≤ ${hookChars} ký tự — câu ngắn, tự nhiên; không copy nguyên cả đoạn dài.
 - narration cảnh 1 cùng thông điệp hook, ngắn, đủ nghe trong 2–4 giây.
 - Kiến thức thực tế; dùng “thường”, “có thể”, “nhiều khi” thay vì khẳng định tuyệt đối khi chưa đủ điều kiện.
 - Không bịa số liệu, bệnh, điều trị; không khuyên sai về câu/nuôi/chăm cá.
