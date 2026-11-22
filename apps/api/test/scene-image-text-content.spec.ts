@@ -21,6 +21,16 @@ describe('scene image text overlay copy (5.8.19)', () => {
     expect(copy.headline).toContain(copy.headlineHighlight ?? '')
   })
 
+  it('shortens long footer safely', () => {
+    const long = 'Câu phụ rất dài về chiến lược câu cá giữa trưa khi nắng gắt và cá bơi sâu tìm nước mát ven bờ hồ dịch vụ.'
+    const copy = buildSceneTextOverlayCopy({
+      screenText: 'Tiêu đề ngắn',
+      narration: `${long} ${long}`,
+    })
+    expect(copy.footer).toBeTruthy()
+    expect(copy.footer!.length).toBeLessThanOrEqual(73)
+  })
+
   it('handles long screen text without dumping entire narration on image', () => {
     const narration = `${'Mở bài dài '.repeat(20)}. Câu hai ngắn.`
     const copy = buildSceneTextOverlayCopy({ screenText: '', narration })

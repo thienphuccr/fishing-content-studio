@@ -21,6 +21,8 @@ export type StructuredCloudflarePrompt = {
   camera: string
   equipment: string
   negative: string
+  /** Parsed from Subject/Action/Location — compact prompt, no duplicate scene note. */
+  fromStructuredParse: boolean
 }
 
 export type ScriptSharedContext = {
@@ -34,10 +36,10 @@ export type ScriptSharedContext = {
 export const CLOUDFLARE_PROMPT_MAX = 2048
 
 const OUTPUT_GUARDRAILS =
-  'Ultra-sharp photorealistic photograph, vertical 9:16 frame, vibrant natural colors, cinematic lighting. Vietnamese recreational fishing context when applicable (pond, riverbank, lake service huts). Single standalone photograph — not a collage, storyboard, comic panels, or multi-scene grid. Vary subject angle and framing versus other scenes in the same script. No readable text, letters, numbers, captions, logos, watermarks, or infographic chrome (text added later in post).'
+  'Ultra-sharp photorealistic photograph, vertical 9:16 frame. Single photograph — not collage or storyboard. No readable text, logos, or watermarks on the image.'
 
 const GLOBAL_RENDER_NEGATIVE =
-  'No storyboard layout, no duplicate identical angler pose, no split-screen UI mockups, no labels burned into the image, no English signage unless described.'
+  'No storyboard layout, no split-screen UI, no labels burned into the image.'
 
 const VN_SERVICE_POND_SHARED: ScriptSharedContext = {
   label: 'vn-service-pond',
@@ -48,7 +50,7 @@ const VN_SERVICE_POND_SHARED: ScriptSharedContext = {
   equipment:
     'Rod, reel, seat box, landing net, bait bowls, aerator paddlewheel when scene mentions oxygen or water flow.',
   globalNegative:
-    'No alpine lake, no ocean surf unrelated to scene, no studio white backdrop, no crowded tourist beach, no mangled hands, no CGI cartoon.',
+    'No alpine lake, no unrelated ocean surf, no studio white backdrop, no CGI cartoon.',
 }
 
 /** Kịch bản demo 5.5D — chỉ dùng tests / preview, không ghi DB. */
@@ -79,7 +81,70 @@ const MUDDY_POND_NIGHT_SHARED: ScriptSharedContext = {
     'Nighttime, dark sky, no sunlight, primary light from a handheld flashlight beam on the water.',
   equipment: 'Spinning fishing rod and reel with nylon line, tackle suited to Vietnamese pond fishing.',
   globalNegative:
-    'No wooden boats rowboats on a wide lake, no mountain lake panorama, no daytime blue sky, no marina, no crowds, no on-screen text or UI, no brand logos.',
+    'No wooden boats on a wide lake, no mountain lake panorama, no daytime blue sky unless described, no on-screen text or logos.',
+}
+
+const STRUCTURED_FIELD_MARKERS = [
+  'Subject',
+  'Action',
+  'Location',
+  'Time/lighting',
+  'Time and lighting',
+  'Camera',
+  'Equipment',
+  'Avoid',
+] as const
+
+const STRUCTURED_MARKER_RE = new RegExp(
+  `\\b(?:${STRUCTURED_FIELD_MARKERS.map((m) => m.replace(/\//g, '\\/')).join('|')})\\s*:`,
+  'gi',
+)
+
+function normalizeVisualSeparators(visual: string) {
+  return visual.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\s*·\s*/g, '\n').trim()
+}
+
+function indexStructuredFieldPositions(text: string) {
+  const hits: Array<{ label: string; valueStart: number; index: number }> = []
+  const re = new RegExp(STRUCTURED_MARKER_RE.source, 'gi')
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const label = text.slice(m.index, m.index + m[0].length).replace(/\s*:\s*$/, '')
+    hits.push({ label: label.trim(), valueStart: m.index + m[0].length, index: m.index })
+  }
+  hits.sort((a, b) => a.index - b.index)
+  return hits
+}
+
+function sliceFieldValue(text: string, valueStart: number, nextIndex: number | undefined) {
+  const end = nextIndex ?? text.length
+  return text
+    .slice(valueStart, end)
+    .replace(/\n+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function fieldByLabel(hits: ReturnType<typeof indexStructuredFieldPositions>, text: string, labels: string[]) {
+  for (let i = 0; i < hits.length; i += 1) {
+    const hit = hits[i]!
+    const canonical = hit.label.toLowerCase()
+    for (const label of labels) {
+      if (canonical === label.toLowerCase()) {
+        const next = hits[i + 1]?.index
+        return sliceFieldValue(text, hit.valueStart, next)
+      }
+    }
+  }
+  return ''
+}
+
+export function visualMentionsNight(visual: string) {
+  return /(đêm|ban đêm|đèn pin|ánh sáng đêm|nighttime|flashlight|torch beam)/i.test(visual)
+}
+
+export function visualMentionsMidday(visual: string) {
+  return /(giữa trưa|trưa nắng|nắng gắt|buổi trưa|noon|midday|harsh sun)/i.test(visual)
 }
 
 /** Minimum fields required before any provider runs. */
@@ -110,7 +175,7 @@ function detectSharedFromVisual(visual: string): ScriptSharedContext | null {
   if (/(hồ dịch vụ|ao câu|hồ câu|chòi|lán câu|quạt nước|cá chép|bóng râm)/.test(v)) {
     return VN_SERVICE_POND_SHARED
   }
-  if (/(đồng bùn|đổng bùn|bờ đêm|mặt nước)/.test(v) && /(đêm|đèn pin)/.test(v)) {
+  if (/(đồng bùn|đổng bùn|bờ đêm|mặt nước)/.test(v) && visualMentionsNight(v)) {
     return MUDDY_POND_NIGHT_SHARED
   }
   return null
@@ -118,22 +183,118 @@ function detectSharedFromVisual(visual: string): ScriptSharedContext | null {
 
 export function parseStructuredVisualFields(visual: string) {
   if (!hasStructuredVisual(visual)) return null
-  const pick = (label: string) => {
-    const re = new RegExp(`${label}:\\s*([^·]+)`, 'i')
-    return visual.match(re)?.[1]?.trim() ?? ''
-  }
-  const subject = pick('Subject')
-  const action = pick('Action')
-  const location = pick('Location')
+  const text = normalizeVisualSeparators(visual)
+  const hits = indexStructuredFieldPositions(text)
+  if (!hits.length) return null
+
+  const subject = fieldByLabel(hits, text, ['Subject'])
+  const action = fieldByLabel(hits, text, ['Action'])
+  const location = fieldByLabel(hits, text, ['Location'])
   if (!subject || !action || !location) return null
+
   return {
     subject,
     action,
     location,
-    timeLighting: pick('Time/lighting') || pick('Time and lighting'),
-    camera: pick('Camera'),
-    equipment: pick('Equipment'),
-    avoid: pick('Avoid'),
+    timeLighting: fieldByLabel(hits, text, ['Time/lighting', 'Time and lighting']),
+    camera: fieldByLabel(hits, text, ['Camera']),
+    equipment: fieldByLabel(hits, text, ['Equipment']),
+    avoid: fieldByLabel(hits, text, ['Avoid']),
+  }
+}
+
+function defaultTimeLightingForFreeText(visual: string, shared: ScriptSharedContext | null) {
+  if (visualMentionsNight(visual)) {
+    return shared?.timeLighting?.includes('Night')
+      ? shared.timeLighting
+      : 'Nighttime or low ambient light as described; flashlight or lamp on water when mentioned.'
+  }
+  if (visualMentionsMidday(visual)) {
+    return 'Bright midday sun, strong natural daylight as described.'
+  }
+  return shared?.timeLighting || 'Natural lighting faithful to the scene description.'
+}
+
+function structureFromFreeTextFallback(
+  visual: string,
+  sceneOrder: number,
+  shared: ScriptSharedContext | null,
+): StructuredCloudflarePrompt {
+  const v = visual.toLowerCase()
+  const timeLighting = defaultTimeLightingForFreeText(visual, shared)
+  const negatives = [GLOBAL_RENDER_NEGATIVE, shared?.globalNegative].filter(Boolean).join(' ')
+
+  return {
+    sceneNoteVi: visual,
+    subject: visual,
+    action: 'Scene activity as described above.',
+    location: 'Location and environment exactly as in the scene description.',
+    timeLighting,
+    camera: /(cận cảnh|close-up)/.test(v)
+      ? 'Close-up framing as described, vertical 9:16'
+      : /(toàn cảnh|wide)/.test(v)
+        ? 'Wider shot, vertical 9:16'
+        : `Scene ${sceneOrder}: vertical 9:16 photorealistic angle`,
+    equipment: shared?.equipment || 'Fishing gear only if implied by the description.',
+    negative: negatives,
+    fromStructuredParse: false,
+  }
+}
+
+function structureFromDemoHeuristics(
+  visual: string,
+  sceneOrder: number,
+  shared: ScriptSharedContext | null,
+): StructuredCloudflarePrompt | null {
+  const v = visual.toLowerCase()
+  const useDemo =
+    /(đồng bùn|đổng bùn)/.test(v) ||
+    (shared?.label === 'vn-muddy-pond-night' && !hasStructuredVisual(visual) && visual.length < 400)
+
+  if (!useDemo) return null
+
+  let subject = 'Vietnamese angler at the water edge'
+  let action = 'Fishing activity matching the scene note'
+  let camera = 'Natural camera angle, vertical 9:16 frame'
+
+  const isReelIn = sceneOrder === 4 || /(thu dây|thùng cá)/.test(v)
+  const isRodBite = sceneOrder === 3 || /(cần hơi cong|mặt nước lặng)/.test(v)
+  const isHandsReel =
+    sceneOrder === 2 || (/(cận cảnh)/.test(v) && /(dây|máy)/.test(v) && !isReelIn)
+  const isBankFlash = visualMentionsNight(visual) && /(bờ|mặt nước|đèn pin|pond)/.test(v)
+
+  if (isReelIn) {
+    subject =
+      'Angler at the muddy pond bank with spinning rod; optional fish bucket on the ground'
+    action = 'Winding nylon line back onto the reel spool — line retrieval, not landing a fish'
+    camera = 'Medium shot at bank height, rod toward still water; vertical 9:16'
+  } else if (isRodBite) {
+    subject = 'Fishing rod tip, line, and calm pond surface'
+    action = 'Rod slightly bent, line entering still water'
+    camera = 'Medium close-up, rod diagonal in vertical 9:16 frame'
+  } else if (isHandsReel) {
+    subject = "Angler's hands and spinning reel"
+    action = 'Checking nylon line and reel mechanism'
+    camera = 'Close-up on hands and reel'
+  } else if (isBankFlash) {
+    subject = 'Angler at the pond bank'
+    action = 'Flashlight beam across still pond water'
+    camera = 'Medium shot from bank level, beam visible on water'
+  }
+
+  let negative = `${shared?.globalNegative ?? ''} ${GLOBAL_RENDER_NEGATIVE}`.trim()
+  if (isReelIn) negative += ' No fish visible in hands or bucket.'
+
+  return {
+    sceneNoteVi: visual,
+    subject,
+    action,
+    location: shared?.location || 'Muddy pond bank in rural Vietnam as described.',
+    timeLighting: shared?.timeLighting || defaultTimeLightingForFreeText(visual, shared),
+    camera,
+    equipment: shared?.equipment || 'Spinning rod and reel when appropriate.',
+    negative,
+    fromStructuredParse: false,
   }
 }
 
@@ -145,88 +306,36 @@ export function structureCloudflareScene(
   const visual = visualDescription.trim()
   const parsed = parseStructuredVisualFields(visual)
   if (parsed) {
+    const timeFromVisual = parsed.timeLighting.trim()
+    let timeLighting = timeFromVisual || defaultTimeLightingForFreeText(visual, shared)
+    if (visualMentionsMidday(visual) && visualMentionsNight(visual) === false && !timeFromVisual) {
+      timeLighting = defaultTimeLightingForFreeText(visual, null)
+    }
+    if (visualMentionsMidday(visual) && /night|đêm|flashlight/i.test(timeLighting)) {
+      timeLighting = defaultTimeLightingForFreeText(visual, null)
+    }
+
     const camera =
       parsed.camera.trim() ||
-      `Scene ${sceneOrder}: distinct camera angle from prior scenes — vertical 9:16 photorealistic frame`
-  const negative = [parsed.avoid, baseNegatives(shared), GLOBAL_RENDER_NEGATIVE].filter(Boolean).join(' ')
+      `Scene ${sceneOrder}: distinct camera angle — vertical 9:16 photorealistic frame`
+    const negative = [parsed.avoid, baseNegatives(shared), GLOBAL_RENDER_NEGATIVE].filter(Boolean).join(' ')
     return {
       sceneNoteVi: visual,
       subject: parsed.subject,
       action: parsed.action,
       location: parsed.location,
-      timeLighting: parsed.timeLighting || shared?.timeLighting || 'Natural lighting faithful to the scene.',
+      timeLighting,
       camera,
       equipment: parsed.equipment || shared?.equipment || 'Fishing gear only if implied.',
       negative,
+      fromStructuredParse: true,
     }
   }
 
-  const v = visual.toLowerCase()
-  const base = shared ?? {
-    label: 'generic',
-    location: 'Location exactly as described in the Vietnamese scene note.',
-    timeLighting: /đêm|ban đêm/.test(v)
-      ? 'Nighttime, dark sky, low ambient light.'
-      : 'Lighting faithful to the scene description.',
-    equipment: /cần câu|máy|dây|rod|reel/.test(v)
-      ? 'Fishing rod, reel, and line as appropriate.'
-      : 'Fishing gear only if implied by the scene.',
-    globalNegative: 'No unrelated boats on a wide lake, no daytime unless described, no text or logos.',
-  }
+  const demo = structureFromDemoHeuristics(visual, sceneOrder, shared)
+  if (demo) return demo
 
-  let subject = 'Vietnamese angler at the water edge'
-  let action = 'Fishing activity matching the scene note'
-  let camera = 'Natural camera angle, vertical 9:16 frame'
-
-  const isReelIn = sceneOrder === 4 || /(thu dây|thùng cá)/.test(v)
-  const isRodBite = sceneOrder === 3 || /(cần hơi cong|mặt nước lặng)/.test(v)
-  const isHandsReel =
-    sceneOrder === 2 || (/(cận cảnh)/.test(v) && /(dây|máy)/.test(v) && !isReelIn)
-  const isBankFlash = sceneOrder === 1 || /bờ đêm|đèn pin/.test(v)
-
-  if (isReelIn) {
-    subject =
-      'Angler standing at the muddy pond bank with spinning rod; optional empty fish bucket on the ground to one side of their feet (may be absent if scene note says empty hands)'
-    action =
-      'Turning the reel handle to wind nylon line back onto the spool — end-of-session line retrieval only, not fighting or landing a fish; hands may hold only rod and line'
-    camera =
-      'Medium shot at bank height, rod angled toward still water; when bucket is shown, it sits on muddy ground in lower frame, not floating'
-  } else if (isRodBite) {
-    subject = 'Fishing rod tip, line, and calm pond surface'
-    action = 'Rod slightly bent, line entering still water, waiting quietly for a bite'
-    camera = 'Medium close-up, rod diagonal in vertical 9:16 frame, water in lower half'
-  } else if (isHandsReel) {
-    subject = "Angler's hands and spinning reel"
-    action = 'Checking nylon line and reel mechanism before fishing, fingers on line'
-    camera = 'Close-up, shallow depth of field, tight framing on hands and reel'
-  } else if (isBankFlash) {
-    subject = 'Single angler at the pond bank (or over-the-shoulder POV from the bank)'
-    action = 'Shining a flashlight beam across still pond water, studying the surface'
-    camera = 'Medium shot from bank level, flashlight beam clearly visible on water'
-  }
-
-  if (/(cận cảnh|close-up)/.test(v)) {
-    camera = 'Close-up framing as described'
-  }
-  if (/(toàn cảnh|wide)/.test(v)) {
-    camera = 'Wider environmental shot while keeping subject and action clear'
-  }
-
-  let negative = `${base.globalNegative} ${GLOBAL_RENDER_NEGATIVE}`
-  if (isReelIn) {
-    negative += ' No fish visible in hands, bucket, or air; no jumping or landed trophy catch.'
-  }
-
-  return {
-    sceneNoteVi: visual,
-    subject,
-    action,
-    location: base.location,
-    timeLighting: base.timeLighting,
-    camera,
-    equipment: base.equipment,
-    negative,
-  }
+  return structureFromFreeTextFallback(visual, sceneOrder, shared)
 }
 
 function baseNegatives(shared: ScriptSharedContext | null) {
@@ -234,22 +343,41 @@ function baseNegatives(shared: ScriptSharedContext | null) {
 }
 
 export function renderStructuredEnglishPrompt(structured: StructuredCloudflarePrompt): string {
-  const lines = [
-    `Vietnamese scene note (authority): ${structured.sceneNoteVi}`,
+  const parts = [
     `Subject: ${structured.subject}`,
     `Action: ${structured.action}`,
     `Location: ${structured.location}`,
     `Time and lighting: ${structured.timeLighting}`,
     `Camera: ${structured.camera}`,
     `Equipment: ${structured.equipment}`,
-    `Avoid: ${structured.negative}`,
-    OUTPUT_GUARDRAILS,
   ]
-  const prompt = lines.join(' ')
+  if (structured.negative.trim()) parts.push(`Avoid: ${structured.negative}`)
+  parts.push(OUTPUT_GUARDRAILS)
+
+  if (!structured.fromStructuredParse && structured.sceneNoteVi) {
+    const note = structured.sceneNoteVi
+    const lead = `Scene description: ${note}.`
+    const body = parts.join(' ')
+    const prompt = `${lead} ${body}`
+    return prompt.length > CLOUDFLARE_PROMPT_MAX ? prompt.slice(0, CLOUDFLARE_PROMPT_MAX) : prompt
+  }
+
+  const prompt = parts.join(' ')
   if (prompt.length > CLOUDFLARE_PROMPT_MAX) {
     return prompt.slice(0, CLOUDFLARE_PROMPT_MAX)
   }
   return prompt
+}
+
+export function shouldAppendNarrationToCloudflarePrompt(visual: string, narration: string) {
+  const n = narration.trim()
+  if (!n) return false
+  const parsed = parseStructuredVisualFields(visual)
+  if (parsed?.subject && parsed.action && parsed.location && parsed.timeLighting) return false
+  if (hasStructuredVisual(visual) && parsed) return false
+  const v = visual.trim()
+  if (v.length >= 80) return false
+  return true
 }
 
 /** 5.5D prompt shape (reference for diff / tests only). */
@@ -257,7 +385,7 @@ export function buildCloudflarePromptLegacy55D(visualDescription: string): strin
   const visual = visualDescription.trim()
   const parts = [
     visual,
-    /(đêm|ban đêm)/i.test(visual)
+    visualMentionsNight(visual)
       ? 'Nighttime scene, dark sky, low ambient light; respect lighting in the scene (torch, lamp, moon) — not bright daylight.'
       : null,
     /(bờ|mặt nước|đồng)/i.test(visual)
@@ -282,8 +410,10 @@ export function buildCloudflarePromptFromVisual(
   const sceneOrder = context.sceneOrder ?? 1
   const structured = structureCloudflareScene(visual, sceneOrder, shared)
   const prompt = renderStructuredEnglishPrompt(structured)
+
   const hint = (narrationHint || '').trim().slice(0, 160)
-  if (!hint) return prompt
+  if (!shouldAppendNarrationToCloudflarePrompt(visual, hint)) return prompt
+
   const extra = `Narration context only (do not render as text): ${hint}`
   const merged = `${prompt} ${extra}`
   return merged.length > CLOUDFLARE_PROMPT_MAX ? merged.slice(0, CLOUDFLARE_PROMPT_MAX) : merged

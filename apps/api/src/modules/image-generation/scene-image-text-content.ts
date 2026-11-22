@@ -6,7 +6,7 @@ export type SceneTextOverlayCopy = {
 }
 
 const MAX_HEADLINE = 110
-const MAX_FOOTER = 140
+const MAX_FOOTER = 72
 
 export function buildSceneTextOverlayCopy(input: {
   screenText: string
@@ -26,6 +26,7 @@ export function buildSceneTextOverlayCopy(input: {
   let footer = footerSource ? firstSentence(footerSource, MAX_FOOTER) : ''
   if (footer && normalizeForCompare(footer) === normalizeForCompare(headline)) footer = ''
   if (footer.length < 12) footer = ''
+  if (footer.length > MAX_FOOTER) footer = truncateAtWord(footer, MAX_FOOTER)
 
   const headlineHighlight = pickHighlightPhrase(headline)
   const footerHighlight = footer ? pickHighlightPhrase(footer, headlineHighlight) : null
@@ -94,7 +95,7 @@ function pickHighlightPhrase(text: string, avoid?: string | null) {
 }
 
 function subjectSnippet(visual: string) {
-  const m = visual.match(/Subject:\s*([^·]+)/i)
+  const m = visual.match(/Subject:\s*([^\n·]+)/i)
   if (!m?.[1]) return ''
   return truncateAtWord(m[1].trim(), 80)
 }

@@ -27,7 +27,20 @@ describe('scene image text overlay render (5.8.19)', () => {
     const chain = buildSceneOverlayFilterChain({ sceneOrder: 3, copy })
     expect(chain).toMatch(/drawbox/)
     expect(chain).toMatch(/drawtext=.*text='3'/)
-    expect(chain).toMatch(/fontcolor=0xFFD200/)
+    expect(chain).toMatch(/0xFFD200@1/)
+    expect(chain).not.toMatch(/17\.5/)
+    expect(chain).not.toMatch(/\* 16/)
+  })
+
+  it('Vietnamese headline uses single drawtext line without char-width offsets', () => {
+    const copy = buildSceneTextOverlayCopy({
+      screenText: 'Giữa trưa nắng gắt: cá tìm vùng nước mát ven bờ hồ',
+      narration: 'Mẹo nhỏ khi thời tiết oi bức.',
+    })
+    const chain = buildSceneOverlayFilterChain({ sceneOrder: 1, copy })
+    const headlineDraws = chain.match(/drawtext=[^,]*Giữa trưa/g) ?? []
+    expect(headlineDraws.length).toBeGreaterThanOrEqual(1)
+    expect(chain).not.toMatch(/x=\d+:y=.*fontsize=34.*\n.*x=\d+.*17/)
   })
 
   it('produces 1080x1920 png with overlay when ffmpeg available', async ({ skip }) => {

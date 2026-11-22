@@ -69,23 +69,9 @@ export function buildSceneOverlayFilterChain(input: {
   const headlineLines = wrapTextLines(input.copy.headline, 34, 2)
   const line0 = headlineLines[0] ?? ''
   const line1 = headlineLines[1] ?? ''
-  const h0 = splitForHighlightedDraw(line0, input.copy.headlineHighlight)
-  let textX = 165
-  if (h0.before) {
+  if (line0) {
     filters.push(
-      `drawtext=${fontOpt}text='${escapeDrawtext(h0.before)}':x=${textX}:y=${topY + 38}:fontsize=34:fontcolor=white`,
-    )
-    textX += Math.round(h0.before.length * 17.5)
-  }
-  if (h0.highlight) {
-    filters.push(
-      `drawtext=${fontOpt}text='${escapeDrawtext(h0.highlight)}':x=${textX}:y=${topY + 38}:fontsize=34:fontcolor=0xFFD200`,
-    )
-    textX += Math.round(h0.highlight.length * 17.5)
-  }
-  if (h0.after) {
-    filters.push(
-      `drawtext=${fontOpt}text='${escapeDrawtext(h0.after)}':x=${textX}:y=${topY + 38}:fontsize=34:fontcolor=white`,
+      `drawtext=${fontOpt}text='${escapeDrawtext(line0)}':x=165:y=${topY + 38}:fontsize=34:fontcolor=white`,
     )
   }
   if (line1) {
@@ -95,32 +81,19 @@ export function buildSceneOverlayFilterChain(input: {
   }
 
   if (input.copy.footer) {
-    const bottomY = h - 248
-    const bottomH = 168
+    const footerLines = wrapTextLines(input.copy.footer, 32, 2)
+    const bottomH = footerLines.length > 1 ? 132 : 96
+    const bottomY = h - bottomH - 72
     filters.push(`drawbox=x=48:y=${bottomY}:w=${w - 96}:h=${bottomH}:color=black@0.82:t=fill`)
     filters.push(`drawbox=x=48:y=${bottomY}:w=${w - 96}:h=${bottomH}:color=white@0.85:t=3`)
-    filters.push(`drawbox=x=72:y=${bottomY + 52}:w=4:h=64:color=white@0.9:t=fill`)
+    filters.push(`drawbox=x=72:y=${bottomY + Math.round(bottomH * 0.32)}:w=4:h=56:color=white@0.9:t=fill`)
 
-    const footerLines = wrapTextLines(input.copy.footer, 36, 3)
-    const f0 = splitForHighlightedDraw(footerLines[0] ?? '', input.copy.footerHighlight)
-    let fx = 96
-    const fy = bottomY + 28
-    if (f0.before) {
-      filters.push(`drawtext=${fontOpt}text='${escapeDrawtext(f0.before)}':x=${fx}:y=${fy}:fontsize=30:fontcolor=white`)
-      fx += Math.round(f0.before.length * 16)
-    }
-    if (f0.highlight) {
-      filters.push(`drawtext=${fontOpt}text='${escapeDrawtext(f0.highlight)}':x=${fx}:y=${fy}:fontsize=30:fontcolor=0xFFD200`)
-      fx += Math.round(f0.highlight.length * 16)
-    }
-    if (f0.after) {
-      filters.push(`drawtext=${fontOpt}text='${escapeDrawtext(f0.after)}':x=${fx}:y=${fy}:fontsize=30:fontcolor=white`)
-    }
-    for (let i = 1; i < footerLines.length; i += 1) {
+    const fy = bottomY + 26
+    footerLines.forEach((line, i) => {
       filters.push(
-        `drawtext=${fontOpt}text='${escapeDrawtext(footerLines[i]!)}':x=96:y=${fy + i * 38}:fontsize=28:fontcolor=white`,
+        `drawtext=${fontOpt}text='${escapeDrawtext(line)}':x=96:y=${fy + i * 36}:fontsize=${i === 0 ? 30 : 28}:fontcolor=white`,
       )
-    }
+    })
   }
 
   return filters.join(',')
