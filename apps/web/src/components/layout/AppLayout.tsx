@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import { AppHeaderBackProvider } from './app-header-back'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
 
@@ -7,6 +8,7 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
+    <AppHeaderBackProvider>
     <div className="flex min-h-full w-full bg-canvas">
       {mobileOpen ? (
         <button
@@ -24,5 +26,6 @@ export function AppLayout() {
         </main>
       </div>
     </div>
+    </AppHeaderBackProvider>
   )
 }

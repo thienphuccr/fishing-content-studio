@@ -15,7 +15,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { formatDurationFromMs } from '@/lib/format'
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   CalendarClock,
   Clock,
@@ -32,9 +31,10 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useRegisterAppHeaderBack } from '@/components/layout/app-header-back'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import type { ScriptStatus } from '@/types/api'
 import { SceneFootageDialog } from './SceneFootageDialog'
 import { SceneGeneratedImagePreview } from './SceneGeneratedImagePreview'
@@ -93,6 +93,29 @@ export function ScriptDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['scene-generated-images', id, sceneId] })
   }
 
+  const scriptsListReturn = useMemo(() => {
+    const state = location.state
+    if (
+      state &&
+      typeof state === 'object' &&
+      'scriptsListReturn' in state &&
+      typeof (state as { scriptsListReturn?: string }).scriptsListReturn === 'string'
+    ) {
+      return (state as { scriptsListReturn: string }).scriptsListReturn
+    }
+    return '/scripts'
+  }, [location.state])
+
+  useRegisterAppHeaderBack(
+    id
+      ? {
+          to: scriptsListReturn,
+          label: 'Quay lại',
+          ariaLabel: 'Quay lại danh sách kịch bản',
+        }
+      : null,
+  )
+
   if (!id) return <ErrorState message="Thiếu mã kịch bản" />
   if (isLoading) return <LoadingState />
   if (isError || !data) {
@@ -100,13 +123,6 @@ export function ScriptDetailPage() {
   }
 
   const scenes = [...(data.scenes ?? [])].sort((a, b) => a.sceneOrder - b.sceneOrder)
-  const scriptsListReturn =
-    location.state &&
-    typeof location.state === 'object' &&
-    'scriptsListReturn' in location.state &&
-    typeof (location.state as { scriptsListReturn?: string }).scriptsListReturn === 'string'
-      ? (location.state as { scriptsListReturn: string }).scriptsListReturn
-      : '/scripts'
   const canManageCover = COVER_MANAGE_STATUSES.includes(data.status)
   const canPublish = PUBLISH_STATUSES.includes(data.status)
   const publishMarkEnabled =
@@ -261,20 +277,9 @@ export function ScriptDetailPage() {
       <div className="ui-surface p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <Link
-                to={scriptsListReturn}
-                title="Quay lại danh sách kịch bản"
-                aria-label="Quay lại danh sách kịch bản"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2 sm:h-auto sm:w-auto sm:gap-1.5 sm:px-1.5 sm:py-1"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="hidden text-sm font-medium sm:inline">Danh sách</span>
-              </Link>
-              <h1 className="min-w-0 flex-1 truncate text-xl font-semibold leading-snug text-ink sm:text-2xl">
-                {data.title}
-              </h1>
-            </div>
+            <h1 className="min-w-0 truncate text-xl font-semibold leading-snug text-ink sm:text-2xl">
+              {data.title}
+            </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />
               <span className="text-sm text-muted">

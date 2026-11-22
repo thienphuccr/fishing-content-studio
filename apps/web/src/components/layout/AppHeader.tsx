@@ -1,10 +1,12 @@
 import { useAuth } from '@/app/providers/auth-context'
-import { LogOut, Menu, Settings } from 'lucide-react'
+import { ArrowLeft, LogOut, Menu, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAppHeaderBack } from './app-header-back'
 
 export function AppHeader({ onMenu }: { onMenu: () => void }) {
   const { user, logout } = useAuth()
+  const headerBack = useAppHeaderBack()
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const initial = (user?.displayName || user?.email || '?').slice(0, 1).toUpperCase()
@@ -27,16 +29,28 @@ export function AppHeader({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 px-4 lg:px-6">
-      <button
-        type="button"
-        className="rounded-[12px] p-2 text-muted hover:bg-canvas lg:hidden"
-        onClick={onMenu}
-        aria-label="Mở menu"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
-      <div className="hidden min-w-0 lg:block" />
-      <div className="relative" ref={menuRef}>
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+        <button
+          type="button"
+          className="shrink-0 rounded-[12px] p-2 text-muted hover:bg-canvas lg:hidden"
+          onClick={onMenu}
+          aria-label="Mở menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        {headerBack ? (
+          <Link
+            to={headerBack.to}
+            title={headerBack.ariaLabel ?? headerBack.label ?? 'Quay lại'}
+            aria-label={headerBack.ariaLabel ?? headerBack.label ?? 'Quay lại'}
+            className="inline-flex min-w-0 items-center gap-1.5 rounded-[12px] px-1.5 py-1 text-slate-600 transition-colors hover:bg-canvas hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate text-sm font-medium">{headerBack.label ?? 'Quay lại'}</span>
+          </Link>
+        ) : null}
+      </div>
+      <div className="relative shrink-0" ref={menuRef}>
         <button
           type="button"
           className="flex items-center gap-2 rounded-[12px] px-1.5 py-1 hover:bg-canvas"
