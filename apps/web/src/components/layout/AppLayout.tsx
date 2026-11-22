@@ -9,7 +9,7 @@ export function AppLayout() {
 
   return (
     <AppHeaderBackProvider>
-    <div className="flex min-h-full w-full bg-canvas">
+    <div className="flex min-h-full w-full bg-shell-main">
       {mobileOpen ? (
         <button
           type="button"
@@ -19,9 +19,9 @@ export function AppLayout() {
         />
       ) : null}
       <AppSidebar mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} />
-      <div className="flex min-h-svh min-w-0 flex-1 flex-col">
+      <div className="flex min-h-svh min-w-0 flex-1 flex-col bg-shell-main">
         <AppHeader onMenu={() => setMobileOpen(true)} />
-        <main className="min-w-0 flex-1 overflow-auto px-4 py-5 sm:px-6 lg:px-8">
+        <main className="min-w-0 flex-1 overflow-auto bg-shell-main px-4 py-5 sm:px-6 lg:px-8">
           <Outlet />
         </main>
       </div>

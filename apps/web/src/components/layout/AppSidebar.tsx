@@ -32,15 +32,19 @@ export function AppSidebar({
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col border-r border-line bg-white transition-transform lg:static lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col border-r border-shell-sidebar-border bg-shell-sidebar text-shell-sidebar-text transition-transform lg:static lg:translate-x-0',
         mobileOpen ? 'translate-x-0 shadow-lg' : '-translate-x-full lg:translate-x-0',
       )}
     >
-      <div className="flex items-center gap-3 border-b border-line px-4 py-5">
-        <img src="/logo.png" alt="Fishing Lab" className="h-9 w-9 rounded-full object-cover ring-1 ring-line" />
+      <div className="flex items-center gap-3 border-b border-shell-sidebar-border px-4 py-5">
+        <img
+          src="/logo.png"
+          alt="Fishing Lab"
+          className="h-9 w-9 rounded-full object-cover ring-1 ring-shell-sidebar-border"
+        />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink">Fishing Content Studio</p>
-          <p className="text-xs text-muted">TikTok production</p>
+          <p className="truncate text-sm font-semibold text-shell-sidebar-text">Fishing Content Studio</p>
+          <p className="text-xs text-shell-sidebar-muted">TikTok production</p>
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 p-3">
@@ -54,10 +58,10 @@ export function AppSidebar({
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium transition-colors',
+                  'flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-2 focus-visible:ring-offset-shell-sidebar',
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100'
-                    : 'text-muted hover:bg-canvas hover:text-ink',
+                    ? 'bg-shell-sidebar-active text-white'
+                    : 'text-shell-sidebar-muted hover:bg-shell-sidebar-hover hover:text-shell-sidebar-text',
                 )
               }
             >
