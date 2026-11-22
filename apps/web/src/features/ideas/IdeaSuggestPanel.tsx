@@ -75,9 +75,10 @@ export function IdeaSuggestPanel() {
         </Button>
       </div>
       {suggestions.length > 0 ? (
-        <CardFooter className="flex flex-col items-stretch gap-3 border-t border-border p-4">
+        <CardFooter>
+          <div className="flex w-full flex-col items-stretch gap-3 border-t border-border p-4">
           {suggestions.map((row) => (
-            <motionless key={row.title} className="rounded-lg border border-border p-3 text-sm">
+            <div key={row.title} className="rounded-lg border border-border p-3 text-sm">
               <p className="font-semibold text-foreground">{row.title}</p>
               <p className="mt-1 text-muted">{row.hook}</p>
               <p className="mt-1 text-xs text-muted">
@@ -89,14 +90,11 @@ export function IdeaSuggestPanel() {
                   Lưu ý tưởng
                 </Button>
               </div>
-            </motionless>
+            </div>
           ))}
+          </div>
         </CardFooter>
       ) : null}
     </Card>
   )
-}
-
-function motionless({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={className}>{children}</div>
 }

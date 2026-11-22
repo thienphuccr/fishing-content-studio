@@ -1,0 +1,145 @@
+import { Button } from '@/components/ui/Button'
+import { StatusBadge } from '@/components/ui/StatusBadge'
+import { fetchVideoOutputBlob } from '@/features/video/api'
+import { useVideoJob } from '@/features/video/hooks'
+import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
+import type { ScriptScene, VideoJobStatus } from '@/types/api'
+import { Clapperboard, Download, ExternalLink } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { renderScriptVideo } from './api'
+
+type Props = {
+  scriptId: string
+  scenes: ScriptScene[]
+  activeJobId: string | null
+  onJobId: (id: string | null) => void
+  onError: (message: string) => void
+  onSuccess: (message: string) => void
+}
+
+export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onError, onSuccess }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const jobQuery = useVideoJob(activeJobId ?? undefined)
+  const job = jobQuery.data
+
+  const readiness = useMemo(() => {
+    if (!scenes.length) return { ok: false, reason: 'Cần ít nhất một cảnh.', silentSceneOrders: [] as number[] }
+    const missing = scenes.filter((scene) => !scene.generatedImage)
+    if (missing.length) {
+      return {
+        ok: false,
+        reason: `Thiếu ảnh ở cảnh: ${missing.map((scene) => scene.sceneOrder).join(', ')}.`,
+        silentSceneOrders: [],
+      }
+    }
+    const bad = scenes.find((scene) => !Number.isFinite(scene.duration) || scene.duration < 1)
+    if (bad) {
+      return {
+        ok: false,
+        reason: `Cảnh ${bad.sceneOrder}: duration phải ≥ 1 giây (API lưu giây, không phải ms).`,
+        silentSceneOrders: [],
+      }
+    }
+    return { ok: true, reason: '', silentSceneOrders: scenes.filter((s) => !s.narration.trim()).map((s) => s.sceneOrder) }
+  }, [scenes])
+
+  useEffect(() => {
+    if (!job || job.status !== 'PREVIEW_READY' || !activeJobId) {
+      setBlobUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return null
+      })
+      return
+    }
+    let objectUrl: string | null = null
+    void fetchVideoOutputBlob(activeJobId)
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob)
+        setBlobUrl(objectUrl)
+      })
+      .catch(() => onError('Không tải được video đã render.'))
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [activeJobId, job?.status, job, onError])
+
+  const startRender = async () => {
+    if (!readiness.ok) {
+      onError(readiness.reason)
+      return
+    }
+    setBusy(true)
+    try {
+      const created = await renderScriptVideo(scriptId)
+      onJobId(created.id)
+      onSuccess('Đã tạo job render ảnh (Fake). Worker sẽ xử lý — không báo xong trước khi FFmpeg hoàn tất.')
+      void jobQuery.refetch()
+    } catch (caught) {
+      onError(caught instanceof Error ? caught.message : 'Không tạo được job render.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const processing = job && ['QUEUED', 'SYNTHESIZING', 'RENDERING'].includes(job.status)
+  const statusHint =
+    job?.status === 'SYNTHESIZING'
+      ? 'Đang tổng hợp giọng (TTS) từng cảnh…'
+      : job?.status === 'RENDERING'
+        ? 'Đang render FFmpeg (video + phụ đề)…'
+        : null
+
+  return (
+    <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium text-ink">Dựng video từ ảnh (5.2)</p>
+        <Button
+          size="sm"
+          icon={<Clapperboard className="h-4 w-4" />}
+          onClick={() => void startRender()}
+          disabled={!readiness.ok || busy || Boolean(processing)}
+        >
+          {busy ? 'Đang tạo job...' : processing ? 'Đang render...' : 'Dựng video từ ảnh'}
+        </Button>
+      </div>
+      <p className="mt-1 text-muted">
+        Ken Burns + TTS giọng nữ vi-VN (adapter hiện có) + phụ đề ASS theo WordBoundary từng cảnh. Ảnh vẫn là Fake
+        5.1.
+      </p>
+      {!readiness.ok ? <p className="mt-2 text-amber-800">{readiness.reason}</p> : null}
+      {readiness.ok && readiness.silentSceneOrders?.length ? (
+        <p className="mt-2 text-sm text-muted">
+          Cảnh {readiness.silentSceneOrders.join(', ')} không có lời thoại — sẽ im lặng trong video.
+        </p>
+      ) : null}
+      {job ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <StatusBadge value={job.status as VideoJobStatus} label={VIDEO_JOB_STATUS_LABEL[job.status]} />
+          <Link to={`/video/${job.id}`} className="text-sm text-ink underline underline-offset-2">
+            <ExternalLink className="mr-1 inline h-3.5 w-3.5" />
+            Mở job video
+          </Link>
+          {statusHint ? <span className="text-sm text-muted">{statusHint}</span> : null}
+          {job.scriptRenderMeta?.extendedScenes?.length ? (
+            <span className="text-sm text-amber-800">
+              Đã kéo dài cảnh {job.scriptRenderMeta.extendedScenes.join(', ')} theo lời thoại.
+            </span>
+          ) : null}
+          {job.status === 'FAILED' ? <span className="text-sm text-red-700">{job.lastError}</span> : null}
+        </div>
+      ) : null}
+      {job?.status === 'PREVIEW_READY' && blobUrl ? (
+        <div className="mt-3 space-y-2">
+          <video src={blobUrl} className="max-h-80 w-full rounded-md border border-line" controls playsInline />
+          <a href={blobUrl} download={`script-${scriptId.slice(0, 8)}.mp4`} className="inline-flex">
+            <Button type="button" variant="outline" size="sm" icon={<Download className="h-4 w-4" />}>
+              Tải MP4
+            </Button>
+          </a>
+        </div>
+      ) : null}
+    </div>
+  )
+}

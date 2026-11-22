@@ -14,15 +14,23 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
 import { useIdeas } from '@/features/ideas/hooks'
-import { formatDate } from '@/lib/format'
-import { SCRIPT_STATUS_LABEL } from '@/lib/labels'
+import { formatDate, formatDurationFromMs } from '@/lib/format'
+import { SCRIPT_PRODUCTION_MODE_LABEL, SCRIPT_STATUS_LABEL } from '@/lib/labels'
 import { emptyToNull, splitHashtags } from '@/lib/params'
-import { SCRIPT_STATUSES, type Script, type ScriptStatus } from '@/types/api'
+import { useFootage } from '@/features/video/hooks'
+import { SCRIPT_STATUSES, type Script, type ScriptProductionMode, type ScriptStatus } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { FileText, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { FileText, Film, Link as LinkIcon, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import {
+  DEFAULT_TARGET_DURATION_SEC,
+  VISUAL_STYLES,
+  VISUAL_STYLE_LABELS,
+  previewDraftPlan,
+  type VisualStyle,
+} from '@fcs/shared'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useScriptMutations, useScripts } from './hooks'
 import { scriptFormSchema, type ScriptFormValues } from './schema'
 
@@ -38,6 +46,30 @@ export function ScriptsPage() {
   const [pendingDelete, setPendingDelete] = useState<Script | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiTopic, setAiTopic] = useState('')
+  const [aiTargetDuration, setAiTargetDuration] = useState(DEFAULT_TARGET_DURATION_SEC)
+  const [aiMaxScenes, setAiMaxScenes] = useState<number | ''>(8)
+  const [aiVisualStyle, setAiVisualStyle] = useState<VisualStyle | ''>('')
+  const draftPreview = useMemo(
+    () =>
+      previewDraftPlan({
+        targetDurationSec: aiTargetDuration,
+        maxScenes: aiMaxScenes === '' ? undefined : aiMaxScenes,
+        visualStyle: aiVisualStyle || undefined,
+      }),
+    [aiMaxScenes, aiTargetDuration, aiVisualStyle],
+  )
+  const [aiDraftError, setAiDraftError] = useState('')
+  const [inputMode, setInputMode] = useState<ScriptProductionMode>('AI_GENERATED')
+  const [footagePage, setFootagePage] = useState(1)
+  const [footageSearch, setFootageSearch] = useState('')
+  const [selectedFootageId, setSelectedFootageId] = useState('')
+  const footagePicker = useFootage({
+    page: footagePage,
+    limit: 8,
+    search: footageSearch,
+    sort: 'createdAt',
+    order: 'desc',
+  })
 
   const query = {
     page,
@@ -130,6 +162,11 @@ export function ScriptsPage() {
               disabled={mutations.generateDraft.isPending}
               onClick={() => {
                 setAiTopic('')
+                setAiDraftError('')
+                setInputMode('AI_GENERATED')
+                setSelectedFootageId('')
+                setFootageSearch('')
+                setFootagePage(1)
                 setAiOpen(true)
               }}
             >
@@ -196,6 +233,13 @@ export function ScriptsPage() {
           }}
           onRowClick={(row) => navigate(`/scripts/${row.id}`)}
           columns={[
+            {
+              key: 'productionMode',
+              header: 'Nguồn',
+              render: (row) => (
+                <span className="text-sm text-muted">{SCRIPT_PRODUCTION_MODE_LABEL[row.productionMode]}</span>
+              ),
+            },
             {
               key: 'title',
               header: 'Tiêu đề',
@@ -325,47 +369,240 @@ export function ScriptsPage() {
 
       <FormDialog
         open={aiOpen}
-        title="Tạo kịch bản AI"
-        submitLabel="Tạo bản nháp"
-        submittingLabel="Đang tạo..."
-        submitting={mutations.generateDraft.isPending}
+        title="Tạo kịch bản video"
+        submitLabel={inputMode === 'AI_GENERATED' ? 'Tạo bản nháp' : 'Tạo khung kịch bản'}
+        submittingLabel={
+          inputMode === 'AI_GENERATED' && mutations.generateDraft.isPending
+            ? 'Đang tạo bản nháp (LLM)…'
+            : mutations.create.isPending
+              ? 'Đang tạo khung…'
+              : 'Đang tạo...'
+        }
+        submitting={mutations.generateDraft.isPending || mutations.create.isPending}
+        wide
+        submitDisabled={
+          (inputMode === 'FROM_FOOTAGE' && !selectedFootageId) ||
+          mutations.generateDraft.isPending ||
+          mutations.create.isPending
+        }
         onClose={() => {
-          if (mutations.generateDraft.isPending) return
           setAiOpen(false)
+          setAiDraftError('')
         }}
         onSubmit={(event) => {
           event.preventDefault()
-          if (mutations.generateDraft.isPending) return
-          const topic = aiTopic.trim()
-          if (!topic) {
-            toast.error('Nhập chủ đề trước khi tạo.')
+          if (inputMode === 'AI_GENERATED') {
+            if (mutations.generateDraft.isPending) return
+            const topic = aiTopic.trim()
+            if (!topic) {
+              setAiDraftError('Nhập chủ đề trước khi tạo.')
+              return
+            }
+            setAiDraftError('')
+            void mutations.generateDraft
+              .mutateAsync({
+                topic,
+                targetDurationSec: aiTargetDuration,
+                maxScenes: aiMaxScenes === '' ? undefined : aiMaxScenes,
+                visualStyle: aiVisualStyle || undefined,
+              })
+              .then((script) => {
+                toast.success('Đã tạo bản nháp kịch bản')
+                setAiDraftError('')
+                setAiOpen(false)
+                navigate(`/scripts/${script.id}`)
+              })
+              .catch((caught: unknown) => {
+                const message = caught instanceof Error ? caught.message : 'Không tạo được bản nháp'
+                setAiDraftError(message)
+              })
             return
           }
-          void mutations.generateDraft
-            .mutateAsync({ topic })
+          if (!selectedFootageId) {
+            toast.error('Chọn clip từ thư viện.')
+            return
+          }
+          const clip = footagePicker.data?.data.find((row) => row.id === selectedFootageId)
+          void mutations.create
+            .mutateAsync({
+              title: clip ? `Kịch bản: ${clip.originalName}` : 'Kịch bản từ tư liệu',
+              productionMode: 'FROM_FOOTAGE',
+              sourceFootageId: selectedFootageId,
+              status: 'DRAFT',
+              introduction: 'Sắp hỗ trợ phân tích AI từ tư liệu.',
+            })
             .then((script) => {
-              toast.success('Đã tạo bản nháp kịch bản')
+              toast.success('Đã tạo khung kịch bản từ tư liệu')
               setAiOpen(false)
               navigate(`/scripts/${script.id}`)
             })
             .catch((caught: unknown) => {
-              toast.error(caught instanceof Error ? caught.message : 'Không tạo được bản nháp')
+              toast.error(caught instanceof Error ? caught.message : 'Không tạo được kịch bản')
             })
         }}
       >
-        <p className="text-sm text-muted">
-          AI chỉ tạo bản nháp tiếng Việt cho video câu cá. Hãy kiểm tra trước khi dựng.
-        </p>
-        <div>
-          <Label htmlFor="ai-topic">Chủ đề</Label>
-          <Textarea
-            id="ai-topic"
-            value={aiTopic}
-            onChange={(event) => setAiTopic(event.target.value)}
-            placeholder="Ví dụ: câu mực đêm ven bờ"
-            disabled={mutations.generateDraft.isPending}
-          />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={inputMode === 'AI_GENERATED' ? 'primary' : 'outline'}
+            onClick={() => setInputMode('AI_GENERATED')}
+          >
+            {SCRIPT_PRODUCTION_MODE_LABEL.AI_GENERATED}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={inputMode === 'FROM_FOOTAGE' ? 'primary' : 'outline'}
+            onClick={() => setInputMode('FROM_FOOTAGE')}
+          >
+            {SCRIPT_PRODUCTION_MODE_LABEL.FROM_FOOTAGE}
+          </Button>
         </div>
+
+        {inputMode === 'AI_GENERATED' ? (
+          <>
+            <p className="text-sm text-muted">
+              AI viết bản nháp tiếng Việt từ chủ đề. Dev đang dùng Fake LLM — không gọi Gemini. Chọn thời lượng và phong
+              cách hình; ảnh AI không tự tạo.
+            </p>
+            {mutations.generateDraft.isPending ? (
+              <p className="text-sm text-muted">Đang chờ phản hồi… Có thể đóng dialog; không bấm tạo lại khi đang chạy.</p>
+            ) : null}
+            {aiDraftError ? (
+              <div className="rounded-[12px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">
+                {aiDraftError}
+              </div>
+            ) : null}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="ai-duration">Thời lượng mục tiêu (giây)</Label>
+                <Input
+                  id="ai-duration"
+                  type="number"
+                  min={15}
+                  max={60}
+                  value={aiTargetDuration}
+                  onChange={(event) => {
+                    const next = Number(event.target.value)
+                    setAiTargetDuration(Number.isFinite(next) ? Math.min(60, Math.max(15, next)) : DEFAULT_TARGET_DURATION_SEC)
+                  }}
+                />
+              </div>
+              <div>
+                <Label htmlFor="ai-max-scenes">Tối đa cảnh</Label>
+                <Input
+                  id="ai-max-scenes"
+                  type="number"
+                  min={4}
+                  max={15}
+                  value={aiMaxScenes}
+                  placeholder="Tự động theo thời lượng"
+                  onChange={(event) => {
+                    const raw = event.target.value
+                    if (raw === '') {
+                      setAiMaxScenes('')
+                      return
+                    }
+                    const next = Number(raw)
+                    setAiMaxScenes(Number.isFinite(next) ? Math.min(15, Math.max(4, next)) : '')
+                  }}
+                />
+              </div>
+              <div>
+                <Label htmlFor="ai-visual-style">Phong cách hình</Label>
+                <Select
+                  id="ai-visual-style"
+                  value={aiVisualStyle || draftPreview.visualStyle}
+                  onChange={(event) => {
+                    const value = event.target.value as VisualStyle | ''
+                    setAiVisualStyle(value)
+                  }}
+                >
+                  <option value="">Mặc định theo chủ đề</option>
+                  {VISUAL_STYLES.map((style) => (
+                    <option key={style} value={style}>
+                      {VISUAL_STYLE_LABELS[style]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            <div className="rounded-[12px] border border-line bg-canvas px-3 py-2 text-sm text-muted">
+              Dự kiến ~<strong className="text-fg">{draftPreview.sceneCount}</strong> cảnh (khuyến nghị{' '}
+              {draftPreview.sceneRange.min}–{draftPreview.sceneRange.max}) → khoảng{' '}
+              <strong className="text-fg">{draftPreview.estimatedAiImages}</strong> ảnh AI nếu bạn tạo từng cảnh sau.
+              {draftPreview.imageQuotaNote ? (
+                <span className="mt-1 block text-amber-800">{draftPreview.imageQuotaNote}</span>
+              ) : null}
+            </div>
+            <div>
+              <Label htmlFor="ai-topic">Chủ đề</Label>
+              <Textarea
+                id="ai-topic"
+                value={aiTopic}
+                onChange={(event) => {
+                  setAiTopic(event.target.value)
+                  if (aiDraftError) setAiDraftError('')
+                }}
+                placeholder="Ví dụ: câu mực đêm ven bờ"
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted">
+              Chọn clip câu cá đã upload. <strong>Sắp hỗ trợ phân tích AI</strong> — chưa gọi vision trong bước 5.0.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/video">
+                <Button type="button" variant="outline" size="sm" icon={<LinkIcon className="h-4 w-4" />}>
+                  Tải clip ở Video
+                </Button>
+              </Link>
+            </div>
+            <SearchInput
+              value={footageSearch}
+              onChange={(value) => {
+                setFootageSearch(value)
+                setFootagePage(1)
+              }}
+              placeholder="Tìm clip..."
+            />
+            {footagePicker.isLoading ? <LoadingState /> : null}
+            {footagePicker.data && footagePicker.data.data.length === 0 ? (
+              <p className="text-sm text-muted">Chưa có clip. Tải lên trang Video trước.</p>
+            ) : null}
+            {footagePicker.data && footagePicker.data.data.length > 0 ? (
+              <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded-[12px] border border-line">
+                {footagePicker.data.data.map((clip) => (
+                  <li key={clip.id}>
+                    <button
+                      type="button"
+                      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-canvas ${
+                        selectedFootageId === clip.id ? 'bg-canvas' : ''
+                      }`}
+                      onClick={() => setSelectedFootageId(clip.id)}
+                    >
+                      <Film className="h-4 w-4 shrink-0 text-muted" />
+                      <span className="min-w-0 flex-1 truncate font-medium">{clip.originalName}</span>
+                      <span className="text-xs text-muted">{formatDurationFromMs(clip.durationMs)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {footagePicker.data && footagePicker.data.pagination.totalPages > 1 ? (
+              <Pagination
+                page={footagePicker.data.pagination.page}
+                total={footagePicker.data.pagination.total}
+                limit={footagePicker.data.pagination.limit}
+                totalPages={footagePicker.data.pagination.totalPages}
+                onPage={setFootagePage}
+              />
+            ) : null}
+          </>
+        )}
       </FormDialog>
 
       <ConfirmDialog

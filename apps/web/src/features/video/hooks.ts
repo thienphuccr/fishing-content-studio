@@ -48,6 +48,7 @@ export function useFootageMutations() {
   const invalidate = () => {
     void client.invalidateQueries({ queryKey: ['footage'] })
     void client.invalidateQueries({ queryKey: ['video-jobs'] })
+    void client.invalidateQueries({ queryKey: ['scripts'] })
   }
   return {
     upload: useMutation({

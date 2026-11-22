@@ -9,6 +9,7 @@ export function FormDialog({
   submitLabel = 'Lưu',
   submittingLabel = 'Đang lưu...',
   submitting,
+  submitDisabled,
   wide,
   onClose,
   onSubmit,
@@ -19,6 +20,7 @@ export function FormDialog({
   submitLabel?: string
   submittingLabel?: string
   submitting?: boolean
+  submitDisabled?: boolean
   wide?: boolean
   onClose: () => void
   onSubmit: FormEventHandler<HTMLFormElement>
@@ -31,7 +33,7 @@ export function FormDialog({
           <Button variant="outline" type="button" onClick={onClose}>
             Hủy
           </Button>
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" disabled={submitting || submitDisabled}>
             {submitting ? submittingLabel : submitLabel}
           </Button>
         </div>

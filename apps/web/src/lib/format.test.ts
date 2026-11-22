@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dayKeyFromDate, dayKeyLocal, formatBytes, formatDurationLabel, todayInput, toDateInput } from './format'
+import {
+  dayKeyFromDate,
+  dayKeyLocal,
+  formatBytes,
+  formatDurationFromMs,
+  formatDurationLabel,
+  todayInput,
+  toDateInput,
+} from './format'
 
 describe('local calendar dates', () => {
   it('keys a Date with local Y-M-D, not UTC', () => {
@@ -31,5 +39,10 @@ describe('formatBytes and duration', () => {
     expect(formatDurationLabel(12)).toBe('12 giây')
     expect(formatDurationLabel(60)).toBe('1 phút')
     expect(formatDurationLabel(75)).toBe('1 phút 15 giây')
+  })
+
+  it('converts Footage durationMs before labeling (4B regression)', () => {
+    expect(formatDurationFromMs(12817)).toBe('13 giây')
+    expect(formatDurationFromMs(12817 * 60)).not.toBe('13 giây')
   })
 })

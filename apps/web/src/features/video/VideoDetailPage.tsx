@@ -48,7 +48,10 @@ export function VideoDetailPage() {
   }
 
   const processing = data.status === 'QUEUED' || data.status === 'SYNTHESIZING' || data.status === 'RENDERING'
-  const sourceName = data.footage?.originalName || 'Clip nguồn'
+  const sourceName =
+    data.renderKind === 'SCRIPT_IMAGES'
+      ? data.script?.title || 'Kịch bản (ảnh Fake)'
+      : data.footage?.originalName || 'Clip nguồn'
   const durationLabel =
     outputSeconds != null
       ? formatDurationLabel(outputSeconds)

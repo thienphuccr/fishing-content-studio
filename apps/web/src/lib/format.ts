@@ -47,6 +47,12 @@ export function formatDurationLabel(seconds: number) {
   return rest === 0 ? `${minutes} phút` : `${minutes} phút ${rest} giây`
 }
 
+/** API lưu `durationMs`; UI format theo giây. */
+export function formatDurationFromMs(durationMs: number) {
+  if (!Number.isFinite(durationMs) || durationMs <= 0) return '—'
+  return formatDurationLabel(durationMs / 1000)
+}
+
 export function formatSeconds(value: number): string {
   if (value < 60) return `${value}s`
   const minutes = Math.floor(value / 60)

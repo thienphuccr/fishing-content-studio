@@ -7,6 +7,7 @@ import type {
   PostStatus,
   ProductCategory,
   ProductStatus,
+  ScriptProductionMode,
   ScriptStatus,
   VideoJobStatus,
 } from '@/types/api'
@@ -45,6 +46,11 @@ export const SCRIPT_STATUS_LABEL: Record<ScriptStatus, string> = {
   REVIEW: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
   ARCHIVED: 'Lưu trữ',
+}
+
+export const SCRIPT_PRODUCTION_MODE_LABEL: Record<ScriptProductionMode, string> = {
+  AI_GENERATED: 'AI tự tạo',
+  FROM_FOOTAGE: 'Từ tư liệu',
 }
 
 export const POST_PLATFORM_LABEL: Record<PostPlatform, string> = {

@@ -54,6 +54,26 @@ export interface Idea {
 export const SCRIPT_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'ARCHIVED'] as const
 export type ScriptStatus = (typeof SCRIPT_STATUSES)[number]
 
+export const SCRIPT_PRODUCTION_MODES = ['AI_GENERATED', 'FROM_FOOTAGE'] as const
+export type ScriptProductionMode = (typeof SCRIPT_PRODUCTION_MODES)[number]
+
+export type ScriptSceneFootage = Pick<
+  FootageAsset,
+  'id' | 'originalName' | 'durationMs' | 'format' | 'width' | 'height'
+>
+
+export interface SceneGeneratedImage {
+  id: string
+  prompt: string
+  mimeType: string
+  width: number
+  height: number
+  provider: string
+  variant: number
+  createdAt: string
+  previewUrl: string
+}
+
 export interface ScriptScene {
   id: string
   scriptId: string
@@ -63,6 +83,10 @@ export interface ScriptScene {
   visualDescription: string
   screenText: string
   transition: string
+  footageAssetId: string | null
+  footage?: ScriptSceneFootage | null
+  generatedImageAssetId: string | null
+  generatedImage?: SceneGeneratedImage | null
   createdAt: string
   updatedAt: string
 }
@@ -81,6 +105,9 @@ export interface Script {
   estimatedDuration: number
   voiceStyle: string
   status: ScriptStatus
+  productionMode: ScriptProductionMode
+  sourceFootageId: string | null
+  sourceFootage?: ScriptSceneFootage | null
   createdAt: string
   updatedAt: string
   scenes?: ScriptScene[]
@@ -192,6 +219,9 @@ export interface AnalyticsDay {
 export const VIDEO_JOB_STATUSES = ['QUEUED', 'SYNTHESIZING', 'RENDERING', 'PREVIEW_READY', 'FAILED'] as const
 export type VideoJobStatus = (typeof VIDEO_JOB_STATUSES)[number]
 
+export const VIDEO_JOB_RENDER_KINDS = ['SINGLE_FOOTAGE', 'SCRIPT_IMAGES'] as const
+export type VideoJobRenderKind = (typeof VIDEO_JOB_RENDER_KINDS)[number]
+
 export interface FootageAsset {
   id: string
   userId: string
@@ -209,7 +239,9 @@ export interface FootageAsset {
 export interface VideoJob {
   id: string
   userId: string
-  footageAssetId: string
+  renderKind: VideoJobRenderKind
+  footageAssetId: string | null
+  scriptId: string | null
   status: VideoJobStatus
   overlayText: string
   narration: string
@@ -223,7 +255,13 @@ export interface VideoJob {
   finishedAt: string | null
   createdAt: string
   updatedAt: string
-  footage?: FootageAsset
+  footage?: FootageAsset | null
+  script?: Pick<Script, 'id' | 'title'> | null
+  scriptRenderMeta?: {
+    totalDurationMs: number
+    extendedScenes: number[]
+    sceneCount: number
+  } | null
 }
 
 export interface DashboardSummary {
