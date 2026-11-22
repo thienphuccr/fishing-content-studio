@@ -9,7 +9,9 @@ import { ProductsModule } from './modules/products/products.module'
 import { ScriptsModule } from './modules/scripts/scripts.module'
 import { UsersModule } from './modules/users/users.module'
 import { FootageModule } from './modules/footage/footage.module'
+import { ImageGenerationModule } from './modules/image-generation/image-generation.module'
 import { VideoJobsModule } from './modules/video-jobs/video-jobs.module'
+import { WorkspaceModule } from './modules/workspace/workspace.module'
 import { PrismaModule } from './database/prisma.module'
 
 @Module({
@@ -25,7 +27,9 @@ import { PrismaModule } from './database/prisma.module'
     ProductsModule,
     AnalyticsModule,
     FootageModule,
+    ImageGenerationModule,
     VideoJobsModule,
+    WorkspaceModule,
   ],
 })
 export class AppModule {}

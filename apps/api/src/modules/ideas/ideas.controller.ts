@@ -3,6 +3,7 @@ import { CurrentUser, type AuthPayload } from '../../common/decorators/current-u
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'
 import { CreateIdeaDto } from './dto/create-idea.dto'
 import { QueryIdeaDto } from './dto/query-idea.dto'
+import { SuggestIdeasDto } from './dto/suggest-ideas.dto'
 import { UpdateIdeaDto } from './dto/update-idea.dto'
 import { IdeasService } from './ideas.service'
 
@@ -24,6 +25,27 @@ export class IdeasController {
   @Post()
   create(@CurrentUser() user: AuthPayload, @Body() dto: CreateIdeaDto) {
     return this.ideas.create(user.userId, dto)
+  }
+
+  @Post('suggest')
+  suggest(@CurrentUser() user: AuthPayload, @Body() dto: SuggestIdeasDto) {
+    return this.ideas.suggestIdeas(user.userId, dto)
+  }
+
+  @Post('from-suggestion')
+  createFromSuggestion(
+    @CurrentUser() user: AuthPayload,
+    @Body()
+    body: {
+      title: string
+      hook: string
+      contentAngle: string
+      targetAudience: string
+      appealReason: string
+      suggestedCategory: string
+    },
+  ) {
+    return this.ideas.createFromSuggestion(user.userId, body)
   }
 
   @Patch(':id')

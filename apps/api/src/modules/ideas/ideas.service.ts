@@ -1,14 +1,21 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
-import { Prisma } from '@prisma/client'
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
+import { IdeaCategory, IdeaSource, Prisma } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
+import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
+import { parseIdeaSuggestions } from '../llm/llm-schema'
+import { LLM_ADAPTER, type LlmAdapter } from '../llm/llm.types'
 import { CreateIdeaDto } from './dto/create-idea.dto'
 import { IDEA_SORT_FIELDS, QueryIdeaDto } from './dto/query-idea.dto'
+import { SuggestIdeasDto } from './dto/suggest-ideas.dto'
 import { UpdateIdeaDto } from './dto/update-idea.dto'
 
 @Injectable()
 export class IdeasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(LLM_ADAPTER) private readonly llm: LlmAdapter,
+  ) {}
 
   async list(userId: string, query: QueryIdeaDto) {
     const { skip, take, page, limit } = paginationArgs(query.page, query.limit)
@@ -85,5 +92,64 @@ export class IdeasService {
     await this.get(userId, id)
     await this.prisma.idea.delete({ where: { id } })
     return { ok: true }
+  }
+
+  async suggestIdeas(userId: string, dto: SuggestIdeasDto) {
+    const existing = await this.prisma.idea.findMany({
+      where: { userId },
+      select: { title: true },
+      take: 500,
+    })
+    const started = Date.now()
+  let raw: unknown
+    try {
+      raw = await this.llm.suggestIdeas({
+        pillars: dto.pillars,
+        count: dto.count,
+        existingTitles: existing.map((row) => row.title),
+      })
+    } catch (error) {
+      const log = buildLlmFailureLog(error, Date.now() - started)
+      console.warn(JSON.stringify(log))
+      throw mapLlmErrorToHttpException(error)
+    }
+    try {
+      return parseIdeaSuggestions(raw)
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Gợi ý không hợp lệ.')
+    }
+  }
+
+  createFromSuggestion(
+    userId: string,
+    payload: {
+      title: string
+      hook: string
+      contentAngle: string
+      targetAudience: string
+      appealReason: string
+      suggestedCategory: string
+    },
+  ) {
+    let category: IdeaCategory = IdeaCategory.FISHING_TIPS
+    const cat = payload.suggestedCategory as IdeaCategory
+    if (Object.values(IdeaCategory).includes(cat)) category = cat
+
+    return this.prisma.idea.create({
+      data: {
+        userId,
+        title: payload.title.trim(),
+        description: payload.hook.trim(),
+        category,
+        targetAudience: payload.targetAudience.trim(),
+        contentAngle: [payload.contentAngle.trim(), `Lý do hấp dẫn: ${payload.appealReason.trim()}`]
+          .filter(Boolean)
+          .join('\n'),
+        priority: 'MEDIUM',
+        status: 'BACKLOG',
+        source: IdeaSource.RESEARCH,
+        notes: '',
+      },
+    })
   }
 }
