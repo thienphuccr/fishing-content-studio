@@ -18,6 +18,17 @@ export function footageFile(userId: string, assetId: string, storedName: string)
   return path.join(footageDir(userId, assetId), storedName)
 }
 
+export function scriptCoverDir(userId: string, scriptId: string) {
+  assertSafeSegment(userId)
+  assertSafeSegment(scriptId)
+  return path.join(storageRoot(), 'users', userId, 'script-covers', scriptId)
+}
+
+export function scriptCoverFile(userId: string, scriptId: string, storedName: string) {
+  assertSafeSegment(storedName)
+  return path.join(scriptCoverDir(userId, scriptId), storedName)
+}
+
 export function generatedImageDir(userId: string, assetId: string) {
   assertSafeSegment(userId)
   assertSafeSegment(assetId)

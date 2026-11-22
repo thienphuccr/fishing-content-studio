@@ -86,6 +86,42 @@ export async function markScriptPublished(scriptId: string, payload: MarkScriptP
   return data
 }
 
+export async function uploadScriptTikTokCover(scriptId: string, file: File) {
+  const form = new FormData()
+  form.append('image', file)
+  const { data } = await apiClient.post<{ tiktokCover: NonNullable<Script['tiktokCover']> }>(
+    `/scripts/${scriptId}/tiktok-cover`,
+    form,
+    { timeout: 120_000, headers: { 'Content-Type': 'multipart/form-data' } },
+  )
+  return data
+}
+
+export async function deleteScriptTikTokCover(scriptId: string) {
+  const { data } = await apiClient.delete<{ ok: true; tiktokCover: null }>(`/scripts/${scriptId}/tiktok-cover`, {
+    data: { confirm: true },
+  })
+  return data
+}
+
+export async function fetchScriptTikTokCoverBlob(scriptId: string) {
+  const { data } = await apiClient.get<Blob>(`/scripts/${scriptId}/tiktok-cover/file`, {
+    responseType: 'blob',
+    timeout: 60_000,
+  })
+  return data
+}
+
+export async function downloadScriptTikTokCover(scriptId: string, filename: string) {
+  const blob = await fetchScriptTikTokCoverBlob(scriptId)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export async function deleteScript(id: string) {
   const { data } = await apiClient.delete<{ ok: boolean }>(`/scripts/${id}`)
   return data

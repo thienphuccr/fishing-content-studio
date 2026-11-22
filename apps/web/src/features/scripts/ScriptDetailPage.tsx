@@ -25,6 +25,7 @@ import {
   Plus,
   ExternalLink,
   RefreshCw,
+  Image,
   Send,
   Trash2,
 } from 'lucide-react'
@@ -41,6 +42,8 @@ import { fetchImageGenerationConfig, preferredSceneImageProvider, type SceneImag
 import { useScript, useScriptMutations } from './hooks'
 import { sceneFormSchema, type SceneFormValues } from './schema'
 import { ScriptPublishDialog } from './ScriptPublishDialog'
+import { ScriptTikTokCoverDialog } from './ScriptTikTokCoverDialog'
+import { ScriptTikTokCoverPreview } from './ScriptTikTokCoverPreview'
 import { formatTikTokPostCopy } from './tiktok-post'
 
 export function ScriptDetailPage() {
@@ -55,6 +58,7 @@ export function ScriptDetailPage() {
   const [renderJobId, setRenderJobId] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [publishOpen, setPublishOpen] = useState(false)
+  const [coverOpen, setCoverOpen] = useState(false)
   const [imageProvider, setImageProvider] = useState<SceneImageProviderChoice>('cloudflare')
   const imageGenConfig = useQuery({
     queryKey: ['image-generation-config'],
@@ -252,18 +256,69 @@ export function ScriptDetailPage() {
                 <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
               )}
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant={data.status === 'PUBLISHED' ? 'outline' : 'primary'}
-              icon={<Send className="h-4 w-4" />}
-              onClick={() => setPublishOpen(true)}
-            >
-              {data.status === 'PUBLISHED' ? 'Cập nhật thông tin đăng' : 'Đánh dấu đã đăng'}
-            </Button>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+              {data.tiktokCover ? (
+                <button
+                  type="button"
+                  className="h-14 w-9 shrink-0 overflow-hidden rounded-md border border-line bg-white"
+                  onClick={() => setCoverOpen(true)}
+                  title="Xem ảnh bìa"
+                >
+                  <ScriptTikTokCoverPreview
+                    scriptId={id}
+                    hasCover
+                    cacheKey={data.tiktokCover.updatedAt}
+                    className="h-full w-full"
+                  />
+                </button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                icon={<Image className="h-4 w-4" />}
+                onClick={() => setCoverOpen(true)}
+              >
+                Ảnh bìa
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={data.status === 'PUBLISHED' ? 'outline' : 'primary'}
+                icon={<Send className="h-4 w-4" />}
+                onClick={() => setPublishOpen(true)}
+              >
+                {data.status === 'PUBLISHED' ? 'Cập nhật thông tin đăng' : 'Đánh dấu đã đăng'}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}
+
+      <ScriptTikTokCoverDialog
+        open={coverOpen}
+        script={data}
+        busy={mutations.uploadTikTokCover.isPending || mutations.deleteTikTokCover.isPending}
+        onClose={() => setCoverOpen(false)}
+        onUpload={async (file) => {
+          try {
+            await mutations.uploadTikTokCover.mutateAsync({ scriptId: id, file })
+            toast.success('Đã lưu ảnh bìa TikTok.')
+          } catch (caught) {
+            toast.error(caught instanceof Error ? caught.message : 'Không tải ảnh lên được')
+            throw caught
+          }
+        }}
+        onDelete={async () => {
+          try {
+            await mutations.deleteTikTokCover.mutateAsync(id)
+            toast.success('Đã xóa ảnh bìa.')
+          } catch (caught) {
+            toast.error(caught instanceof Error ? caught.message : 'Không xóa được ảnh bìa')
+            throw caught
+          }
+        }}
+      />
 
       <ScriptPublishDialog
         open={publishOpen}

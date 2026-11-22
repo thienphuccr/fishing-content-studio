@@ -10,10 +10,13 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common'
+import type { Response } from 'express'
+import { createReadStream } from 'node:fs'
 import { sceneImageFileInterceptor, type UploadedSceneImage } from '../image-generation/scene-image-upload'
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
 import { CurrentUser, type AuthPayload } from '../../common/decorators/current-user'
@@ -29,6 +32,9 @@ import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
 import { VideoJobsService } from '../video-jobs/video-jobs.service'
 import { RenderScriptVideoDto } from './dto/render-script-video.dto'
 import { ScriptsService } from './scripts.service'
+import { DeleteTikTokCoverDto } from './dto/delete-tiktok-cover.dto'
+import { ScriptTikTokCoverService } from './script-tiktok-cover.service'
+import { tiktokCoverFileInterceptor, type UploadedTikTokCover } from './script-tiktok-cover-upload'
 
 @Controller('scripts')
 @UseGuards(JwtAuthGuard)
@@ -36,6 +42,7 @@ export class ScriptsController {
   constructor(
     private readonly scripts: ScriptsService,
     private readonly videoJobs: VideoJobsService,
+    private readonly tiktokCovers: ScriptTikTokCoverService,
   ) {}
 
   @Get()
@@ -98,6 +105,44 @@ export class ScriptsController {
     @Body() dto: MarkScriptPublishedDto,
   ) {
     return this.scripts.markPublished(user.userId, id, dto)
+  }
+
+  @Get(':id/tiktok-cover')
+  getTikTokCover(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
+    return this.tiktokCovers.getMeta(user.userId, id)
+  }
+
+  @Get(':id/tiktok-cover/file')
+  async tikTokCoverFile(
+    @CurrentUser() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const { filePath, mimeType } = await this.tiktokCovers.filePath(user.userId, id)
+    res.setHeader('Content-Type', mimeType)
+    res.setHeader('Cache-Control', 'private, max-age=300')
+    createReadStream(filePath).pipe(res)
+  }
+
+  @Post(':id/tiktok-cover')
+  @HttpCode(201)
+  @UseInterceptors(tiktokCoverFileInterceptor())
+  uploadTikTokCover(
+    @CurrentUser() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: UploadedTikTokCover | undefined,
+  ) {
+    if (!file) throw new BadRequestException('Cần file ảnh (field image).')
+    return this.tiktokCovers.upload(user.userId, id, file)
+  }
+
+  @Delete(':id/tiktok-cover')
+  removeTikTokCover(
+    @CurrentUser() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeleteTikTokCoverDto,
+  ) {
+    return this.tiktokCovers.remove(user.userId, id, dto)
   }
 
   @Delete(':id')

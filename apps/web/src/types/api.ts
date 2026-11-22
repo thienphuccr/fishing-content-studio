@@ -102,6 +102,15 @@ export interface ScriptPublishInfo {
   tiktokUrl: string | null
 }
 
+export interface ScriptTikTokCover {
+  mimeType: string
+  width: number
+  height: number
+  sizeBytes: number
+  updatedAt: string | null
+  previewUrl: string
+}
+
 export interface Script {
   id: string
   userId: string
@@ -125,6 +134,7 @@ export interface Script {
   videoCount?: number
   linkedVideoId?: string | null
   publishInfo?: ScriptPublishInfo | null
+  tiktokCover?: ScriptTikTokCover | null
 }
 
 export const POST_PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'] as const

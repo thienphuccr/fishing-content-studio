@@ -145,6 +145,12 @@ model Script {
   productionMode    ScriptProductionMode @default(AI_GENERATED)
   sourceFootageId   String?
   sourceFootage     FootageAsset? @relation("ScriptSourceFootage", fields: [sourceFootageId], references: [id], onDelete: SetNull)
+  tiktokCoverStoredName String   @default("")
+  tiktokCoverMimeType   String   @default("")
+  tiktokCoverWidth      Int      @default(0)
+  tiktokCoverHeight     Int      @default(0)
+  tiktokCoverSizeBytes  Int      @default(0)
+  tiktokCoverUpdatedAt  DateTime?
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
   scenes            ScriptScene[]

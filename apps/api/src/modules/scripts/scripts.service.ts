@@ -40,6 +40,7 @@ import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
 import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
 import { attachScriptPublishInfo, normalizeTiktokUrl, parsePublishedAt } from './script-publish'
+import { presentScriptTiktokCover } from './script-tiktok-cover'
 
 const footageEmbed = {
   select: {
@@ -634,12 +635,14 @@ function mapSceneRow<T extends { generatedImage?: Parameters<typeof withImagePre
   }
 }
 
-function mapScriptRow<T extends { scenes?: { generatedImage?: Parameters<typeof withImagePreviewUrl>[0] }[] }>(
-  row: T,
-) {
-  if (!row.scenes) return row
-  return {
-    ...row,
-    scenes: row.scenes.map((scene) => mapSceneRow(scene)),
-  }
+function mapScriptRow<
+  T extends {
+    id: string
+    scenes?: { generatedImage?: Parameters<typeof withImagePreviewUrl>[0] }[]
+  },
+>(row: T) {
+  const withScenes = row.scenes
+    ? { ...row, scenes: row.scenes.map((scene) => mapSceneRow(scene)) }
+    : row
+  return presentScriptTiktokCover(withScenes)
 }

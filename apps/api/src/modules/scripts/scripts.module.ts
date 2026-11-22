@@ -5,10 +5,11 @@ import { LlmModule } from '../llm/llm.module'
 import { VideoJobsModule } from '../video-jobs/video-jobs.module'
 import { ScriptsController } from './scripts.controller'
 import { ScriptsService } from './scripts.service'
+import { ScriptTikTokCoverService } from './script-tiktok-cover.service'
 
 @Module({
   imports: [LlmModule, FootageModule, ImageGenerationModule, VideoJobsModule],
   controllers: [ScriptsController],
-  providers: [ScriptsService],
+  providers: [ScriptsService, ScriptTikTokCoverService],
 })
 export class ScriptsModule {}

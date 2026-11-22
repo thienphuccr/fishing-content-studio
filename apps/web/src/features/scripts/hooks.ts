@@ -11,6 +11,8 @@ import {
   getScript,
   listScripts,
   markScriptPublished,
+  deleteScriptTikTokCover,
+  uploadScriptTikTokCover,
   reorderScenes,
   updateScene,
   updateScript,
@@ -114,6 +116,15 @@ export function useScriptMutations() {
         payload: Parameters<typeof markScriptPublished>[1]
       }) => markScriptPublished(scriptId, payload),
       onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    uploadTikTokCover: useMutation({
+      mutationFn: ({ scriptId, file }: { scriptId: string; file: File }) =>
+        uploadScriptTikTokCover(scriptId, file),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    deleteTikTokCover: useMutation({
+      mutationFn: (scriptId: string) => deleteScriptTikTokCover(scriptId),
+      onSuccess: (_data, scriptId) => invalidate(scriptId),
     }),
   }
 }
