@@ -40,7 +40,9 @@ export function Pagination({
               onClick={() => onPage(item)}
               className={cn(
                 'flex size-8 items-center justify-center rounded-[10px] text-sm font-medium',
-                item === page ? 'bg-accent text-white' : 'text-muted hover:bg-canvas',
+                item === page
+                  ? 'bg-indigo-100 font-semibold text-indigo-800 ring-1 ring-indigo-200'
+                  : 'text-muted hover:bg-slate-100',
               )}
             >
               {item}

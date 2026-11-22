@@ -263,7 +263,7 @@ export function ScriptDetailPage() {
                 Danh sách
               </Button>
             </Link>
-            <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+            <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
               Thêm cảnh
             </Button>
           </div>
@@ -486,7 +486,7 @@ export function ScriptDetailPage() {
           title="Chưa có cảnh"
           description="Thêm cảnh rồi sắp xếp bằng nút lên/xuống hoặc kéo thả."
           action={
-            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
+            <Button variant="soft" onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
               Thêm cảnh
             </Button>
           }

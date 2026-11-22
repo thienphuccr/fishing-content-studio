@@ -135,7 +135,7 @@ export function CalendarPage() {
         title="Lịch đăng"
         description="Xem lịch theo tháng, tuần hoặc danh sách."
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={() => openCreate()}>
+          <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={() => openCreate()}>
             Thêm lịch đăng
           </Button>
         }
@@ -395,7 +395,7 @@ function MonthView({
 }) {
   return (
     <div>
-      <div className="grid grid-cols-7 border-b border-line bg-[#F7F8FC] text-center text-xs font-semibold text-muted">
+      <div className="grid grid-cols-7 border-b border-line bg-canvas text-center text-xs font-semibold text-muted">
         {weekdayLabels().map((label) => (
           <div key={label} className="px-2 py-2">
             {label}
@@ -411,14 +411,14 @@ function MonthView({
               key={date.toISOString()}
               className={cn(
                 'min-h-28 border-r border-b border-line p-2',
-                !inMonth && 'bg-[#F7F8FC] text-muted',
+                !inMonth && 'bg-canvas text-muted',
               )}
             >
               <button
                 type="button"
                 className={cn(
                   'mb-1 flex size-6 items-center justify-center rounded-full text-xs',
-                  sameDay(date, today) && 'bg-accent font-semibold text-white',
+                  sameDay(date, today) && 'bg-indigo-100 font-semibold text-indigo-800 ring-1 ring-indigo-200',
                 )}
                 onClick={() => onCreate(date)}
               >
@@ -429,7 +429,7 @@ function MonthView({
                   <button
                     key={post.id}
                     type="button"
-                    className="block w-full truncate rounded-md bg-[#EEF2FF] px-1.5 py-0.5 text-left text-[11px] font-medium text-accent"
+                    className="block w-full truncate rounded-md bg-indigo-50 px-1.5 py-0.5 text-left text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-100"
                     onClick={() => onEdit(post)}
                   >
                     {POST_PLATFORM_LABEL[post.platform]} · {post.title}
@@ -460,7 +460,7 @@ function WeekView({
   return (
     <div className="grid gap-3 md:grid-cols-7">
       {days.map((date) => (
-        <section key={date.toISOString()} className="rounded-2xl bg-[#F7F8FC] p-3">
+        <section key={date.toISOString()} className="rounded-2xl border border-line bg-canvas p-3">
           <button type="button" className="mb-2 w-full text-left" onClick={() => onCreate(date)}>
             <p className="text-xs font-semibold text-slate-500">{weekdayLabels()[date.getDay() === 0 ? 6 : date.getDay() - 1]}</p>
             <p className="text-sm font-semibold text-ink">{date.getDate()}</p>

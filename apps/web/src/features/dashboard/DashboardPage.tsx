@@ -122,7 +122,7 @@ export function DashboardPage() {
                   : 'Thêm số liệu bài đăng ở trang Phân tích khi có dữ liệu thật.'
               }
               action={
-                <Link to="/analytics" className="text-sm font-medium text-accent hover:text-accent-dark">
+                <Link to="/analytics" className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
                   Mở phân tích
                 </Link>
               }
@@ -140,7 +140,7 @@ export function DashboardPage() {
               title="Chưa có ý tưởng"
               description="Tạo ý tưởng để xem phân bố trạng thái."
               action={
-                <Link to="/ideas" className="text-sm font-medium text-accent hover:text-accent-dark">
+                <Link to="/ideas" className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
                   Mở chủ đề
                 </Link>
               }
@@ -237,7 +237,7 @@ function PostList({
     <ChartCard
       title={title}
       action={
-        <Link to="/calendar" className="text-sm font-medium text-accent hover:text-accent-dark">
+        <Link to="/calendar" className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
           Xem lịch
         </Link>
       }

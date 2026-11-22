@@ -1,7 +1,14 @@
 import { cn } from '@/lib/cn'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import {
+  buttonAiClass,
+  buttonFocusDanger,
+  buttonFocusIndigo,
+  buttonFocusSlate,
+  buttonSoftPrimaryClass,
+} from './button-tokens'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline'
+type Variant = 'primary' | 'soft' | 'ai' | 'secondary' | 'ghost' | 'danger' | 'outline'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
@@ -10,11 +17,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-white shadow-sm hover:bg-accent-dark',
-  secondary: 'bg-ink text-white hover:bg-ink/90',
-  ghost: 'bg-transparent text-muted hover:bg-canvas hover:text-ink',
-  danger: 'bg-danger text-white hover:bg-danger/90',
-  outline: 'border border-line bg-white text-ink hover:bg-canvas',
+  /** Xác nhận modal, submit form — nhấn mạnh vừa phải. */
+  primary:
+    `border border-transparent bg-indigo-700 text-white shadow-sm hover:bg-indigo-800 ${buttonFocusIndigo}`,
+  soft: buttonSoftPrimaryClass,
+  ai: buttonAiClass,
+  secondary:
+    `border border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100 ${buttonFocusSlate}`,
+  ghost: `border border-transparent bg-transparent text-muted hover:bg-slate-100 hover:text-ink ${buttonFocusSlate}`,
+  danger: `border border-transparent bg-red-600 text-white hover:bg-red-700 ${buttonFocusDanger}`,
+  outline:
+    `border border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50 ${buttonFocusSlate}`,
 }
 
 export function Button({
@@ -30,7 +43,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors',
         size === 'sm' ? 'h-9 px-3 text-sm' : 'h-10 px-4 text-sm',
         VARIANTS[variant],
         className,

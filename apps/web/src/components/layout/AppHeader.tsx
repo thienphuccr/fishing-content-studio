@@ -44,7 +44,7 @@ export function AppHeader({ onMenu }: { onMenu: () => void }) {
           aria-haspopup="menu"
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="flex size-9 items-center justify-center rounded-full bg-[#EEF2FF] text-sm font-semibold text-accent">
+          <span className="flex size-9 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700 ring-1 ring-indigo-100">
             {initial}
           </span>
           <div className="hidden min-w-0 text-left sm:block">

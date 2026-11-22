@@ -20,8 +20,8 @@ export function ConfirmDialog({
 }) {
   return (
     <Modal open={open} title={title} onClose={onClose}>
-      <p className={danger ? 'text-sm text-[#DC2626]' : 'text-sm text-muted'}>{message}</p>
-      <div className="mt-5 flex justify-end gap-2 border-t border-[#F1F5F9] pt-4">
+      <p className={danger ? 'text-sm text-red-700' : 'text-sm text-muted'}>{message}</p>
+      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="outline" onClick={onClose}>
           Hủy
         </Button>

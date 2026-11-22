@@ -124,7 +124,7 @@ export function ProductsPage() {
         title="Sản phẩm"
         description="Quản lý sản phẩm và gắn với bài đăng."
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+          <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
             Thêm sản phẩm
           </Button>
         }
@@ -179,7 +179,7 @@ export function ProductsPage() {
           title="Chưa có sản phẩm"
           description="Thêm sản phẩm để gắn vào bài đăng."
           action={
-            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
+            <Button variant="soft" onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
               Thêm sản phẩm
             </Button>
           }
@@ -222,7 +222,7 @@ export function ProductsPage() {
               key: 'category',
               header: 'Danh mục',
               render: (row) => (
-                <span className="inline-flex rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-medium text-accent">
+                <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-100">
                   {PRODUCT_CATEGORY_LABEL[row.category]}
                 </span>
               ),
@@ -237,7 +237,7 @@ export function ProductsPage() {
               key: 'posts',
               header: 'Bài đăng liên kết',
               render: (row) => (
-                <span className="text-sm font-medium text-accent">{row.posts?.length ?? 0} bài</span>
+                <span className="text-sm font-medium text-indigo-700">{row.posts?.length ?? 0} bài</span>
               ),
             },
             {

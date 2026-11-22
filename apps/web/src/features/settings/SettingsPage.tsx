@@ -8,9 +8,9 @@ export function SettingsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Cài đặt" description="Thông tin tài khoản đang đăng nhập. Chưa hỗ trợ chỉnh sửa hồ sơ." />
-      <section className="max-w-2xl rounded-2xl bg-[#F7F8FC] p-6">
+      <section className="ui-surface max-w-2xl p-6">
         <div className="mb-6 flex items-center gap-4">
-          <span className="flex size-14 items-center justify-center rounded-full bg-[#EEF2FF] text-lg font-semibold text-accent">
+          <span className="flex size-14 items-center justify-center rounded-full bg-indigo-50 text-lg font-semibold text-indigo-700 ring-1 ring-indigo-100">
             {initial}
           </span>
           <div>

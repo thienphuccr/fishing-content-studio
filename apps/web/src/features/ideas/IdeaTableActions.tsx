@@ -52,7 +52,7 @@ export function IdeaTableActions({
           title="Tạo kịch bản AI"
           onClick={onGenerate}
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-700" aria-hidden />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden />
           <span className="hidden sm:inline">{generating ? 'Đang tạo...' : 'Tạo kịch bản AI'}</span>
           <span className="sm:hidden">{generating ? '…' : 'Tạo AI'}</span>
         </button>
@@ -64,7 +64,7 @@ export function IdeaTableActions({
           title="Xem kịch bản"
           onClick={onView}
         >
-          <Eye className="h-3.5 w-3.5 shrink-0 text-blue-800" aria-hidden />
+          <Eye className="h-3.5 w-3.5 shrink-0 text-indigo-800" aria-hidden />
           <span className="hidden sm:inline">Xem kịch bản</span>
           <span className="sm:hidden">Xem</span>
         </button>

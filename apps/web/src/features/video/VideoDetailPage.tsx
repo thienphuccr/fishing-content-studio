@@ -173,7 +173,9 @@ export function VideoDetailPage() {
             )}
             {playerError ? <p className="text-sm text-[#DC2626]">{playerError}</p> : null}
             {data.status === 'FAILED' && data.lastError ? (
-              <div className="break-words rounded-[12px] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">{data.lastError}</div>
+              <div className="break-words rounded-[12px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {data.lastError}
+              </div>
             ) : null}
             {processing ? <p className="text-sm text-muted">Trang này tự làm mới khi job còn đang xử lý.</p> : null}
           </CardBody>
@@ -208,7 +210,7 @@ function ButtonRowLink({ label, to, text }: { label: string; to: string; text: s
   return (
     <div className="min-w-0">
       <p className="text-xs font-medium text-muted">{label}</p>
-      <Link to={to} className="mt-1 inline-block truncate text-sm font-medium text-accent hover:underline" title={text}>
+      <Link to={to} className="mt-1 inline-block truncate text-sm font-medium text-indigo-700 hover:text-indigo-800 hover:underline" title={text}>
         {text}
       </Link>
     </div>

@@ -177,7 +177,7 @@ export function ScriptsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="outline"
+              variant="ai"
               icon={<Sparkles className="h-4 w-4" />}
               disabled={mutations.generateDraft.isPending}
               onClick={() => {
@@ -192,7 +192,7 @@ export function ScriptsPage() {
             >
               Tạo kịch bản AI
             </Button>
-            <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+            <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
               Thêm kịch bản
             </Button>
           </div>
@@ -244,7 +244,7 @@ export function ScriptsPage() {
           title="Chưa có kịch bản"
           description="Tạo kịch bản mới để bắt đầu viết cảnh."
           action={
-            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
+            <Button variant="soft" onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
               Thêm kịch bản
             </Button>
           }
@@ -277,7 +277,7 @@ export function ScriptsPage() {
               sortable: true,
               render: (row) => (
                 <span className="inline-flex items-center gap-2 font-medium text-ink">
-                  <FileText className="h-4 w-4 text-accent" />
+                  <FileText className="h-4 w-4 text-indigo-600" />
                   {row.title}
                 </span>
               ),

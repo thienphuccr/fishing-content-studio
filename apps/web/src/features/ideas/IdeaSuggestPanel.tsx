@@ -92,6 +92,7 @@ export function IdeaSuggestPanel() {
           </Select>
         </div>
         <Button
+          variant="ai"
           className="md:col-span-2"
           icon={<Sparkles className="h-4 w-4" />}
           disabled={loading}

@@ -148,7 +148,7 @@ export function AnalyticsPage() {
         title="Phân tích"
         description="KPI và biểu đồ theo toàn bộ bộ lọc, không phụ thuộc trang bảng."
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+          <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
             Thêm số liệu
           </Button>
         }

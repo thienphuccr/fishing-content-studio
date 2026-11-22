@@ -186,7 +186,7 @@ export function VideoPage() {
             <Button variant="outline" icon={<Upload className="h-4 w-4" />} onClick={() => setUploading(true)}>
               Tải clip
             </Button>
-            <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+            <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
               Tạo video
             </Button>
           </div>
@@ -327,7 +327,7 @@ export function VideoPage() {
             title="Chưa có video job"
             description="Chọn clip từ thư viện hoặc tải clip mới. Có lời thoại thì worker tạo giọng đọc rồi dựng video."
             action={
-              <Button variant="secondary" onClick={openCreate}>
+              <Button variant="soft" onClick={openCreate}>
                 Tạo video
               </Button>
             }
@@ -359,7 +359,7 @@ export function VideoPage() {
                   return (
                     <Link
                       to="/ideas"
-                      className="block truncate text-accent hover:underline"
+                      className="block truncate text-indigo-700 hover:text-indigo-800 hover:underline"
                       title={title}
                       onClick={(event) => event.stopPropagation()}
                     >
@@ -378,7 +378,7 @@ export function VideoPage() {
                   return (
                     <Link
                       to={`/scripts/${row.script.id}`}
-                      className="block truncate text-accent hover:underline"
+                      className="block truncate text-indigo-700 hover:text-indigo-800 hover:underline"
                       title={title}
                       onClick={(event) => event.stopPropagation()}
                     >

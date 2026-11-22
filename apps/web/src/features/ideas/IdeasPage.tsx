@@ -55,7 +55,6 @@ import type { IdeaPayload } from './api'
 import { ideaFormSchema, type IdeaFormValues } from './schema'
 import { IdeaSuggestPanel } from './IdeaSuggestPanel'
 import { ideaPublishedScriptLabel, ideaScriptViewPath } from './idea-script-link'
-import { ideaPrimaryCtaClass } from './idea-table-styles'
 import { IdeaTableActions } from './IdeaTableActions'
 import { useIdeaMutations, useIdeas } from './hooks'
 
@@ -207,7 +206,7 @@ export function IdeasPage() {
         title="Chủ đề"
         description="Tạo, tìm kiếm và theo dõi trạng thái ý tưởng nội dung."
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} className={ideaPrimaryCtaClass} onClick={openCreate}>
+          <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
             Thêm ý tưởng
           </Button>
         }
@@ -310,7 +309,7 @@ export function IdeasPage() {
           title="Chưa có ý tưởng"
           description="Tạo ý tưởng đầu tiên hoặc đổi bộ lọc."
           action={
-            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />} className={ideaPrimaryCtaClass}>
+            <Button variant="soft" onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
               Thêm ý tưởng
             </Button>
           }
@@ -344,7 +343,7 @@ export function IdeasPage() {
               key: 'category',
               header: 'Nhóm nội dung',
               render: (row) => (
-                <span className="inline-flex rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-medium text-accent">
+                <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-100">
                   {ideaContentGroupLabel(row)}
                 </span>
               ),
