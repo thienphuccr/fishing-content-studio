@@ -29,4 +29,14 @@ describe('renderScriptVideo subtitle option (5.8.4)', () => {
       expect.any(Object),
     )
   })
+
+  it('sends transition preset when chosen', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'job-3' } })
+    await renderScriptVideo('script-1', { transitionPreset: 'dynamic' })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/scripts/script-1/render-video',
+      { showSubtitles: false, transitionPreset: 'dynamic' },
+      expect.any(Object),
+    )
+  })
 })

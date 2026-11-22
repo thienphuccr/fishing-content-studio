@@ -300,6 +300,14 @@ enum VideoJobRenderKind {
   SCRIPT_IMAGES
 }
 
+enum VideoTransitionPreset {
+  NONE
+  GENTLE
+  DYNAMIC
+  LIGHT_ROTATE
+  RANDOM
+}
+
 model FootageAsset {
   id           String     @id @default(uuid())
   userId       String
@@ -335,6 +343,7 @@ model VideoJob {
   voiceName       String         @default("vi-VN-HoaiMyNeural")
   audioDurationMs Int            @default(0)
   showSubtitles   Boolean        @default(true)
+  transitionPreset VideoTransitionPreset @default(GENTLE)
   lastError       String         @default("")
   attempts        Int            @default(0)
   workerId       String?

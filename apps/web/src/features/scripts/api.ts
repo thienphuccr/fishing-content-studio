@@ -167,10 +167,34 @@ export async function uploadSceneImage(scriptId: string, sceneId: string, file: 
   return data
 }
 
-export async function renderScriptVideo(scriptId: string, options?: { showSubtitles?: boolean }) {
+export type VideoTransitionPresetChoice =
+  | 'none'
+  | 'gentle'
+  | 'dynamic'
+  | 'light_rotate'
+  | 'random'
+
+export const VIDEO_TRANSITION_PRESET_OPTIONS: Array<{
+  value: VideoTransitionPresetChoice
+  label: string
+}> = [
+  { value: 'none', label: 'Không hiệu ứng' },
+  { value: 'gentle', label: 'Nhẹ nhàng (mặc định)' },
+  { value: 'dynamic', label: 'Năng động' },
+  { value: 'light_rotate', label: 'Xoay nhẹ' },
+  { value: 'random', label: 'Ngẫu nhiên' },
+]
+
+export async function renderScriptVideo(
+  scriptId: string,
+  options?: { showSubtitles?: boolean; transitionPreset?: VideoTransitionPresetChoice },
+) {
   const { data } = await apiClient.post<VideoJob>(
     `/scripts/${scriptId}/render-video`,
-    { showSubtitles: options?.showSubtitles === true },
+    {
+      showSubtitles: options?.showSubtitles === true,
+      ...(options?.transitionPreset ? { transitionPreset: options.transitionPreset } : {}),
+    },
     { timeout: 60_000 },
   )
   return data

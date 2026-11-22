@@ -8,6 +8,13 @@ import {
   SCRIPT_IMAGES_FPS,
   buildScriptImagesKenBurnsFilter,
 } from '../../media/vertical-portrait-fit'
+import {
+  buildSceneSegmentVideoFilter,
+  buildXfadeFilterComplex,
+  sceneVideoFileDurationSec,
+  transitionOverlapSec,
+  type VideoTransitionPreset,
+} from '../../media/video-transition-presets'
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_DURATION_SEC = 15
@@ -106,12 +113,47 @@ export class FfmpegRunner {
     durationSec: number
     sceneOrder: number
   }) {
+    await this.renderScriptSceneVideoSegment({
+      imagePath: input.imagePath,
+      outputPath: input.outputPath,
+      contentDurationSec: input.durationSec,
+      sceneIndex: input.sceneOrder - 1,
+      sceneCount: 1,
+      preset: 'gentle',
+      jobSeed: `legacy-${input.sceneOrder}`,
+    })
+  }
+
+  async renderScriptSceneVideoSegment(input: {
+    imagePath: string
+    outputPath: string
+    contentDurationSec: number
+    sceneIndex: number
+    sceneCount: number
+    preset: VideoTransitionPreset
+    jobSeed: string
+  }) {
     await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
     const fps = SCRIPT_IMAGES_FPS
-    const frames = Math.max(1, Math.round(input.durationSec * fps))
+    const fileDuration = sceneVideoFileDurationSec(
+      input.contentDurationSec,
+      input.preset,
+      input.sceneIndex,
+      input.sceneCount,
+    )
+    const frames = Math.max(1, Math.round(fileDuration * fps))
     const seconds = (frames / fps).toFixed(3)
     const { width, height } = await this.probe(input.imagePath)
-    const filter = buildScriptImagesKenBurnsFilter({ width, height, frames, fps })
+    const filter = buildSceneSegmentVideoFilter({
+      preset: input.preset,
+      sceneIndex: input.sceneIndex,
+      sceneCount: input.sceneCount,
+      width,
+      height,
+      frames,
+      fps,
+      jobSeed: input.jobSeed,
+    })
     await this.run(this.ffmpegBin(), [
       '-y',
       '-loop',
@@ -135,6 +177,69 @@ export class FfmpegRunner {
       '+faststart',
       input.outputPath,
     ])
+  }
+
+  async concatScriptSceneVideos(input: {
+    segmentPaths: string[]
+    contentDurationsSec: number[]
+    preset: VideoTransitionPreset
+    jobSeed: string
+    listPath: string
+    outputPath: string
+  }) {
+    const transitionSec = transitionOverlapSec(input.preset)
+    if (
+      input.segmentPaths.length <= 1 ||
+      transitionSec <= 0 ||
+      input.preset === 'none'
+    ) {
+      await this.concatVideoSegments(input.segmentPaths, input.listPath, input.outputPath)
+      return
+    }
+
+    await this.assertXfadeAvailable()
+
+    const filter = buildXfadeFilterComplex(
+      input.segmentPaths.length,
+      input.contentDurationsSec,
+      input.preset,
+      transitionSec,
+      input.jobSeed,
+    )
+    if (!filter) {
+      await this.concatVideoSegments(input.segmentPaths, input.listPath, input.outputPath)
+      return
+    }
+
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const args = ['-y']
+    for (const segment of input.segmentPaths) args.push('-i', segment)
+    args.push(
+      '-filter_complex',
+      filter,
+      '-map',
+      '[vout]',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-pix_fmt',
+      'yuv420p',
+      '-r',
+      '30',
+      '-movflags',
+      '+faststart',
+      '-an',
+      input.outputPath,
+    )
+    await this.run(this.ffmpegBin(), args)
+  }
+
+  private async assertXfadeAvailable() {
+    const filters = await this.runCapture(this.ffmpegBin(), ['-hide_banner', '-filters'], 15_000).catch(() => '')
+    if (!/\bxfade\b/.test(filters)) {
+      throw new Error('FFmpeg thiếu bộ lọc xfade. Không ghép chuyển cảnh được — chọn Không hiệu ứng hoặc nâng cấp FFmpeg.')
+    }
   }
 
   async renderSceneAudioSegment(input: {

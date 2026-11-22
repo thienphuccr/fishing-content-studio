@@ -8,7 +8,11 @@ import { Clapperboard, Download, ExternalLink } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { renderScriptVideo } from './api'
+import {
+  VIDEO_TRANSITION_PRESET_OPTIONS,
+  renderScriptVideo,
+  type VideoTransitionPresetChoice,
+} from './api'
 
 type Props = {
   scriptId: string
@@ -23,6 +27,7 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [showSubtitles, setShowSubtitles] = useState(false)
+  const [transitionPreset, setTransitionPreset] = useState<VideoTransitionPresetChoice>('gentle')
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const jobQuery = useVideoJob(activeJobId ?? undefined)
   const job = jobQuery.data
@@ -82,7 +87,7 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
     }
     setBusy(true)
     try {
-      const created = await renderScriptVideo(scriptId, { showSubtitles })
+      const created = await renderScriptVideo(scriptId, { showSubtitles, transitionPreset })
       onJobId(created.id)
       onSuccess('Đã tạo job render ảnh (Fake). Worker sẽ xử lý — không báo xong trước khi FFmpeg hoàn tất.')
       void jobQuery.refetch()
@@ -126,8 +131,23 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
         />
         Hiển thị phụ đề
       </label>
+      <label className="mt-2 flex flex-wrap items-center gap-2 text-ink">
+        <span className="text-muted">Hiệu ứng video</span>
+        <select
+          className="min-w-[12rem] rounded-md border border-line bg-canvas px-2 py-1 text-sm text-ink"
+          value={transitionPreset}
+          disabled={Boolean(processing) || busy}
+          onChange={(event) => setTransitionPreset(event.target.value as VideoTransitionPresetChoice)}
+        >
+          {VIDEO_TRANSITION_PRESET_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <p className="mt-1 text-muted">
-        Ken Burns + TTS giọng nữ vi-VN. Có thể bỏ burn phụ đề ASS vào video; giọng đọc vẫn giữ nguyên.
+        Một preset cho toàn bộ video (mặc định Nhẹ nhàng). TTS giọng nữ vi-VN; thời lượng giữ theo từng cảnh.
       </p>
       {!readiness.ok ? <p className="mt-2 text-amber-800">{readiness.reason}</p> : null}
       {readiness.ok && readiness.silentSceneOrders?.length ? (

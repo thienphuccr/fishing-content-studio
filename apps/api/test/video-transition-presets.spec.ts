@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildXfadeFilterComplex,
+  normalizeVideoTransitionPreset,
+  sceneVideoFileDurationSec,
+  transitionOverlapSec,
+  xfadeOffsetSec,
+} from '../src/media/video-transition-presets'
+
+describe('video transition presets', () => {
+  it('defaults to gentle', () => {
+    expect(normalizeVideoTransitionPreset()).toBe('gentle')
+    expect(normalizeVideoTransitionPreset('')).toBe('gentle')
+    expect(normalizeVideoTransitionPreset('soft')).toBe('gentle')
+  })
+
+  it('pads scene video so xfade keeps total duration', () => {
+    const d0 = 3
+    const d1 = 4
+    const d2 = 2
+    const preset = 'gentle'
+    const t = transitionOverlapSec(preset)
+    const f0 = sceneVideoFileDurationSec(d0, preset, 0, 3)
+    const f1 = sceneVideoFileDurationSec(d1, preset, 1, 3)
+    const f2 = sceneVideoFileDurationSec(d2, preset, 2, 3)
+    expect(f0).toBeCloseTo(d0 + t)
+    expect(f1).toBeCloseTo(d1 + t)
+    expect(f2).toBeCloseTo(d2)
+
+    const after0 = f0 + f1 - t
+    const outDur = after0 + f2 - t
+    expect(outDur).toBeCloseTo(d0 + d1 + d2)
+  })
+
+  it('single scene has no transition padding', () => {
+    expect(sceneVideoFileDurationSec(5, 'gentle', 0, 1)).toBe(5)
+    expect(transitionOverlapSec('none')).toBe(0)
+  })
+
+  it('builds xfade chain with increasing offsets', () => {
+    const durations = [3, 4, 2]
+    const t = transitionOverlapSec('gentle')
+    const graph = buildXfadeFilterComplex(durations.length, durations, 'gentle', t, 'job-1')
+    expect(graph).toContain('xfade=transition=fade')
+    expect(graph).toContain(`offset=${xfadeOffsetSec(0, durations).toFixed(3)}`)
+    expect(graph).toContain(`offset=${xfadeOffsetSec(1, durations).toFixed(3)}`)
+  })
+
+  it('random preset avoids repeating the same xfade name back-to-back when possible', () => {
+    const graph = buildXfadeFilterComplex(4, [2, 2, 2, 2], 'random', 0.38, 'seed-xyz')
+    const names = [...graph.matchAll(/transition=(\w+)/g)].map((m) => m[1])
+    for (let i = 1; i < names.length; i++) {
+      if (names[i] === names[i - 1]) {
+        expect(names.length).toBeLessThan(3)
+      }
+    }
+  })
+})

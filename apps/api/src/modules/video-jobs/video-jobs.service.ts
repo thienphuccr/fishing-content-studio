@@ -26,6 +26,7 @@ import { paceEdgeAfterSceneTts } from '../tts/tts-pacing'
 import { withTtsRetry } from '../tts/tts-retry'
 import { ASS_MARGIN_V_WITH_SCENE_OVERLAY, buildAssDocument, buildCues } from './ass-subtitles'
 import { FfmpegRunner, MAX_NARRATION_DURATION_SEC } from './ffmpeg.runner'
+import { videoTransitionPresetFromDb, videoTransitionPresetToDb } from './video-transition-preset.db'
 import { VIDEO_JOB_SORT_FIELDS, QueryVideoJobDto } from './dto/query-video-job.dto'
 import {
   assertInsideStorage,
@@ -90,7 +91,12 @@ export class VideoJobsService {
       }),
       this.prisma.videoJob.count({ where }),
     ])
-    return paginated(data, total, page, limit)
+    return paginated(
+      data.map((row) => this.mapVideoJobRow(row)),
+      total,
+      page,
+      limit,
+    )
   }
 
   async get(userId: string, id: string) {
@@ -100,7 +106,12 @@ export class VideoJobsService {
     })
     if (!row) throw new NotFoundException('Không tìm thấy video job.')
     const scriptRenderMeta = await this.readScriptRenderMeta(row)
-    return scriptRenderMeta ? { ...row, scriptRenderMeta } : row
+    const base = this.mapVideoJobRow(row)
+    return scriptRenderMeta ? { ...base, scriptRenderMeta } : base
+  }
+
+  private mapVideoJobRow(row: Prisma.VideoJobGetPayload<{ include: typeof jobInclude }>) {
+    return { ...row, transitionPreset: videoTransitionPresetFromDb(row.transitionPreset) }
   }
 
   private async readScriptRenderMeta(job: { userId: string; id: string; renderKind: VideoJobRenderKind }) {
@@ -120,7 +131,11 @@ export class VideoJobsService {
     }
   }
 
-  async createFromScript(userId: string, scriptId: string, options?: { showSubtitles?: boolean }) {
+  async createFromScript(
+    userId: string,
+    scriptId: string,
+    options?: { showSubtitles?: boolean; transitionPreset?: string | null },
+  ) {
     const script = await this.prisma.script.findFirst({
       where: { id: scriptId, userId },
       include: {
@@ -159,8 +174,9 @@ export class VideoJobsService {
     })
 
     const showSubtitles = options?.showSubtitles === true
+    const transitionPreset = videoTransitionPresetToDb(options?.transitionPreset)
 
-    return this.prisma.videoJob.create({
+    const created = await this.prisma.videoJob.create({
       data: {
         userId,
         scriptId,
@@ -170,10 +186,12 @@ export class VideoJobsService {
         narration: '',
         voiceName: DEFAULT_TTS_VOICE,
         showSubtitles,
+        transitionPreset,
         status: VideoJobStatus.QUEUED,
       },
       include: jobInclude,
     })
+    return this.mapVideoJobRow(created)
   }
 
   async create(
@@ -551,7 +569,13 @@ export class VideoJobsService {
       }
       await ensureDir(workDir)
 
-      for (const scene of scenes) {
+      const preset = videoTransitionPresetFromDb(job.transitionPreset)
+      const contentDurations = timing.scenes
+        .sort((a, b) => a.sceneOrder - b.sceneOrder)
+        .map((row) => row.durationSec)
+
+      for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex++) {
+        const scene = scenes[sceneIndex]!
         const entry = timing.scenes.find((row) => row.sceneOrder === scene.sceneOrder)
         if (!entry) throw new Error(`Thiếu timing cảnh ${scene.sceneOrder}.`)
         const image = scene.generatedImage!
@@ -564,11 +588,14 @@ export class VideoJobsService {
         assertInsideStorage(segmentPath)
         assertInsideStorage(audioPath)
 
-        await this.ffmpeg.renderKenBurnsImageSegment({
+        await this.ffmpeg.renderScriptSceneVideoSegment({
           imagePath,
           outputPath: segmentPath,
-          durationSec: entry.durationSec,
-          sceneOrder: scene.sceneOrder,
+          contentDurationSec: entry.durationSec,
+          sceneIndex,
+          sceneCount: scenes.length,
+          preset,
+          jobSeed: job.id,
         })
         videoSegments.push(segmentPath)
         tempPaths.push(segmentPath)
@@ -589,7 +616,14 @@ export class VideoJobsService {
         tempPaths.push(audioPath)
       }
 
-      await this.ffmpeg.concatVideoSegments(videoSegments, videoList, concatVideo)
+      await this.ffmpeg.concatScriptSceneVideos({
+        segmentPaths: videoSegments,
+        contentDurationsSec: contentDurations,
+        preset,
+        jobSeed: job.id,
+        listPath: videoList,
+        outputPath: concatVideo,
+      })
       await this.ffmpeg.concatAudioWav(audioSegments, audioList, voiceFull)
       await this.ffmpeg.muxScriptImagesNarrationMp4({
         videoPath: concatVideo,

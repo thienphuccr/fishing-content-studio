@@ -56,7 +56,10 @@ export class ScriptsController {
     @Body() dto: RenderScriptVideoDto,
   ) {
     const showSubtitles = dto.showSubtitles === true
-    return this.videoJobs.createFromScript(user.userId, id, { showSubtitles })
+    return this.videoJobs.createFromScript(user.userId, id, {
+      showSubtitles,
+      transitionPreset: dto.transitionPreset,
+    })
   }
 
   @Get(':scriptId/generated-images')

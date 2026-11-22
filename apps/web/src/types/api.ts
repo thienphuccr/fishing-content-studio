@@ -255,6 +255,7 @@ export interface VideoJob {
   voiceName: string
   audioDurationMs: number
   showSubtitles: boolean
+  transitionPreset?: 'none' | 'gentle' | 'dynamic' | 'light_rotate' | 'random'
   lastError: string
   attempts: number
   workerId: string | null
