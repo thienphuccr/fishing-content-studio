@@ -103,6 +103,40 @@ describe('gentle preset FFmpeg smoke', () => {
     await extractRawFrame(runner, out, 2.1, inJoin)
     expect(hashFile(await readFile(beforeJoin))).not.toBe(hashFile(await readFile(inJoin)))
   })
+
+  it('concatenates three gentle scenes without xfade EINVAL', async ({ skip }) => {
+    if (!hasFfmpeg) skip()
+    const durations = [1.5, 2, 1.5]
+    const segments: string[] = []
+    for (let i = 0; i < 3; i++) {
+      const img = path.join(tmpDir, `s${i}.png`)
+      await writeFile(img, createFakePng(PORTRAIT_W, PORTRAIT_H, `three-${i}`))
+      const seg = path.join(tmpDir, `seg-${i}.mp4`)
+      await runner.renderScriptSceneVideoSegment({
+        imagePath: img,
+        outputPath: seg,
+        contentDurationSec: durations[i]!,
+        sceneIndex: i,
+        sceneCount: 3,
+        preset: 'gentle',
+        jobSeed: 'three-scenes',
+      })
+      segments.push(seg)
+    }
+    const out = path.join(tmpDir, 'three.mp4')
+    await runner.concatScriptSceneVideos({
+      segmentPaths: segments,
+      contentDurationsSec: durations,
+      preset: 'gentle',
+      jobSeed: 'three-scenes',
+      listPath: path.join(tmpDir, 'list.txt'),
+      outputPath: out,
+    })
+    const probe = await runner.probe(out)
+    const totalMs = durations.reduce((s, d) => s + d, 0) * 1000
+    expect(probe.durationMs).toBeGreaterThan(totalMs * 0.85)
+    expect(probe.durationMs).toBeLessThan(totalMs * 1.05)
+  })
 })
 
 function hashFile(bytes: Buffer) {

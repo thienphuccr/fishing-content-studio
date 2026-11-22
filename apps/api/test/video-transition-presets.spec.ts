@@ -64,8 +64,11 @@ describe('video transition presets', () => {
     const t = transitionOverlapSec('gentle')
     const graph = buildXfadeFilterComplex(durations.length, durations, 'gentle', t, 'job-1')
     expect(graph).toContain('xfade=transition=fade')
-    expect(graph).toContain(`offset=${xfadeOffsetSec(0, durations).toFixed(3)}`)
-    expect(graph).toContain(`offset=${xfadeOffsetSec(1, durations).toFixed(3)}`)
+    expect(graph).toContain(`offset=${xfadeOffsetSec(0, durations, t).toFixed(3)}`)
+    expect(graph).toContain(`offset=${xfadeOffsetSec(1, durations, t).toFixed(3)}`)
+    const accumulated12 = durations[0]! + durations[1]!
+    expect(xfadeOffsetSec(1, durations, t)).toBeLessThan(accumulated12)
+    expect(xfadeOffsetSec(1, durations, t)).toBeCloseTo(accumulated12 - t)
   })
 
   it('random preset avoids repeating the same xfade name back-to-back when possible', () => {

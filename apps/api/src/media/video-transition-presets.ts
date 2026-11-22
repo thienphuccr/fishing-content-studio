@@ -66,9 +66,20 @@ export function sceneVideoFileDurationSec(
   return Math.max(0.2, contentDurationSec + lead + trail)
 }
 
-/** Start crossfade at end of scene content (trail handles overlap). */
-export function xfadeOffsetSec(joinIndex: number, contentDurationsSec: number[]): number {
-  return contentDurationsSec.slice(0, joinIndex + 1).reduce((sum, value) => sum + value, 0)
+/**
+ * xfade offset phải &lt; duration stream trái. Join 0: bắt đầu ở cuối nội dung cảnh đầu (d0).
+ * Join sau: bắt đầu t giây trước cuối video đã ghép (tránh offset = duration → FFmpeg -22).
+ */
+export function xfadeOffsetSec(
+  joinIndex: number,
+  contentDurationsSec: number[],
+  transitionSec: number,
+): number {
+  const through = contentDurationsSec.slice(0, joinIndex + 1).reduce((sum, value) => sum + value, 0)
+  if (joinIndex === 0) {
+    return Math.max(0.05, contentDurationsSec[0] ?? through)
+  }
+  return Math.max(0.05, through - transitionSec)
 }
 
 const RANDOM_XFADE_POOL = ['fade', 'slideleft', 'slideright', 'wipeleft'] as const
@@ -122,7 +133,7 @@ export function buildXfadeFilterComplex(
     const out = join === inputCount - 2 ? 'vout' : `vx${join}`
     const name = resolveXfadeTransition(preset, join, jobSeed, prevTransition)
     prevTransition = name
-    const offset = xfadeOffsetSec(join, contentDurationsSec).toFixed(3)
+    const offset = xfadeOffsetSec(join, contentDurationsSec, transitionSec).toFixed(3)
     const dur = transitionSec.toFixed(3)
     parts.push(`[${last}][${next}]xfade=transition=${name}:duration=${dur}:offset=${offset}[${out}]`)
     last = out
