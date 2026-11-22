@@ -66,6 +66,7 @@ export type ScriptSceneFootage = Pick<
 
 export interface SceneGeneratedImage {
   id: string
+  sceneId?: string | null
   prompt: string
   mimeType: string
   width: number

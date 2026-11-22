@@ -245,11 +245,19 @@ export class ScriptsService {
   async listGeneratedImages(userId: string, scriptId: string) {
     await this.get(userId, scriptId)
     const rows = await this.prisma.generatedImageAsset.findMany({
-      where: { userId, scriptId },
-      orderBy: [{ variant: 'desc' }, { createdAt: 'desc' }],
+      where: { userId, scriptId, sceneId: null },
+      orderBy: [{ createdAt: 'desc' }],
       select: generatedImageEmbed.select,
     })
     return rows.map((row) => withImagePreviewUrl(row))
+  }
+
+  async listSceneGeneratedImages(userId: string, scriptId: string, sceneId: string) {
+    return this.generatedImages.listForScene(userId, scriptId, sceneId)
+  }
+
+  async deleteSceneGeneratedImage(userId: string, scriptId: string, sceneId: string, imageId: string) {
+    return this.generatedImages.deleteFromScene(userId, scriptId, sceneId, imageId)
   }
 
   async addScene(userId: string, scriptId: string, dto: CreateScriptSceneDto) {
@@ -298,14 +306,9 @@ export class ScriptsService {
       if (generatedImageAssetId === null) {
         data.generatedImage = { disconnect: true }
       } else {
-        const asset = await this.prisma.generatedImageAsset.findFirst({
-          where: { id: generatedImageAssetId, userId, scriptId },
-        })
-        if (!asset) {
-          throw new BadRequestException('Ảnh không thuộc kịch bản hoặc không tồn tại.')
-        }
+        await this.generatedImages.assertAssetSelectableByScene(userId, scriptId, sceneId, generatedImageAssetId)
         try {
-          await fs.access(generatedImageFile(userId, asset.id, asset.storedName))
+          await fs.access(generatedImageFile(userId, generatedImageAssetId, 'image.png'))
         } catch {
           throw new BadRequestException('File ảnh đã chọn không còn trên đĩa.')
         }

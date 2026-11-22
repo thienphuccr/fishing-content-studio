@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Inject,
@@ -32,12 +33,18 @@ import type { UploadedSceneImage } from './scene-image-upload'
 import { assertSceneHasImageFields, buildSceneImagePrompt } from './scene-image-prompt'
 import { buildSceneTextOverlayCopy } from './scene-image-text-content'
 import { applySceneTextOverlayToPng } from './scene-image-text-overlay'
+import {
+  assertCanDeleteSceneImage,
+  assertImageBelongsToScene,
+  assertImageFound,
+} from './scene-image-access'
 
 const STORED_NAME = 'image.png'
 
 export const generatedImageEmbed = {
   select: {
     id: true,
+    sceneId: true,
     prompt: true,
     mimeType: true,
     width: true,
@@ -73,6 +80,74 @@ export class GeneratedImageService {
     @Inject(IMAGE_ADAPTER) private readonly imageAdapter: ImageGenerationAdapter,
   ) {}
 
+  async listForScene(userId: string, scriptId: string, sceneId: string) {
+    const scene = await this.prisma.scriptScene.findFirst({
+      where: { id: sceneId, scriptId, script: { userId } },
+    })
+    if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
+
+  const rows = await this.prisma.generatedImageAsset.findMany({
+      where: {
+        userId,
+        scriptId,
+        OR: [{ sceneId }, ...(scene.generatedImageAssetId ? [{ id: scene.generatedImageAssetId, sceneId: null }] : [])],
+      },
+      orderBy: [{ variant: 'desc' }, { createdAt: 'desc' }],
+      select: generatedImageEmbed.select,
+    })
+    return rows.map((row) => withImagePreviewUrl(row))
+  }
+
+  async deleteFromScene(userId: string, scriptId: string, sceneId: string, imageId: string) {
+    const scene = await this.prisma.scriptScene.findFirst({
+      where: { id: sceneId, scriptId, script: { userId } },
+    })
+    if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
+
+    const asset = assertImageFound(
+      await this.prisma.generatedImageAsset.findFirst({ where: { id: imageId, userId, scriptId } }),
+    )
+    assertImageBelongsToScene(asset, scene)
+
+    const otherRefs = await this.prisma.scriptScene.count({
+      where: { generatedImageAssetId: imageId, NOT: { id: sceneId } },
+    })
+    assertCanDeleteSceneImage(asset, scene, otherRefs)
+
+    const filePath = generatedImageFile(userId, asset.id, asset.storedName)
+    assertInsideStorage(filePath)
+    try {
+      await fs.unlink(filePath)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Không xóa được file ảnh.'
+      throw new InternalServerErrorException(`Xóa file ảnh thất bại: ${message}`)
+    }
+
+    try {
+      await this.prisma.generatedImageAsset.delete({ where: { id: asset.id } })
+    } catch (error) {
+      this.logger.error(`delete scene image row failed after unlink: ${imageId}`, error)
+      throw new InternalServerErrorException('Đã xóa file nhưng không đồng bộ được metadata — liên hệ hỗ trợ.')
+    }
+    return { ok: true as const }
+  }
+
+  async assertAssetSelectableByScene(userId: string, scriptId: string, sceneId: string, assetId: string) {
+    const scene = await this.prisma.scriptScene.findFirst({ where: { id: sceneId, scriptId, script: { userId } } })
+    if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
+    const asset = assertImageFound(
+      await this.prisma.generatedImageAsset.findFirst({ where: { id: assetId, userId, scriptId } }),
+    )
+    assertImageBelongsToScene(asset, scene)
+    if (asset.sceneId && asset.sceneId !== sceneId) {
+      throw new ConflictException('Ảnh không thuộc cảnh này.')
+    }
+    if (!asset.sceneId && scene.generatedImageAssetId !== assetId) {
+      throw new ConflictException('Ảnh legacy chưa gán cảnh — không chọn được.')
+    }
+    return asset
+  }
+
   async filePath(userId: string, id: string) {
     const row = await this.prisma.generatedImageAsset.findFirst({ where: { id, userId } })
     if (!row) throw new NotFoundException('Không tìm thấy ảnh.')
@@ -93,10 +168,9 @@ export class GeneratedImageService {
     })
     if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
 
-    await this.assertImageQuota(userId, scriptId, scene)
+    await this.assertImageQuota(userId, scriptId, sceneId)
 
-    const variant = (scene.generatedImage?.variant ?? -1) + 1
-    const previousId = scene.generatedImageAssetId
+    const variant = await this.nextVariantForScene(sceneId)
     const assetId = randomUUID()
     await ensureDir(generatedImageDir(userId, assetId))
     const filePath = generatedImageFile(userId, assetId, STORED_NAME)
@@ -128,6 +202,7 @@ export class GeneratedImageService {
             id: assetId,
             userId,
             scriptId,
+            sceneId,
             prompt,
             storedName: STORED_NAME,
             mimeType: 'image/png',
@@ -143,9 +218,6 @@ export class GeneratedImageService {
         })
         return created
       })
-      if (previousId && previousId !== row.id) {
-        await this.cleanupIfOrphan(userId, previousId)
-      }
       return row
     } catch (error) {
       await this.safeUnlink(filePath)
@@ -171,7 +243,7 @@ export class GeneratedImageService {
     const fieldCheck = assertSceneHasImageFields(fields)
     if (!fieldCheck.ok) throw new BadRequestException(fieldCheck.message)
 
-    await this.assertImageQuota(userId, scriptId, scene)
+    await this.assertImageQuota(userId, scriptId, sceneId)
 
     let prompt: string
     try {
@@ -187,8 +259,7 @@ export class GeneratedImageService {
       throw new BadRequestException(message)
     }
 
-    const variant = (scene.generatedImage?.variant ?? -1) + 1
-    const previousId = scene.generatedImageAssetId
+    const variant = await this.nextVariantForScene(sceneId)
 
     const assetId = randomUUID()
     await ensureDir(generatedImageDir(userId, assetId))
@@ -239,6 +310,7 @@ export class GeneratedImageService {
             id: assetId,
             userId,
             scriptId,
+            sceneId,
             prompt,
             storedName: STORED_NAME,
             mimeType: output.mimeType,
@@ -255,10 +327,6 @@ export class GeneratedImageService {
         return created
       })
 
-      if (previousId && previousId !== row.id) {
-        await this.cleanupIfOrphan(userId, previousId)
-      }
-
       return row
     } catch (error) {
       await this.safeUnlink(filePath)
@@ -267,16 +335,12 @@ export class GeneratedImageService {
     }
   }
 
-  private async cleanupIfOrphan(userId: string, imageId: string) {
-    const refs = await this.prisma.scriptScene.count({ where: { generatedImageAssetId: imageId } })
-    if (refs > 0) return
-
-    const row = await this.prisma.generatedImageAsset.findFirst({ where: { id: imageId, userId } })
-    if (!row) return
-
-    const filePath = generatedImageFile(userId, row.id, row.storedName)
-    await this.safeUnlink(filePath)
-    await this.prisma.generatedImageAsset.delete({ where: { id: row.id } }).catch(() => {})
+  private async nextVariantForScene(sceneId: string) {
+    const agg = await this.prisma.generatedImageAsset.aggregate({
+      where: { sceneId },
+      _max: { variant: true },
+    })
+    return (agg._max.variant ?? -1) + 1
   }
 
   private async safeUnlink(filePath: string) {
@@ -287,11 +351,11 @@ export class GeneratedImageService {
     }
   }
 
-  private async assertImageQuota(userId: string, scriptId: string, scene: { generatedImage: { variant: number } | null }) {
-    const priorVariant = scene.generatedImage?.variant ?? -1
-    if (priorVariant >= IMAGE_MAX_GENERATIONS_PER_SCENE - 1) {
+  private async assertImageQuota(userId: string, scriptId: string, sceneId: string) {
+    const count = await this.prisma.generatedImageAsset.count({ where: { sceneId } })
+    if (count >= IMAGE_MAX_GENERATIONS_PER_SCENE) {
       throw new HttpException(
-        `Đã đạt tối đa ${IMAGE_MAX_GENERATIONS_PER_SCENE} ảnh cho cảnh này. Không tạo thêm.`,
+        `Đã đạt tối đa ${IMAGE_MAX_GENERATIONS_PER_SCENE} ảnh cho cảnh này. Hãy xóa ảnh dư trước khi tạo thêm.`,
         HttpStatus.TOO_MANY_REQUESTS,
       )
     }

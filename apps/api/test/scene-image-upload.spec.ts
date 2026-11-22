@@ -126,6 +126,7 @@ describe('Scene image upload & pick asset (5.6.1)', () => {
         id: extraId,
         userId: userIdA,
         scriptId: script.id,
+        sceneId,
         storedName: 'image.png',
         width: 1080,
         height: 1920,
@@ -135,7 +136,7 @@ describe('Scene image upload & pick asset (5.6.1)', () => {
       },
     })
 
-    const list = await json('GET', `/scripts/${script.id}/generated-images`, tokenA)
+    const list = await json('GET', `/scripts/${script.id}/scenes/${sceneId}/generated-images`, tokenA)
     expect(list.length).toBeGreaterThanOrEqual(2)
 
     const patched = await json('PATCH', `/scripts/${script.id}/scenes/${sceneId}`, tokenA, {
@@ -176,7 +177,7 @@ describe('Scene image upload & pick asset (5.6.1)', () => {
     const pick = await raw('PATCH', `/scripts/${otherScript.id}/scenes/${otherSceneId}`, tokenB, {
       generatedImageAssetId: asset.id,
     })
-    expect(pick.status).toBe(400)
+    expect(pick.status).toBe(404)
   })
 
   it('rejects pick when storage file missing', async () => {
@@ -185,6 +186,7 @@ describe('Scene image upload & pick asset (5.6.1)', () => {
       data: {
         userId: userIdA,
         scriptId: script.id,
+        sceneId,
         storedName: 'image.png',
         width: 1080,
         height: 1920,

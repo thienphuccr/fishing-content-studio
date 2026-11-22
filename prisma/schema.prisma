@@ -169,7 +169,8 @@ model ScriptScene {
   footageAssetId         String?
   footage                FootageAsset? @relation(fields: [footageAssetId], references: [id], onDelete: SetNull)
   generatedImageAssetId  String?
-  generatedImage         GeneratedImageAsset? @relation(fields: [generatedImageAssetId], references: [id], onDelete: SetNull)
+  generatedImage         GeneratedImageAsset? @relation("ScriptSceneSelectedImage", fields: [generatedImageAssetId], references: [id], onDelete: SetNull)
+  generatedImageHistory    GeneratedImageAsset[] @relation("GeneratedImageScene")
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
@@ -184,6 +185,8 @@ model GeneratedImageAsset {
   userId          String
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   scriptId        String?
+  sceneId         String?
+  scene           ScriptScene? @relation("GeneratedImageScene", fields: [sceneId], references: [id], onDelete: SetNull)
   prompt          String   @default("")
   storedName      String
   mimeType        String   @default("image/png")
@@ -193,11 +196,13 @@ model GeneratedImageAsset {
   variant         Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
-  selectedScenes  ScriptScene[]
+  selectedScenes  ScriptScene[] @relation("ScriptSceneSelectedImage")
 
   @@index([userId])
   @@index([userId, createdAt])
   @@index([scriptId])
+  @@index([sceneId])
+  @@index([userId, sceneId])
 }
 
 model ContentPost {

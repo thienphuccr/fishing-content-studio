@@ -117,6 +117,25 @@ export class ScriptsController {
     return this.scripts.addScene(user.userId, scriptId, dto)
   }
 
+  @Get(':scriptId/scenes/:sceneId/generated-images')
+  listSceneGeneratedImages(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+  ) {
+    return this.scripts.listSceneGeneratedImages(user.userId, scriptId, sceneId)
+  }
+
+  @Delete(':scriptId/scenes/:sceneId/generated-images/:imageId')
+  removeSceneGeneratedImage(
+    @CurrentUser() user: AuthPayload,
+    @Param('scriptId', ParseUUIDPipe) scriptId: string,
+    @Param('sceneId', ParseUUIDPipe) sceneId: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+  ) {
+    return this.scripts.deleteSceneGeneratedImage(user.userId, scriptId, sceneId, imageId)
+  }
+
   @Get(':scriptId/scenes/:sceneId')
   getScene(
     @CurrentUser() user: AuthPayload,

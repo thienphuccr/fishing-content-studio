@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
-import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/Field'
+import { FieldError, Input, Label, Textarea } from '@/components/ui/Field'
 import { FormDialog } from '@/components/ui/FormDialog'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -26,13 +26,13 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { listScriptGeneratedImages } from './api'
 import { useForm } from 'react-hook-form'
 import { Link, useParams } from 'react-router-dom'
 import { SceneFootageDialog } from './SceneFootageDialog'
 import { SceneGeneratedImagePreview } from './SceneGeneratedImagePreview'
+import { SceneImageGallery } from './SceneImageGallery'
 import { ScriptRenderPanel } from './ScriptRenderPanel'
 import { ScriptVideoHistory } from './ScriptVideoHistory'
 import { useScript, useScriptMutations } from './hooks'
@@ -54,11 +54,11 @@ export function ScriptDetailPage() {
     resolver: zodResolver(sceneFormSchema),
     defaultValues: emptyScene(),
   })
-  const scriptImages = useQuery({
-    queryKey: ['script-generated-images', id],
-    queryFn: () => listScriptGeneratedImages(id!),
-    enabled: Boolean(id),
-  })
+  const queryClient = useQueryClient()
+  const invalidateSceneGallery = (sceneId: string) => {
+    if (!id) return
+    void queryClient.invalidateQueries({ queryKey: ['scene-generated-images', id, sceneId] })
+  }
 
   if (!id) return <ErrorState message="Thiếu mã kịch bản" />
   if (isLoading) return <LoadingState />
@@ -119,6 +119,7 @@ export function ScriptDetailPage() {
     try {
       await mutations.generateSceneImage.mutateAsync({ scriptId: id, sceneId: scene.id })
       toast.success(scene.generatedImage ? 'Đã tạo lại ảnh' : 'Đã tạo ảnh')
+      invalidateSceneGallery(scene.id)
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Không tạo được ảnh')
     } finally {
@@ -131,6 +132,7 @@ export function ScriptDetailPage() {
     try {
       await mutations.uploadSceneImage.mutateAsync({ scriptId: id, sceneId: scene.id, file })
       toast.success('Đã thay ảnh từ file upload')
+      invalidateSceneGallery(scene.id)
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Không upload được ảnh')
     } finally {
@@ -139,7 +141,7 @@ export function ScriptDetailPage() {
   }
 
   const pickStoredImage = async (scene: ScriptScene, assetId: string) => {
-    if (!assetId || assetId === scene.generatedImageAssetId) return
+    if (!id || assetId === scene.generatedImageAssetId) return
     setImageBusyId(scene.id)
     try {
       await mutations.patchScene.mutateAsync({
@@ -147,7 +149,8 @@ export function ScriptDetailPage() {
         sceneId: scene.id,
         payload: { generatedImageAssetId: assetId },
       })
-      toast.success('Đã chọn ảnh đã lưu')
+      toast.success('Đã chọn ảnh để render')
+      invalidateSceneGallery(scene.id)
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Không chọn được ảnh')
     } finally {
@@ -366,23 +369,19 @@ export function ScriptDetailPage() {
                         </label>
                       </Button>
                     </div>
-                    {(scriptImages.data?.length ?? 0) > 1 ? (
-                      <div className="mt-2">
-                        <p className="text-xs text-muted">Ảnh đã lưu trong kịch bản</p>
-                        <Select
-                          className="mt-1 text-xs"
-                          value={scene.generatedImageAssetId ?? ''}
-                          disabled={imageBusyId === scene.id || mutations.patchScene.isPending}
-                          onChange={(event) => void pickStoredImage(scene, event.target.value)}
-                        >
-                          <option value="">— Chọn ảnh cũ —</option>
-                          {scriptImages.data?.map((img) => (
-                            <option key={img.id} value={img.id}>
-                              v{img.variant + 1} · {img.provider} · {img.width}×{img.height}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
+                    {id ? (
+                      <SceneImageGallery
+                        scriptId={id}
+                        sceneId={scene.id}
+                        sceneOrder={scene.sceneOrder}
+                        selectedImageId={scene.generatedImageAssetId}
+                        disabled={imageBusyId === scene.id || mutations.patchScene.isPending}
+                        onSelect={(assetId) => pickStoredImage(scene, assetId)}
+                        onMutated={() => {
+                          invalidateSceneGallery(scene.id)
+                          void refetch()
+                        }}
+                      />
                     ) : null}
                   </td>
                   <td className="max-w-xs px-3 py-4 align-middle text-[#3F4254]">

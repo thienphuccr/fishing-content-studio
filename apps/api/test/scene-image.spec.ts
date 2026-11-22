@@ -126,6 +126,53 @@ describe('ScriptScene fake image (5.1)', () => {
     await fs.access(generatedImageFile(userIdA, sharedId, 'image.png'))
   })
 
+  it('lists scene gallery and retains prior images on regenerate', async () => {
+    const script = await json('POST', '/scripts', tokenA, {
+      title: 'Gallery list',
+      scenes: [{ sceneOrder: 1, narration: 'Lời', visualDescription: 'Hồ.' }],
+    })
+    const sceneId = script.scenes[0].id as string
+    const first = await json('POST', `/scripts/${script.id}/scenes/${sceneId}/generate-image`, tokenA, {})
+    await json('POST', `/scripts/${script.id}/scenes/${sceneId}/generate-image`, tokenA, {})
+    const list = await json('GET', `/scripts/${script.id}/scenes/${sceneId}/generated-images`, tokenA)
+    expect(list.length).toBeGreaterThanOrEqual(2)
+    expect(list.some((row: { id: string }) => row.id === first.generatedImage.id)).toBe(true)
+  })
+
+  it('allows regenerate after deleting an unused scene image', async () => {
+    const script = await json('POST', '/scripts', tokenA, {
+      title: 'Delete frees slot',
+      scenes: [{ sceneOrder: 1, narration: 'Lời', visualDescription: 'Bờ.' }],
+    })
+    const sceneId = script.scenes[0].id as string
+    const first = await json('POST', `/scripts/${script.id}/scenes/${sceneId}/generate-image`, tokenA, {})
+    const second = await json('POST', `/scripts/${script.id}/scenes/${sceneId}/generate-image`, tokenA, {})
+    const deleteId = first.generatedImage.id as string
+    const del = await fetch(
+      `${baseUrl}/${API_GLOBAL_PREFIX}/scripts/${script.id}/scenes/${sceneId}/generated-images/${deleteId}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${tokenA}` } },
+    )
+    expect(del.status).toBe(200)
+    const selected = await prisma.scriptScene.findUnique({ where: { id: sceneId } })
+    expect(selected?.generatedImageAssetId).toBe(second.generatedImage.id)
+    const ok = await json('POST', `/scripts/${script.id}/scenes/${sceneId}/generate-image`, tokenA, {})
+    expect(ok.generatedImage).toBeTruthy()
+  })
+
+  it('returns 409 when deleting the image selected for render', async () => {
+    const script = await json('POST', '/scripts', tokenA, {
+      title: 'No delete selected',
+      scenes: [{ sceneOrder: 1, narration: 'Lời', visualDescription: 'OK' }],
+    })
+    const sceneId = script.scenes[0].id as string
+    const row = await json('POST', `/scripts/${script.id}/scenes/${sceneId}/generate-image`, tokenA, {})
+    const res = await fetch(
+      `${baseUrl}/${API_GLOBAL_PREFIX}/scripts/${script.id}/scenes/${sceneId}/generated-images/${row.generatedImage.id}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${tokenA}` } },
+    )
+    expect(res.status).toBe(409)
+  })
+
   it('enforces per-scene image quota', async () => {
     const script = await json('POST', '/scripts', tokenA, {
       title: 'Quota cảnh',

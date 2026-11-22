@@ -107,6 +107,20 @@ export async function listScriptGeneratedImages(scriptId: string) {
   return data
 }
 
+export async function listSceneGeneratedImages(scriptId: string, sceneId: string) {
+  const { data } = await apiClient.get<import('@/types/api').SceneGeneratedImage[]>(
+    `/scripts/${scriptId}/scenes/${sceneId}/generated-images`,
+  )
+  return data
+}
+
+export async function deleteSceneGeneratedImage(scriptId: string, sceneId: string, imageId: string) {
+  const { data } = await apiClient.delete<{ ok: true }>(
+    `/scripts/${scriptId}/scenes/${sceneId}/generated-images/${imageId}`,
+  )
+  return data
+}
+
 export async function generateSceneImage(scriptId: string, sceneId: string) {
   const { data } = await apiClient.post<ScriptScene>(
     `/scripts/${scriptId}/scenes/${sceneId}/generate-image`,
