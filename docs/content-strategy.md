@@ -25,7 +25,7 @@ contentGoal=knowledge
 Ghi chú tự do — không bị ghi đè khi lưu form.
 ```
 
-**contentGoal:** `knowledge` | `engagement` | `affiliate` | `mixed`
+**contentGoal:** `knowledge` | `engagement` | `affiliate` | `attraction` | `mixed`
 
 Form **Thêm/Sửa ý tưởng** ghép metadata + phần ghi chú tự do. Luồng Gemini đọc `contentPillar=` qua `resolveContentPillarForIdea`; metadata không đưa thẳng vào prompt draft (chỉ phần ghi chú tự do).
 

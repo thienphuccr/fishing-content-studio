@@ -8,13 +8,14 @@ import {
 export const IDEA_LAB_EPISODE_PREFIX = 'labEpisode='
 export const IDEA_CONTENT_GOAL_PREFIX = 'contentGoal='
 
-export const CONTENT_GOALS = ['knowledge', 'engagement', 'affiliate', 'mixed'] as const
+export const CONTENT_GOALS = ['knowledge', 'engagement', 'affiliate', 'attraction', 'mixed'] as const
 export type ContentGoal = (typeof CONTENT_GOALS)[number]
 
 export const CONTENT_GOAL_LABELS: Record<ContentGoal, string> = {
   knowledge: 'Kiến thức',
   engagement: 'Tương tác',
   affiliate: 'Affiliate',
+  attraction: 'Thu hút',
   mixed: 'Hỗn hợp',
 }
 
