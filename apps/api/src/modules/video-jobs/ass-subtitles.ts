@@ -9,6 +9,11 @@ export type SubtitleCue = {
 const MAX_LINE_CHARS = 22
 const MAX_LINES = 2
 
+export const ASS_PLAY_RES_X = 1080
+export const ASS_PLAY_RES_Y = 1920
+export const ASS_FONT_SIZE = 48
+export const ASS_MARGIN_V = 420
+
 export function buildCues(words: TtsWord[], audioDurationMs: number): SubtitleCue[] {
   const cap = Math.max(0, audioDurationMs)
   const cleaned = words
@@ -59,14 +64,14 @@ export function buildAssDocument(cues: SubtitleCue[]) {
   })
   return `[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: ${ASS_PLAY_RES_X}
+PlayResY: ${ASS_PLAY_RES_Y}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,52,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,72,72,300,1
+Style: Default,Arial,${ASS_FONT_SIZE},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,72,72,${ASS_MARGIN_V},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

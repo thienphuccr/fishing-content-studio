@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import {
+  SCRIPT_IMAGES_FPS,
+  buildScriptImagesKenBurnsFilter,
+} from '../../media/vertical-portrait-fit'
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
 const MAX_DURATION_SEC = 15
@@ -101,17 +105,11 @@ export class FfmpegRunner {
     sceneOrder: number
   }) {
     await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
-    const fps = 30
+    const fps = SCRIPT_IMAGES_FPS
     const frames = Math.max(1, Math.round(input.durationSec * fps))
     const seconds = (frames / fps).toFixed(3)
-    const pan = input.sceneOrder % 2 === 0 ? 18 : -18
-    const zoomFilter = `zoompan=z='1+0.06*on/${frames}':x='(iw-iw/zoom)/2+${pan}*sin(on/45)':y='(ih-ih/zoom)/2':d=${frames}:s=1080x1920:fps=${fps}`
-    const filter = [
-      'scale=1080:1920:force_original_aspect_ratio=increase',
-      'crop=1080:1920',
-      zoomFilter,
-      'format=yuv420p',
-    ].join(',')
+    const { width, height } = await this.probe(input.imagePath)
+    const filter = buildScriptImagesKenBurnsFilter({ width, height, frames, fps })
     await this.run(this.ffmpegBin(), [
       '-y',
       '-loop',

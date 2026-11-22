@@ -3,9 +3,52 @@ import fs from 'node:fs/promises'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { portraitBlurPadStillFilter } from '../../media/vertical-portrait-fit'
 
 function ffmpegBin() {
   return process.env.FFMPEG_PATH?.trim() || 'ffmpeg'
+}
+
+function ffprobeBin() {
+  return process.env.FFPROBE_PATH?.trim() || 'ffprobe'
+}
+
+function probeRasterSize(filePath: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      ffprobeBin(),
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'json',
+        filePath,
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+    let stdout = ''
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString()
+    })
+    child.on('error', reject)
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error('Không đọc được kích thước ảnh.'))
+        return
+      }
+      const parsed = JSON.parse(stdout) as { streams?: { width?: number; height?: number }[] }
+      const stream = parsed.streams?.[0]
+      if (!stream?.width || !stream.height) {
+        reject(new Error('Ảnh không có kích thước hợp lệ.'))
+        return
+      }
+      resolve({ width: stream.width, height: stream.height })
+    })
+  })
 }
 
 function runFfmpeg(args: string[], timeoutMs: number): Promise<void> {
@@ -31,7 +74,7 @@ function runFfmpeg(args: string[], timeoutMs: number): Promise<void> {
   })
 }
 
-/** Cover-crop to portrait 9:16 without stretching. */
+/** Fit to portrait 9:16: full image + blurred fill (new uploads only). */
 export async function jpegToPortraitPng(jpeg: Buffer, width: number, height: number, timeoutMs = 60_000) {
   if (jpeg.length < 3 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
     throw new Error('Response không phải JPEG hợp lệ.')
@@ -67,8 +110,14 @@ export async function rasterToPortraitPng(
   const output = path.join(dir, 'out.png')
   try {
     await fs.writeFile(input, bytes)
-    const vf = `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`
-    await runFfmpeg(['-y', '-hide_banner', '-loglevel', 'error', '-i', input, '-vf', vf, '-frames:v', '1', output], timeoutMs)
+    const source = await probeRasterSize(input)
+    const alreadyFits = source.width === width && source.height === height
+    const args = ['-y', '-hide_banner', '-loglevel', 'error', '-i', input]
+    if (!alreadyFits) {
+      args.push('-filter_complex', portraitBlurPadStillFilter(), '-map', '[v]', '-update', '1')
+    }
+    args.push('-frames:v', '1', output)
+    await runFfmpeg(args, timeoutMs)
     return await fs.readFile(output)
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined)

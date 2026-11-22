@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { buildAssDocument, buildCues, formatAssTime } from '../src/modules/video-jobs/ass-subtitles'
+import {
+  ASS_FONT_SIZE,
+  ASS_MARGIN_V,
+  ASS_PLAY_RES_X,
+  ASS_PLAY_RES_Y,
+  buildAssDocument,
+  buildCues,
+  formatAssTime,
+} from '../src/modules/video-jobs/ass-subtitles'
 import { FAKE_TTS_WORDS } from '../src/modules/tts/fake-tts.adapter'
 
 describe('ASS subtitles', () => {
@@ -41,12 +49,13 @@ describe('ASS subtitles', () => {
     expect(cues.every((cue) => cue.text.split('\\N').length <= 2)).toBe(true)
     expect(cues.some((cue) => cue.text.includes('mực') || cue.text.includes('tươi'))).toBe(true)
     const ass = buildAssDocument(cues)
-    expect(ass).toContain('PlayResX: 1080')
-    expect(ass).toContain('PlayResY: 1920')
+    expect(ass).toContain(`PlayResX: ${ASS_PLAY_RES_X}`)
+    expect(ass).toContain(`PlayResY: ${ASS_PLAY_RES_Y}`)
     expect(ass).toContain('Alignment,')
     expect(ass).toMatch(/MarginV, Encoding/)
     expect(ass).toContain('MarginV, Encoding')
-    expect(ass).toContain(',2,72,72,300,1')
+    expect(ass).toContain(`,2,72,72,${ASS_MARGIN_V},1`)
+    expect(ass).toContain(`,Arial,${ASS_FONT_SIZE},`)
     expect(ass).toContain('Dialogue:')
   })
 
