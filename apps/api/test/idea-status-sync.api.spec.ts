@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module'
 import { configureApp } from '../src/app.setup'
 import { API_GLOBAL_PREFIX } from '../src/common/http'
 import { PrismaService } from '../src/database/prisma.service'
+import { seedReadyVideoJob } from './helpers/seed-ready-video'
 
 loadEnv({ path: '../../.env' })
 
@@ -21,6 +22,7 @@ describe('Idea status sync via Script lifecycle', () => {
   let prisma: PrismaService
   let baseUrl: string
   let token: string
+  let userId: string
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false })
@@ -30,9 +32,10 @@ describe('Idea status sync via Script lifecycle', () => {
     prisma = app.get(PrismaService)
     const passwordHash = await bcrypt.hash(PASSWORD, 10)
     await prisma.user.deleteMany({ where: { email: USER } })
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: { email: USER, passwordHash, displayName: 'Idea Sync', role: UserRole.MEMBER },
     })
+    userId = user.id
     token = (await login()).accessToken
   })
 
@@ -106,21 +109,10 @@ describe('Idea status sync via Script lifecycle', () => {
     })
     expect((await getIdea(idea.id)).status).toBe('IN_PRODUCTION')
 
-    const user = await prisma.user.findFirstOrThrow({ where: { email: USER } })
-    await prisma.videoJob.create({
-      data: {
-        userId: user.id,
-        scriptId: script.id,
-        renderKind: 'SCRIPT_IMAGES',
-        status: 'PREVIEW_READY',
-        overlayText: '',
-        narration: 'n',
-        voiceName: 'vi-VN-HoaiMyNeural',
-      },
-    })
     expect((await getIdea(idea.id)).status).toBe('IN_PRODUCTION')
 
     await json('PATCH', `/scripts/${script.id}`, { status: 'APPROVED' })
+    await seedReadyVideoJob(prisma, userId, script.id)
     await json('POST', `/scripts/${script.id}/mark-published`, {
       confirm: true,
       publishedAt: '2026-11-22T10:00:00.000Z',
@@ -145,6 +137,7 @@ describe('Idea status sync via Script lifecycle', () => {
       scenes: [{ narration: 'b', duration: 2 }],
     })
     await json('PATCH', `/scripts/${scriptA.id}`, { status: 'APPROVED' })
+    await seedReadyVideoJob(prisma, userId, scriptA.id)
     const pubBody = {
       confirm: true,
       publishedAt: '2026-11-22T11:00:00.000Z',
@@ -216,6 +209,7 @@ describe('Idea status sync via Script lifecycle', () => {
       ),
     )
     for (const s of scripts) await json('PATCH', `/scripts/${s.id}`, { status: 'APPROVED' })
+    for (const s of scripts) await seedReadyVideoJob(prisma, userId, s.id)
     const pub = {
       confirm: true,
       publishedAt: '2026-11-22T12:00:00.000Z',

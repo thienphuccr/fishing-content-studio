@@ -53,12 +53,14 @@ import { SCRIPT_PUBLISH_TIME_TOOLTIP, ScriptTimestampLine } from './script-times
 
 const COVER_MANAGE_STATUSES: ScriptStatus[] = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED']
 const PUBLISH_STATUSES: ScriptStatus[] = ['APPROVED', 'PUBLISHED']
+const MARK_PUBLISH_NEED_READY_VIDEO =
+  'Cần có video render thành công trước khi đánh dấu đã đăng.'
 
 export function ScriptDetailPage() {
   const { id } = useParams()
   const location = useLocation()
   const toast = useToast()
-  const { data, isLoading, isError, error, refetch } = useScript(id)
+  const { data, isLoading, isFetching, isError, error, refetch } = useScript(id)
   const mutations = useScriptMutations()
   const [editing, setEditing] = useState<ScriptScene | null | 'new'>(null)
   const [pendingDelete, setPendingDelete] = useState<ScriptScene | null>(null)
@@ -107,6 +109,10 @@ export function ScriptDetailPage() {
       : '/scripts'
   const canManageCover = COVER_MANAGE_STATUSES.includes(data.status)
   const canPublish = PUBLISH_STATUSES.includes(data.status)
+  const publishMarkEnabled =
+    data.status === 'PUBLISHED' || (data.status === 'APPROVED' && data.readyVideoForPublish === true)
+  const publishMarkChecking = data.status === 'APPROVED' && isFetching
+  const publishMarkDisabled = canPublish && !publishMarkEnabled
 
   const openCreate = () => {
     form.reset(emptyScene())
@@ -388,6 +394,10 @@ export function ScriptDetailPage() {
                         </>
                       ) : null}
                     </p>
+                  ) : publishMarkDisabled ? (
+                    <p className="mt-1 text-muted" title={MARK_PUBLISH_NEED_READY_VIDEO}>
+                      {MARK_PUBLISH_NEED_READY_VIDEO}
+                    </p>
                   ) : (
                     <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
                   )
@@ -414,9 +424,19 @@ export function ScriptDetailPage() {
                   size="sm"
                   variant={data.status === 'PUBLISHED' ? 'outline' : 'primary'}
                   icon={<Send className="h-4 w-4" />}
-                  onClick={() => setPublishOpen(true)}
+                  disabled={publishMarkDisabled || publishMarkChecking}
+                  title={publishMarkDisabled ? MARK_PUBLISH_NEED_READY_VIDEO : undefined}
+                  aria-disabled={publishMarkDisabled || publishMarkChecking}
+                  onClick={() => {
+                    if (publishMarkDisabled || publishMarkChecking) return
+                    setPublishOpen(true)
+                  }}
                 >
-                  {data.status === 'PUBLISHED' ? 'Cập nhật thông tin đăng' : 'Đánh dấu đã đăng'}
+                  {publishMarkChecking
+                    ? 'Đang kiểm tra video…'
+                    : data.status === 'PUBLISHED'
+                      ? 'Cập nhật thông tin đăng'
+                      : 'Đánh dấu đã đăng'}
                 </Button>
               ) : null}
             </div>

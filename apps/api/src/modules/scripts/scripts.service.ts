@@ -42,6 +42,7 @@ import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
 import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
 import { attachScriptPublishInfo, normalizeTiktokUrl, parsePublishedAt } from './script-publish'
+import { assertScriptReadyVideoForMarkPublished, scriptHasReadyVideoFile } from './script-publish-video'
 import { presentScriptTiktokCover } from './script-tiktok-cover'
 
 const footageEmbed = {
@@ -120,7 +121,13 @@ export class ScriptsService {
     if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
     const [enriched] = await this.attachVideoCounts(userId, [mapScriptRow(row)])
     const [withPublish] = await attachScriptPublishInfo(this.prisma, userId, [enriched])
-    return withPublish
+    const readyVideoForPublish =
+      withPublish.status === ScriptStatus.PUBLISHED
+        ? true
+        : withPublish.status === ScriptStatus.APPROVED
+          ? await scriptHasReadyVideoFile(this.prisma, userId, id)
+          : false
+    return { ...withPublish, readyVideoForPublish }
   }
 
   async create(userId: string, dto: CreateScriptDto) {
@@ -214,8 +221,8 @@ export class ScriptsService {
   async markPublished(userId: string, id: string, dto: MarkScriptPublishedDto) {
     const row = await this.prisma.script.findFirst({ where: { id, userId } })
     if (!row) throw new NotFoundException('Không tìm thấy kịch bản.')
-    const publishedAt = parsePublishedAt(dto.publishedAt)
     const postUrl = normalizeTiktokUrl(dto.tiktokUrl)
+    const publishedAt = await this.resolveMarkPublishedAt(userId, id, row.status, dto.publishedAt)
 
     if (row.status === ScriptStatus.PUBLISHED) {
       await this.prisma.$transaction(async (tx) => {
@@ -227,6 +234,7 @@ export class ScriptsService {
     if (row.status !== ScriptStatus.APPROVED) {
       throw new BadRequestException('Chỉ kịch bản đã duyệt mới được đánh dấu đã đăng.')
     }
+    await assertScriptReadyVideoForMarkPublished(this.prisma, userId, id, row.status)
 
     await this.prisma.$transaction(async (tx) => {
       await this.upsertTikTokPublishPostTx(tx, userId, id, row.title, publishedAt, postUrl)
@@ -550,6 +558,28 @@ export class ScriptsService {
       throw new BadRequestException('Chế độ AI tự tạo không gắn clip nguồn.')
     }
     return { productionMode, sourceFootageId: null }
+  }
+
+  private async resolveMarkPublishedAt(
+    userId: string,
+    scriptId: string,
+    status: ScriptStatus,
+    iso?: string,
+  ): Promise<Date> {
+    if (status === ScriptStatus.PUBLISHED && (iso == null || iso === '')) {
+      const existing = await this.prisma.contentPost.findFirst({
+        where: {
+          userId,
+          scriptId,
+          platform: 'TIKTOK',
+          status: PostStatus.PUBLISHED,
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { publishedAt: true },
+      })
+      if (existing?.publishedAt) return existing.publishedAt
+    }
+    return parsePublishedAt(iso)
   }
 
   private async upsertTikTokPublishPost(

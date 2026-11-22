@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module'
 import { configureApp } from '../src/app.setup'
 import { API_GLOBAL_PREFIX } from '../src/common/http'
 import { PrismaService } from '../src/database/prisma.service'
+import { seedReadyVideoJob } from './helpers/seed-ready-video'
 
 loadEnv({ path: '../../.env' })
 
@@ -29,6 +30,7 @@ describe('Idea and Video publish sync with Script PUBLISHED', () => {
   let prisma: PrismaService
   let baseUrl: string
   let token: string
+  let userId: string
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false })
@@ -38,9 +40,10 @@ describe('Idea and Video publish sync with Script PUBLISHED', () => {
     prisma = app.get(PrismaService)
     const passwordHash = await bcrypt.hash(PASSWORD, 10)
     await prisma.user.deleteMany({ where: { email: USER } })
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: { email: USER, passwordHash, displayName: 'Pub Sync', role: UserRole.MEMBER },
     })
+    userId = user.id
     token = (await login()).accessToken
   })
 
@@ -65,6 +68,7 @@ describe('Idea and Video publish sync with Script PUBLISHED', () => {
       scenes: [{ narration: 'b', duration: 3 }],
     })
     await json('PATCH', `/scripts/${scriptA.id}`, { status: 'APPROVED' })
+    await seedReadyVideoJob(prisma, userId, scriptA.id)
 
     const ideaBefore = (await json('GET', `/ideas/${idea.id}`)) as IdeaRow
     expect(ideaBefore.scriptCount).toBe(2)

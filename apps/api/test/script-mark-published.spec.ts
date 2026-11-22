@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module'
 import { configureApp } from '../src/app.setup'
 import { API_GLOBAL_PREFIX } from '../src/common/http'
 import { PrismaService } from '../src/database/prisma.service'
+import { seedReadyVideoJob } from './helpers/seed-ready-video'
 
 loadEnv({ path: '../../.env' })
 
@@ -60,6 +61,7 @@ describe('Script mark published (TikTok manual)', () => {
 
     const approved = (await json('PATCH', `/scripts/${draft.id}`, tokenA, { status: 'REVIEW' })) as ScriptRow
     await json('PATCH', `/scripts/${approved.id}`, tokenA, { status: 'APPROVED' })
+    await seedReadyVideoJob(prisma, userIdA, approved.id)
 
     const noConfirm = await raw('POST', `/scripts/${approved.id}/mark-published`, tokenA, {
       confirm: false,

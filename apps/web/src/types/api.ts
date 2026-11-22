@@ -133,6 +133,8 @@ export interface Script {
   scenes?: ScriptScene[]
   videoCount?: number
   linkedVideoId?: string | null
+  /** APPROVED: có video PREVIEW_READY + output hợp lệ; PUBLISHED: luôn true. */
+  readyVideoForPublish?: boolean
   publishInfo?: ScriptPublishInfo | null
   tiktokCover?: ScriptTikTokCover | null
 }
