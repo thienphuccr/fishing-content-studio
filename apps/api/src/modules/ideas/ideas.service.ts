@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service'
 import { isContentPillar, formatIdeaContentPillarNote } from '@fcs/shared'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { filterDuplicateIdeaSuggestions } from '../llm/llm-idea-dedupe'
+import { filterIdeaSuggestionsByQuality } from '../llm/llm-idea-quality'
 import { parseIdeaSuggestions } from '../llm/llm-schema'
 import { LLM_ADAPTER, type LlmAdapter } from '../llm/llm.types'
 import { CreateIdeaDto } from './dto/create-idea.dto'
@@ -134,7 +135,7 @@ export class IdeasService {
   async suggestIdeas(userId: string, dto: SuggestIdeasDto) {
     const existing = await this.prisma.idea.findMany({
       where: { userId },
-      select: { title: true, description: true },
+      select: { title: true, description: true, contentAngle: true },
       take: 500,
     })
     const started = Date.now()
@@ -145,6 +146,9 @@ export class IdeasService {
         count: dto.count,
         existingTitles: existing.map((row) => row.title),
         existingHooks: existing.map((row) => row.description).filter((text) => text.trim().length > 0),
+        existingContentAngles: existing
+          .map((row) => row.contentAngle)
+          .filter((text) => text.trim().length > 0),
       })
     } catch (error) {
       const log = buildLlmFailureLog(error, Date.now() - started, 'suggest')
@@ -153,13 +157,19 @@ export class IdeasService {
     }
     try {
       const parsed = parseIdeaSuggestions(raw)
+      const { kept: qualityOk } = filterIdeaSuggestionsByQuality(parsed)
       const filtered = filterDuplicateIdeaSuggestions(
-        parsed,
-        existing.map((row) => row.title),
-        existing.map((row) => row.description),
+        qualityOk,
+        existing.map((row) => ({
+          title: row.title,
+          contentAngle: row.contentAngle,
+          hook: row.description,
+        })),
       )
       if (filtered.length === 0) {
-        throw new BadRequestException('AI trả toàn gợi ý trùng với ý tưởng hiện có. Thử lại hoặc đổi nhóm nội dung.')
+        throw new BadRequestException(
+          'AI không trả gợi ý hợp lệ (trùng, quá chung hoặc không đạt chất lượng). Thử lại hoặc đổi nhóm nội dung.',
+        )
       }
       return filtered
     } catch (error) {

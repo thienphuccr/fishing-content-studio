@@ -363,6 +363,8 @@ export function buildSuggestions(input: {
   pillars?: string[]
   count: number
   existingTitles: string[]
+  existingHooks?: string[]
+  existingContentAngles?: string[]
 }): IdeaSuggestionDto[] {
   const pillars =
     input.pillars && input.pillars.length

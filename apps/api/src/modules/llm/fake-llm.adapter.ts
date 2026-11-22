@@ -39,7 +39,13 @@ export class FakeLlmAdapter implements LlmAdapter {
     if (fail === 'invalid_json') return 'not-json'
     if (fail === 'missing_field') return { suggestions: [{ title: 'Thiếu hook' }] }
     const count = Math.min(12, Math.max(1, input.count))
-    return buildSuggestions({ ...input, count })
+    return buildSuggestions({
+      pillars: input.pillars,
+      count,
+      existingTitles: input.existingTitles,
+      existingHooks: input.existingHooks,
+      existingContentAngles: input.existingContentAngles,
+    })
   }
 
   async generateDraft(input: LlmDraftInput): Promise<unknown> {

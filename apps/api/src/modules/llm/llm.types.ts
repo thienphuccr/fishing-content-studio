@@ -59,6 +59,7 @@ export type SuggestIdeasInput = {
   count: number
   existingTitles: string[]
   existingHooks?: string[]
+  existingContentAngles?: string[]
 }
 
 export type IdeaSuggestionDto = {

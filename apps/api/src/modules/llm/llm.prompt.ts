@@ -2,6 +2,7 @@ import {
   CONTENT_PILLAR_LABELS,
   CONTENT_PILLAR_PROMPT_GUIDE,
   CONTENT_PILLARS,
+  PILLAR_DEFAULT_IDEA_CATEGORY,
   VISUAL_STYLE_PROMPT,
   isContentPillar,
   HOOK_MAX_CHARS,
@@ -115,17 +116,34 @@ export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
     (input.existingHooks?.length ?? 0) > 0
       ? `Hook mở đầu đã dùng (tránh quá giống): ${input.existingHooks!.slice(0, 25).join(' | ')}`
       : ''
-  return `Đề xuất ${input.count} ý tưởng video TikTok về cá. Ngôn ngữ tiếng Việt tự nhiên, tiêu đề rõ nghĩa (tránh câu hỏi giật tít vô nghĩa).
+  const existingAngles =
+    (input.existingContentAngles?.length ?? 0) > 0
+      ? `Góc khai thác (contentAngle) đã có — không lặp cùng góc: ${input.existingContentAngles!.slice(0, 25).join(' | ')}`
+      : ''
+  const categoryHint = CONTENT_PILLARS.map(
+    (p) => `${p}: suggestedCategory nên là ${PILLAR_DEFAULT_IDEA_CATEGORY[p]}`,
+  ).join('\n')
+  return `Đề xuất ${input.count} ý tưởng video TikTok dọc (một video ~15–60 giây mỗi ý). Tiếng Việt tự nhiên, hữu ích, phù hợp thực tế Việt Nam về câu/nuôi/chăm cá.
 
 Nhóm nội dung (pillar) và định hướng:
 ${pillars}
 
 ${existing}
 ${existingHooks}
+${existingAngles}
 
-Mỗi ý tưởng gồm: title (cụ thể, không trùng), hook 2–3 giây đầu, contentAngle, targetAudience, appealReason, pillar (một trong ${CONTENT_PILLARS.join('|')}), suggestedCategory.
+Yêu cầu từng ý tưởng:
+- Một ý = một vấn đề, mẹo, khám phá hoặc câu hỏi rõ — đủ làm video ngắn độc lập (không series/phần 2).
+- title: cụ thể, hấp dẫn, không chung chung (“mẹo câu cá”), không giật tít sai, không trùng title+góc đã có.
+- hook: tự nhiên, gợi tò mò 2–4 giây đầu (không bắt buộc giống title).
+- contentAngle: một góc khai thác cụ thể (cách quay/giải thích), khác góc đã liệt kê dù cùng chủ đề.
+- targetAudience: đối tượng rõ (ví dụ người mới câu ao).
+- appealReason: vì sao xem — thực tế, không hứa 100%.
+- pillar: một trong ${CONTENT_PILLARS.join('|')}.
+- suggestedCategory — gợi ý theo pillar:
+${categoryHint}
 
-Không bịa số liệu, không hứa hiệu quả 100%. Không trùng tiêu đề/hook đã liệt kê.
+Không bịa số liệu; dùng “có thể”, “thường”, “nhiều khi” khi chưa chắc. Không trùng hook hoặc contentAngle đã liệt kê.
 
 Trả JSON array:
 [

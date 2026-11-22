@@ -8,6 +8,9 @@ describe('LLM prompts (5.7.1)', () => {
     for (const pillar of CONTENT_PILLARS) {
       expect(prompt).toContain(pillar)
     }
+    expect(prompt).toContain('15–60 giây')
+    expect(prompt).toContain('contentAngle')
+    expect(prompt).toContain('FISHING_TIPS')
   })
 
   it('embeds pillar guide in draft prompt when pillar set', () => {
