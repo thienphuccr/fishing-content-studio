@@ -69,10 +69,25 @@ export type LlmDraft = {
 
 export type SuggestIdeasInput = {
   pillars?: string[]
+  /** Số ý user muốn nhận sau lọc. */
   count: number
+  /** Số phần tử yêu cầu Gemini trả trong JSON (một lần gọi). */
+  generateCount?: number
   existingTitles: string[]
   existingHooks?: string[]
   existingContentAngles?: string[]
+  /** Tóm tắt vấn đề đã có (title + góc) — chống trùng ý. */
+  existingTopicSummaries?: string[]
+}
+
+export type SuggestIdeasResponse = {
+  suggestions: IdeaSuggestionDto[]
+  meta: {
+    requested: number
+    returned: number
+    shortfall: number
+    message?: string
+  }
 }
 
 export type IdeaSuggestionDto = {

@@ -90,13 +90,14 @@ describe.runIf(LIVE)('Gemini live smoke (opt-in)', () => {
       body,
     })
     const okStatus = response.status === 200 || response.status === 201
-    r1Ok = okStatus && Array.isArray(body) && body.length > 0
+    const items = Array.isArray(body) ? body : (body as { suggestions?: unknown[] })?.suggestions
+    r1Ok = okStatus && Array.isArray(items) && items.length > 0
     expect(okStatus, `ideas/suggest status ${response.status}`).toBe(true)
-    expect(Array.isArray(body)).toBe(true)
-    expect(body.length).toBeGreaterThan(0)
-    const titles = new Set(body.map((row: { title: string }) => row.title.trim().toLowerCase()))
-    expect(titles.size).toBe(body.length)
-    expect(body.every((row: { pillar: string }) => row.pillar === 'FISHING')).toBe(true)
+    expect(Array.isArray(items)).toBe(true)
+    expect(items!.length).toBeGreaterThan(0)
+    const titles = new Set(items!.map((row: { title: string }) => row.title.trim().toLowerCase()))
+    expect(titles.size).toBe(items!.length)
+    expect(items!.every((row: { pillar: string }) => row.pillar === 'FISHING')).toBe(true)
   }, 120_000)
 
   it('R2 POST /scripts/generate-draft — skipped when R1 failed', async () => {

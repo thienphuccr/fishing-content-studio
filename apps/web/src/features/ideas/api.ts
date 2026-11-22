@@ -56,8 +56,20 @@ export type IdeaSuggestion = {
   suggestedCategory: string
 }
 
+export type SuggestIdeasMeta = {
+  requested: number
+  returned: number
+  shortfall: number
+  message?: string
+}
+
+export type SuggestIdeasResult = {
+  suggestions: IdeaSuggestion[]
+  meta: SuggestIdeasMeta
+}
+
 export async function suggestIdeas(payload: { count: number; pillars?: string[] }) {
-  const { data } = await apiClient.post<IdeaSuggestion[]>('/ideas/suggest', payload, { timeout: 90_000 })
+  const { data } = await apiClient.post<SuggestIdeasResult>('/ideas/suggest', payload, { timeout: 90_000 })
   return data
 }
 

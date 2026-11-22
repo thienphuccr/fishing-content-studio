@@ -4,10 +4,12 @@ import { orderByField, paginated, paginationArgs } from '../../common/pagination
 import { PrismaService } from '../../database/prisma.service'
 import { isContentPillar, formatIdeaContentPillarNote } from '@fcs/shared'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
-import { filterDuplicateIdeaSuggestions } from '../llm/llm-idea-dedupe'
-import { filterIdeaSuggestionsByQuality } from '../llm/llm-idea-quality'
-import { parseIdeaSuggestions } from '../llm/llm-schema'
-import { LLM_ADAPTER, type LlmAdapter } from '../llm/llm.types'
+import { suggestLlmGenerateCount } from '../llm/llm-idea-suggest-batch'
+import {
+  buildSuggestIdeasStatsLog,
+  runIdeaSuggestPipeline,
+} from '../llm/llm-idea-suggest-pipeline'
+import { LLM_ADAPTER, type LlmAdapter, type SuggestIdeasResponse } from '../llm/llm.types'
 import { CreateIdeaDto } from './dto/create-idea.dto'
 import { IDEA_SORT_FIELDS, QueryIdeaDto } from './dto/query-idea.dto'
 import { SuggestIdeasDto } from './dto/suggest-ideas.dto'
@@ -139,23 +141,31 @@ export class IdeasService {
     return { ok: true }
   }
 
-  async suggestIdeas(userId: string, dto: SuggestIdeasDto) {
+  async suggestIdeas(userId: string, dto: SuggestIdeasDto): Promise<SuggestIdeasResponse> {
+    const requested = dto.count
+    const llmRequested = suggestLlmGenerateCount(requested)
     const existing = await this.prisma.idea.findMany({
       where: { userId },
       select: { title: true, description: true, contentAngle: true },
       take: 500,
     })
+    const existingTopicSummaries = existing.map((row) => {
+    const angle = row.contentAngle.trim().split(/\r?\n/)[0]?.trim() ?? ''
+    return angle ? `• ${row.title} — ${angle.slice(0, 140)}` : `• ${row.title}`
+  })
     const started = Date.now()
     let raw: unknown
     try {
       raw = await this.llm.suggestIdeas({
         pillars: dto.pillars,
-        count: dto.count,
+        count: requested,
+        generateCount: llmRequested,
         existingTitles: existing.map((row) => row.title),
         existingHooks: existing.map((row) => row.description).filter((text) => text.trim().length > 0),
         existingContentAngles: existing
           .map((row) => row.contentAngle)
           .filter((text) => text.trim().length > 0),
+        existingTopicSummaries,
       })
     } catch (error) {
       const log = buildLlmFailureLog(error, Date.now() - started, 'suggest')
@@ -163,22 +173,31 @@ export class IdeasService {
       throw mapLlmErrorToHttpException(error, 'suggest')
     }
     try {
-      const parsed = parseIdeaSuggestions(raw)
-      const { kept: qualityOk } = filterIdeaSuggestionsByQuality(parsed)
-      const filtered = filterDuplicateIdeaSuggestions(
-        qualityOk,
-        existing.map((row) => ({
+      const { suggestions, meta } = runIdeaSuggestPipeline({
+        raw,
+        requested,
+        llmRequested,
+        existing: existing.map((row) => ({
           title: row.title,
           contentAngle: row.contentAngle,
           hook: row.description,
         })),
-      )
-      if (filtered.length === 0) {
+      })
+      console.info(JSON.stringify(buildSuggestIdeasStatsLog(meta)))
+      if (suggestions.length === 0) {
         throw new BadRequestException(
           'AI không trả gợi ý hợp lệ (trùng, quá chung hoặc không đạt chất lượng). Thử lại hoặc đổi nhóm nội dung.',
         )
       }
-      return filtered
+      return {
+        suggestions,
+        meta: {
+          requested,
+          returned: meta.returned,
+          shortfall: meta.shortfall,
+          ...(meta.message ? { message: meta.message } : {}),
+        },
+      }
     } catch (error) {
       if (error instanceof BadRequestException) throw error
       throw new BadRequestException(error instanceof Error ? error.message : 'Gợi ý không hợp lệ.')

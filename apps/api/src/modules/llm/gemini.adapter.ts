@@ -11,7 +11,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
       throw new Error('Không gọi Gemini trong automated tests.')
     }
     const prompt = buildSuggestIdeasPrompt(input)
-    const text = await this.generateJsonText(prompt)
+    const text = await this.generateJsonText(prompt, { suggest: true })
     try {
       return parseIdeaSuggestions(JSON.parse(stripFence(text)))
     } catch {
@@ -36,7 +36,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
     }
   }
 
-  private async generateJsonText(prompt: string) {
+  private async generateJsonText(prompt: string, opts?: { suggest?: boolean }) {
     const key = process.env.GEMINI_API_KEY?.trim()
     if (!key) throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
     const model = geminiModel()
@@ -51,7 +51,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
         model,
         contents: prompt,
         config: {
-          temperature: 0.55,
+          temperature: opts?.suggest ? 0.68 : 0.55,
           responseMimeType: 'application/json',
           systemInstruction: LLM_QUALITY_SYSTEM_PROMPT,
         },

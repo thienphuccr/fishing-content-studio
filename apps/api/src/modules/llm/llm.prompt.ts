@@ -114,15 +114,22 @@ Trả DUY NHẤT JSON (không markdown):
 }
 
 export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
+  const targetCount = input.count
+  const generateCount = input.generateCount ?? targetCount
   const pillarGuide = (p: (typeof CONTENT_PILLARS)[number]) =>
     `${p} (${CONTENT_PILLAR_LABELS[p]}): ${CONTENT_PILLAR_PROMPT_GUIDE[p]}`
   const pillars = input.pillars?.length
     ? input.pillars.filter(isContentPillar).map(pillarGuide).join('\n')
     : CONTENT_PILLARS.map(pillarGuide).join('\n')
+  const allPillarsMode = !(input.pillars?.length)
   const existing =
     input.existingTitles.length > 0
       ? `Tiêu đề đã có (tránh trùng ý): ${input.existingTitles.slice(0, 40).join(' | ')}`
       : 'Chưa có tiêu đề trùng.'
+  const existingTopics =
+    (input.existingTopicSummaries?.length ?? 0) > 0
+      ? `Vấn đề/góc đã có (không lặp cùng cốt lõi — có thể khác tiêu đề nhưng cùng ý vẫn bị loại):\n${input.existingTopicSummaries!.slice(0, 35).join('\n')}`
+      : ''
   const existingHooks =
     (input.existingHooks?.length ?? 0) > 0
       ? `Hook mở đầu đã dùng (tránh quá giống): ${input.existingHooks!.slice(0, 25).join(' | ')}`
@@ -134,9 +141,9 @@ export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
   const categoryHint = CONTENT_PILLARS.map(
     (p) => `${p}: suggestedCategory nên là ${PILLAR_DEFAULT_IDEA_CATEGORY[p]}`,
   ).join('\n')
-  return `Đề xuất ${input.count} ý tưởng video TikTok dọc (~15–60s mỗi ý). Tiếng Việt tự nhiên, đa dạng, có giá trị thực tế cho câu/nuôi/chăm cá tại Việt Nam.
+  return `Đề xuất đúng ${generateCount} ý tưởng trong JSON (người dùng cần ${targetCount} ý chất lượng sau lọc — mỗi phần tử phải KHÁC vấn đề cốt lõi). Video TikTok dọc ~15–60s. Tiếng Việt tự nhiên; phạm vi Fishing Lab: câu cá, cá cảnh/chăm sóc, loài cá thú vị, giải trí/khám phá, đồ dùng sản phẩm — không chỉ “đi câu”.
 
-Trong một batch, phân bổ nhiều loại nội dung (không lệch hết về một kiểu):
+Trong batch, phân bổ nhiều loại nội dung (không lệch hết về một kiểu):
 - Kiến thức và kỹ thuật (vì sao, cơ chế, quan sát hiện trường).
 - Mẹo thực tế và sai lầm thường gặp (một lỗi/vấn đề cụ thể — KHÔNG mặc định “3 mẹo/5 sai lầm”).
 - Giải trí, tình huống bất ngờ, khám phá (không bịa sự kiện).
@@ -144,14 +151,16 @@ Trong một batch, phân bổ nhiều loại nội dung (không lệch hết v�
 
 Nhóm nội dung (pillar) và định hướng:
 ${pillars}
+${allPillarsMode ? `\nChọn "tất cả nhóm": xoay pillar (FISHING, FISH_CARE, FISH_DISCOVERY, FISHING_GEAR, FISH_FARMING) — không quá 2 ý cùng pillar trong ${generateCount} ý (linh hoạt khi generateCount nhỏ).` : ''}
 
 ${existing}
 ${existingHooks}
 ${existingAngles}
+${existingTopics}
 
 Yêu cầu từng ý tưởng:
-- Một ý = một vấn đề rõ — video độc lập (không series/phần 2).
-- title: cụ thể, đáng xem; tránh chung chung; tránh giật tít và format danh sách số học trừ khi thật sự là một checklist đã đặt tên cụ thể.
+- Một ý = một vấn đề/tình huống/câu hỏi cụ thể — video độc lập (không series/phần 2).
+- title: hấp dẫn TikTok, tò mò tự nhiên — câu hỏi, so sánh hoặc tình huống (vd. "Cần cứng hơn có thực sự dễ kéo cá lớn?" tốt hơn "Cách chọn độ cứng cần"); không bắt buộc cấu trúc giống nhau; không giật tít; tránh danh sách "N mẹo" mặc định.
 - hook: đa dạng cấu trúc mở đầu; gợi tò mò 2–4s; không copy title nguyên văn; không bịa thành tích.
 - contentAngle: góc quay/giải thích cụ thể — khác contentAngle đã liệt kê.
 - targetAudience: rõ (mới câu ao, câu đáy biển, chủ ao…).

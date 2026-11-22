@@ -22,11 +22,14 @@ export function IdeaSuggestPanel() {
     setLoading(true)
     setSuggestError('')
     try {
-      const rows = await suggestIdeas({
+      const result = await suggestIdeas({
         count,
         pillars: pillar ? [pillar] : undefined,
       })
-      setSuggestions(rows)
+      setSuggestions(result.suggestions)
+      if (result.meta.shortfall > 0 && result.meta.message) {
+        setSuggestError(result.meta.message)
+      }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Không gợi ý được chủ đề'
       setSuggestError(message)

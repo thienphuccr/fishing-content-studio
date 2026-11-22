@@ -4,12 +4,14 @@ import { buildScriptDraftPrompt, buildSuggestIdeasPrompt } from '../src/modules/
 
 describe('LLM prompts (5.7.1)', () => {
   it('includes all five content pillars in suggest prompt', () => {
-    const prompt = buildSuggestIdeasPrompt({ count: 2, existingTitles: [] })
+    const prompt = buildSuggestIdeasPrompt({ count: 2, generateCount: 4, existingTitles: [] })
     for (const pillar of CONTENT_PILLARS) {
       expect(prompt).toContain(pillar)
     }
     expect(prompt).toContain('~15–60s')
     expect(prompt).toContain('FAQ')
+    expect(prompt).toContain('đúng 4')
+    expect(prompt).toContain('Cần cứng hơn')
     expect(prompt).toContain('contentAngle')
     expect(prompt).toContain('FISHING_TIPS')
   })

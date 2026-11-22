@@ -41,6 +41,30 @@ const IDEA_POOL: Record<ContentPillar, Array<Omit<IdeaSuggestionDto, 'suggestedC
       targetAudience: 'Cần thủ đường sông',
       appealReason: 'Thực hành, không hứa “dính 100%”',
     },
+    {
+      pillar: 'FISHING',
+      title: 'Cần cứng hơn có thực sự dễ kéo cá lớn?',
+      hook: 'Cứng không phải lúc nào cũng lợi.',
+      contentAngle: 'Cân độ cứng và action khi câu đáy dòng xiết',
+      targetAudience: 'Cần thủ mới chọn đồ',
+      appealReason: 'Tránh mua nhầm theo cảm tính',
+    },
+    {
+      pillar: 'FISHING',
+      title: 'Vì sao giữa trưa cá ít cắn ở ao kín?',
+      hook: 'Trưa nắng — đừng vội đổi mồi.',
+      contentAngle: 'Quan sát nhiệt mặt nước và nhịp thả khi ao kín',
+      targetAudience: 'Cần thủ ao hồ',
+      appealReason: 'Giảm thất vọng giữa trưa',
+    },
+    {
+      pillar: 'FISHING',
+      title: 'Tôm câu sống chết nhanh — xem nước trước',
+      hook: 'Tôm xếp — có thể do oxy túi mang',
+      contentAngle: 'Chuẩn bị nước túi và thùng giữ hỗn hợp mặn',
+      targetAudience: 'Cần thủ câu biển',
+      appealReason: 'Giữ tôm khỏe đến điểm câu',
+    },
   ],
   FISH_FARMING: [
     {

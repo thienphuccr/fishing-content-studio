@@ -38,7 +38,7 @@ export class FakeLlmAdapter implements LlmAdapter {
     const fail = process.env.FAKE_LLM_FAIL
     if (fail === 'invalid_json') return 'not-json'
     if (fail === 'missing_field') return { suggestions: [{ title: 'Thiếu hook' }] }
-    const count = Math.min(12, Math.max(1, input.count))
+    const count = Math.min(12, Math.max(1, input.generateCount ?? input.count))
     return buildSuggestions({
       pillars: input.pillars,
       count,
