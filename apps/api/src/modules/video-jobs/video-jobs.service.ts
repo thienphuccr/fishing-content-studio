@@ -120,7 +120,7 @@ export class VideoJobsService {
     }
   }
 
-  async createFromScript(userId: string, scriptId: string) {
+  async createFromScript(userId: string, scriptId: string, options?: { showSubtitles?: boolean }) {
     const script = await this.prisma.script.findFirst({
       where: { id: scriptId, userId },
       include: {
@@ -158,6 +158,8 @@ export class VideoJobsService {
       scriptTitle: script.title,
     })
 
+    const showSubtitles = options?.showSubtitles !== false
+
     return this.prisma.videoJob.create({
       data: {
         userId,
@@ -167,6 +169,7 @@ export class VideoJobsService {
         overlayText: script.title.trim().slice(0, 200) || 'Fishing Content Studio',
         narration: '',
         voiceName: DEFAULT_TTS_VOICE,
+        showSubtitles,
         status: VideoJobStatus.QUEUED,
       },
       include: jobInclude,
@@ -534,9 +537,11 @@ export class VideoJobsService {
       }
 
       await this.ffmpeg.assertAvailable()
-      await this.ffmpeg.assertLibass()
+      if (job.showSubtitles) {
+        await this.ffmpeg.assertLibass()
+        await fs.access(assPath)
+      }
       await ensureDir(workDir)
-      await fs.access(assPath)
 
       for (const scene of scenes) {
         const entry = timing.scenes.find((row) => row.sceneOrder === scene.sceneOrder)
@@ -584,6 +589,7 @@ export class VideoJobsService {
         assPath,
         outputPath: output,
         durationMs: timing.totalDurationMs,
+        burnSubtitles: job.showSubtitles,
       })
 
       const hasNarrationTrack = timing.scenes.some((row) => row.hasNarration)

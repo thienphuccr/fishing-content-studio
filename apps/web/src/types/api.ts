@@ -252,6 +252,7 @@ export interface VideoJob {
   narration: string
   voiceName: string
   audioDurationMs: number
+  showSubtitles: boolean
   lastError: string
   attempts: number
   workerId: string | null

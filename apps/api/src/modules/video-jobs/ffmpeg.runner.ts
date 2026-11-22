@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { buildScriptImagesMuxVideoFilter } from '../../media/script-images-mux'
 import {
   SCRIPT_IMAGES_FPS,
   buildScriptImagesKenBurnsFilter,
@@ -203,8 +204,10 @@ export class FfmpegRunner {
     assPath: string
     outputPath: string
     durationMs: number
+    burnSubtitles?: boolean
   }) {
-    await this.assertLibass()
+    const burnSubtitles = input.burnSubtitles !== false
+    if (burnSubtitles) await this.assertLibass()
     await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
     const seconds = Math.max(0.2, input.durationMs / 1000).toFixed(3)
     const ass = escapeFilterPath(input.assPath)
@@ -212,7 +215,7 @@ export class FfmpegRunner {
     const subtitles = fontsDir
       ? `subtitles='${ass}':fontsdir='${fontsDir}'`
       : `subtitles='${ass}'`
-    const filter = ['format=yuv420p', subtitles].join(',')
+    const filter = buildScriptImagesMuxVideoFilter(burnSubtitles, subtitles)
     await this.run(this.ffmpegBin(), [
       '-y',
       '-i',

@@ -14,6 +14,7 @@ const base: VideoJob = {
   narration: '',
   voiceName: 'vi-VN-HoaiMyNeural',
   audioDurationMs: 0,
+  showSubtitles: true,
   lastError: '',
   attempts: 0,
   workerId: null,

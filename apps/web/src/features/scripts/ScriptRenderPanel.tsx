@@ -22,6 +22,7 @@ type Props = {
 export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onError, onSuccess }: Props) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
+  const [showSubtitles, setShowSubtitles] = useState(true)
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const jobQuery = useVideoJob(activeJobId ?? undefined)
   const job = jobQuery.data
@@ -81,7 +82,7 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
     }
     setBusy(true)
     try {
-      const created = await renderScriptVideo(scriptId)
+      const created = await renderScriptVideo(scriptId, { showSubtitles })
       onJobId(created.id)
       onSuccess('Đã tạo job render ảnh (Fake). Worker sẽ xử lý — không báo xong trước khi FFmpeg hoàn tất.')
       void jobQuery.refetch()
@@ -97,7 +98,9 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
     job?.status === 'SYNTHESIZING'
       ? 'Đang tổng hợp giọng (TTS) từng cảnh…'
       : job?.status === 'RENDERING'
-        ? 'Đang render FFmpeg (video + phụ đề)…'
+        ? job.showSubtitles !== false
+          ? 'Đang render FFmpeg (video + phụ đề)…'
+          : 'Đang render FFmpeg (video + giọng đọc)…'
         : null
 
   return (
@@ -113,9 +116,18 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
           {busy ? 'Đang tạo job...' : processing ? 'Đang render...' : 'Dựng video từ ảnh'}
         </Button>
       </div>
+      <label className="mt-2 flex cursor-pointer items-center gap-2 text-ink">
+        <input
+          type="checkbox"
+          className="h-4 w-4 rounded border-line"
+          checked={showSubtitles}
+          disabled={Boolean(processing) || busy}
+          onChange={(event) => setShowSubtitles(event.target.checked)}
+        />
+        Hiển thị phụ đề
+      </label>
       <p className="mt-1 text-muted">
-        Ken Burns + TTS giọng nữ vi-VN (adapter hiện có) + phụ đề ASS theo WordBoundary từng cảnh. Ảnh vẫn là Fake
-        5.1.
+        Ken Burns + TTS giọng nữ vi-VN. Có thể bỏ burn phụ đề ASS vào video; giọng đọc vẫn giữ nguyên.
       </p>
       {!readiness.ok ? <p className="mt-2 text-amber-800">{readiness.reason}</p> : null}
       {readiness.ok && readiness.silentSceneOrders?.length ? (

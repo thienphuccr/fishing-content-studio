@@ -25,6 +25,7 @@ import { ReorderScenesDto } from './dto/reorder-scenes.dto'
 import { UpdateSceneDto } from './dto/update-scene.dto'
 import { UpdateScriptDto } from './dto/update-script.dto'
 import { VideoJobsService } from '../video-jobs/video-jobs.service'
+import { RenderScriptVideoDto } from './dto/render-script-video.dto'
 import { ScriptsService } from './scripts.service'
 
 @Controller('scripts')
@@ -48,8 +49,13 @@ export class ScriptsController {
 
   @Post(':id/render-video')
   @HttpCode(202)
-  renderVideo(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
-    return this.videoJobs.createFromScript(user.userId, id)
+  renderVideo(
+    @CurrentUser() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RenderScriptVideoDto,
+  ) {
+    const showSubtitles = dto.showSubtitles ?? true
+    return this.videoJobs.createFromScript(user.userId, id, { showSubtitles })
   }
 
   @Get(':scriptId/generated-images')

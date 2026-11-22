@@ -328,6 +328,7 @@ model VideoJob {
   narration       String         @default("")
   voiceName       String         @default("vi-VN-HoaiMyNeural")
   audioDurationMs Int            @default(0)
+  showSubtitles   Boolean        @default(true)
   lastError       String         @default("")
   attempts        Int            @default(0)
   workerId       String?

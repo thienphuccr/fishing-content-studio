@@ -127,8 +127,12 @@ export async function uploadSceneImage(scriptId: string, sceneId: string, file: 
   return data
 }
 
-export async function renderScriptVideo(scriptId: string) {
-  const { data } = await apiClient.post<VideoJob>(`/scripts/${scriptId}/render-video`, {}, { timeout: 60_000 })
+export async function renderScriptVideo(scriptId: string, options?: { showSubtitles?: boolean }) {
+  const { data } = await apiClient.post<VideoJob>(
+    `/scripts/${scriptId}/render-video`,
+    { showSubtitles: options?.showSubtitles ?? true },
+    { timeout: 60_000 },
+  )
   return data
 }
 

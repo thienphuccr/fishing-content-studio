@@ -1,0 +1,32 @@
+import { describe, expect, it, vi } from 'vitest'
+import { renderScriptVideo } from './api'
+
+vi.mock('@/lib/api', () => ({
+  apiClient: {
+    post: vi.fn(),
+  },
+}))
+
+import { apiClient } from '@/lib/api'
+
+describe('renderScriptVideo subtitle option (5.8.4)', () => {
+  it('sends showSubtitles default true', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'job-1', showSubtitles: true } })
+    await renderScriptVideo('script-1')
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/scripts/script-1/render-video',
+      { showSubtitles: true },
+      expect.any(Object),
+    )
+  })
+
+  it('sends showSubtitles false when disabled', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'job-2', showSubtitles: false } })
+    await renderScriptVideo('script-1', { showSubtitles: false })
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/scripts/script-1/render-video',
+      { showSubtitles: false },
+      expect.any(Object),
+    )
+  })
+})
