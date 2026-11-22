@@ -19,7 +19,7 @@ export function ChartCard({
   return (
     <section
       className={cn(
-        'rounded-[20px] bg-white p-5 shadow-[0_1px_2px_rgb(15_23_42/0.05)]',
+        'ui-surface p-4 sm:p-5',
         className,
       )}
     >

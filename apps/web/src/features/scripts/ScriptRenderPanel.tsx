@@ -109,7 +109,7 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
         : null
 
   return (
-    <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm">
+    <div className="ui-surface h-full p-4 text-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium text-ink">Dựng video từ ảnh (5.2)</p>
         <Button

@@ -10,11 +10,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-dark',
-  secondary: 'bg-navy text-white hover:bg-navy/90',
-  ghost: 'bg-canvas text-muted hover:bg-line',
-  danger: 'bg-[#DC2626] text-white hover:bg-[#B91C1C]',
-  outline: 'border border-line bg-white text-muted hover:bg-canvas',
+  primary: 'bg-accent text-white shadow-sm hover:bg-accent-dark',
+  secondary: 'bg-ink text-white hover:bg-ink/90',
+  ghost: 'bg-transparent text-muted hover:bg-canvas hover:text-ink',
+  danger: 'bg-danger text-white hover:bg-danger/90',
+  outline: 'border border-line bg-white text-ink hover:bg-canvas',
 }
 
 export function Button({
@@ -30,8 +30,8 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm',
+        'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        size === 'sm' ? 'h-9 px-3 text-sm' : 'h-10 px-4 text-sm',
         VARIANTS[variant],
         className,
       )}

@@ -5,7 +5,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { FieldError, Input, Label, Textarea } from '@/components/ui/Field'
 import { FormDialog } from '@/components/ui/FormDialog'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { Card, CardBody } from '@/components/ui/Card'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
 import { formatClock, formatDate } from '@/lib/format'
@@ -198,11 +198,20 @@ export function ScriptDetailPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={data.title}
-        description={`${data.hook || 'Chưa có hook'} · ${formatClock(data.estimatedDuration)} · Cập nhật ${formatDate(data.updatedAt)}`}
-        actions={
-          <div className="flex gap-2">
+      <div className="ui-surface p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />
+              <span className="text-sm text-muted">
+                {scenes.length} cảnh · {formatClock(data.estimatedDuration)}
+              </span>
+              <span className="hidden text-sm text-muted sm:inline">· Cập nhật {formatDate(data.updatedAt)}</span>
+            </div>
+            <h1 className="mt-2 text-xl font-semibold leading-snug text-ink sm:text-2xl">{data.title}</h1>
+            {data.hook ? <p className="mt-1 line-clamp-2 text-sm text-muted">{data.hook}</p> : null}
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
             <Link to="/scripts">
               <Button variant="outline" icon={<ArrowLeft className="h-4 w-4" />}>
                 Danh sách
@@ -212,8 +221,8 @@ export function ScriptDetailPage() {
               Thêm cảnh
             </Button>
           </div>
-        }
-      />
+        </div>
+      </div>
 
       {data.productionMode === 'FROM_FOOTAGE' ? (
         <div className="rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -224,39 +233,25 @@ export function ScriptDetailPage() {
       ) : null}
 
       {data.status === 'DRAFT' && data.productionMode === 'AI_GENERATED' ? (
-        <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm text-muted">
+        <div className="ui-surface px-4 py-3 text-sm text-muted">
           Bản nháp — hãy kiểm tra lời thoại, hình ảnh và CTA trước khi dựng video. Nội dung AI chỉ là gợi ý.
         </div>
       ) : null}
 
+      <div className="grid gap-4 xl:grid-cols-2">
+        <ScriptRenderPanel
+          scriptId={id}
+          scenes={scenes}
+          activeJobId={renderJobId}
+          onJobId={setRenderJobId}
+          onError={(message) => toast.error(message)}
+          onSuccess={(message) => toast.success(message)}
+        />
+
       {data.status === 'APPROVED' || data.status === 'PUBLISHED' ? (
-        <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm">
+        <div className="ui-surface p-4 text-sm sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="font-medium text-ink">Đăng TikTok thủ công</p>
-              {data.status === 'PUBLISHED' && data.publishInfo?.publishedAt ? (
-                <p className="mt-1 text-muted">
-                  Đăng lúc {formatDate(data.publishInfo.publishedAt)}
-                  {data.publishInfo.tiktokUrl ? (
-                    <>
-                      {' · '}
-                      <a
-                        href={data.publishInfo.tiktokUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-brand hover:underline"
-                      >
-                        Link TikTok
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </>
-                  ) : null}
-                </p>
-              ) : (
-                <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
-              )}
-            </div>
-            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
               {data.tiktokCover ? (
                 <button
                   type="button"
@@ -272,6 +267,32 @@ export function ScriptDetailPage() {
                   />
                 </button>
               ) : null}
+              <div className="min-w-0">
+                <p className="font-medium text-ink">Đăng TikTok thủ công</p>
+                {data.status === 'PUBLISHED' && data.publishInfo?.publishedAt ? (
+                  <p className="mt-1 text-muted">
+                    Đăng lúc {formatDate(data.publishInfo.publishedAt)}
+                    {data.publishInfo.tiktokUrl ? (
+                      <>
+                        {' · '}
+                        <a
+                          href={data.publishInfo.tiktokUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-brand hover:underline"
+                        >
+                          Link TikTok
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </>
+                    ) : null}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-muted">Sau khi đăng video lên TikTok, đánh dấu tại đây để theo dõi.</p>
+                )}
+              </div>
+            </div>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
               <Button
                 type="button"
                 size="sm"
@@ -293,7 +314,12 @@ export function ScriptDetailPage() {
             </div>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="ui-surface hidden p-4 text-sm text-muted xl:block sm:p-5">
+          Đánh dấu đăng TikTok và ảnh bìa có sẵn khi kịch bản ở trạng thái Đã duyệt.
+        </div>
+      )}
+      </div>
 
       <ScriptTikTokCoverDialog
         open={coverOpen}
@@ -336,19 +362,11 @@ export function ScriptDetailPage() {
         }}
       />
 
-      <ScriptRenderPanel
-        scriptId={id}
-        scenes={scenes}
-        activeJobId={renderJobId}
-        onJobId={setRenderJobId}
-        onError={(message) => toast.error(message)}
-        onSuccess={(message) => toast.success(message)}
-      />
-
       <ScriptVideoHistory scriptId={id} scriptTitle={data.title} />
 
-      <div className="rounded-[12px] border border-line bg-canvas px-4 py-3 text-sm">
-        <p className="font-medium text-ink">Nội dung đăng TikTok</p>
+      <Card>
+        <CardBody className="text-sm">
+        <p className="font-semibold text-ink">Nội dung đăng TikTok</p>
         <p className="mt-1 text-muted">Caption và hashtag từ kịch bản — dán thủ công lên TikTok.</p>
         <div className="mt-2 space-y-2">
           <div>
@@ -387,11 +405,11 @@ export function ScriptDetailPage() {
         >
           Sao chép caption + hashtag
         </Button>
-      </div>
+        </CardBody>
+      </Card>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />
-        <span className="text-sm text-muted">Danh sách cảnh ({scenes.length})</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-ink">Danh sách cảnh ({scenes.length})</h2>
         {data.productionMode === 'AI_GENERATED' ? (
           <label className="ml-auto flex items-center gap-2 text-sm text-muted">
             Tạo ảnh bằng
@@ -428,132 +446,54 @@ export function ScriptDetailPage() {
           }
         />
       ) : (
-        <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-line">
-                <th className="w-12 px-3 py-3 text-[11px] font-semibold tracking-wide text-muted uppercase">#</th>
-                <th className="px-3 py-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Tiêu đề cảnh</th>
-                <th className="px-3 py-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Thời lượng</th>
-                <th className="px-3 py-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Mô tả</th>
-                <th className="px-3 py-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Ảnh AI</th>
-                <th className="px-3 py-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Clip</th>
-                <th className="px-3 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {scenes.map((scene, index) => (
-                <tr
-                  key={scene.id}
-                  draggable
-                  onDragStart={() => setDraggingId(scene.id)}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={() => void onDrop(scene.id)}
-                  className="border-b border-line last:border-0"
-                >
-                  <td className="px-3 py-4 align-middle">
-                    <div className="flex items-center gap-1 text-slate-400">
-                      <GripVertical className="h-4 w-4 cursor-grab" />
-                      <span className="text-sm font-medium text-ink">{index + 1}</span>
-                    </div>
-                  </td>
-                  <td className="max-w-xs px-3 py-4 align-middle font-medium text-ink">
-                    {scene.narration || 'Chưa có lời thoại'}
-                  </td>
-                  <td className="px-3 py-4 align-middle text-[#3F4254]">{formatClock(scene.duration)}</td>
-                  <td className="max-w-sm px-3 py-4 align-middle text-[#3F4254]">
-                    {scene.visualDescription || scene.screenText || '—'}
-                  </td>
-                  <td className="max-w-[160px] px-3 py-4 align-middle text-[#3F4254]">
+        <div className="space-y-3">
+          {scenes.map((scene, index) => (
+            <article
+              key={scene.id}
+              draggable
+              onDragStart={() => setDraggingId(scene.id)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => void onDrop(scene.id)}
+              className="ui-surface p-4 sm:p-5"
+            >
+              <div className="flex flex-col gap-4 lg:flex-row">
+                <div className="flex items-start gap-3">
+                  <div className="flex items-center gap-1 text-muted">
+                    <GripVertical className="h-4 w-4 cursor-grab" />
+                    <span className="text-sm font-semibold text-ink">{index + 1}</span>
+                  </div>
+                  <div className="h-24 w-[4.5rem] shrink-0 overflow-hidden rounded-[10px] border border-line bg-canvas">
                     {scene.generatedImage ? (
-                      <div>
-                        <p className="text-xs text-muted">
-                          {scene.generatedImage.width}×{scene.generatedImage.height} · {scene.generatedImage.provider}
-                        </p>
-                        <SceneGeneratedImagePreview
-                          imageId={scene.generatedImage.id}
-                          alt={scene.visualDescription || `Cảnh ${index + 1}`}
-                        />
-                      </div>
-                    ) : (
-                      <span className="text-sm text-muted">Chưa có ảnh</span>
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={imageBusyId === scene.id || mutations.generateSceneImage.isPending}
-                        onClick={() => void generateImage(scene)}
-                        icon={
-                          scene.generatedImage ? (
-                            <RefreshCw className="h-4 w-4" />
-                          ) : (
-                            <ImagePlus className="h-4 w-4" />
-                          )
-                        }
-                      >
-                        {imageBusyId === scene.id
-                          ? 'Đang tạo...'
-                          : scene.generatedImage
-                            ? 'Tạo lại'
-                            : 'Tạo ảnh'}
-                      </Button>
-                      <Button variant="ghost" size="sm" type="button" disabled={imageBusyId === scene.id}>
-                        <label className="cursor-pointer">
-                          Upload ảnh
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            className="sr-only"
-                            disabled={imageBusyId === scene.id || mutations.uploadSceneImage.isPending}
-                            onChange={(event) => {
-                              const file = event.target.files?.[0]
-                              if (file) void uploadImage(scene, file)
-                              event.target.value = ''
-                            }}
-                          />
-                        </label>
-                      </Button>
-                    </div>
-                    {id ? (
-                      <SceneImageGallery
-                        scriptId={id}
-                        sceneId={scene.id}
-                        sceneOrder={scene.sceneOrder}
-                        selectedImageId={scene.generatedImageAssetId}
-                        disabled={imageBusyId === scene.id || mutations.patchScene.isPending}
-                        onSelect={(assetId) => pickStoredImage(scene, assetId)}
-                        onMutated={() => {
-                          invalidateSceneGallery(scene.id)
-                          void refetch()
-                        }}
+                      <SceneGeneratedImagePreview
+                        imageId={scene.generatedImage.id}
+                        alt={scene.visualDescription || `Cảnh ${index + 1}`}
+                        className="h-full w-full object-cover"
                       />
-                    ) : null}
-                  </td>
-                  <td className="max-w-xs px-3 py-4 align-middle text-[#3F4254]">
-                    {scene.footage ? (
-                      <button
-                        type="button"
-                        className="text-left text-sm text-ink hover:underline"
-                        onClick={() => setFootageScene(scene)}
-                      >
-                        <span className="font-medium">{scene.footage.originalName}</span>
-                        <span className="mt-0.5 block text-xs text-muted">
-                          {formatDurationFromMs(scene.footage.durationMs)}
-                        </span>
-                      </button>
                     ) : (
-                      <span className="text-sm text-muted">Chưa chọn clip</span>
+                      <span className="flex h-full items-center justify-center px-1 text-center text-[10px] text-muted">
+                        Chưa có ảnh
+                      </span>
                     )}
-                  </td>
-                  <td className="px-3 py-4 align-middle">
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-ink">{scene.narration || 'Chưa có lời thoại'}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {formatClock(scene.duration)}
+                        {scene.generatedImage ? (
+                          <>
+                            {' · '}
+                            {scene.generatedImage.width}×{scene.generatedImage.height} · {scene.generatedImage.provider}
+                          </>
+                        ) : (
+                          ' · Chưa chọn ảnh render'
+                        )}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setFootageScene(scene)}
-                        icon={<Film className="h-4 w-4" />}
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => setFootageScene(scene)} icon={<Film className="h-4 w-4" />}>
                         Clip
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => void move(index, -1)} icon={<ArrowUp className="h-4 w-4" />}>
@@ -569,11 +509,78 @@ export function ScriptDetailPage() {
                         Xóa
                       </Button>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                  {(scene.visualDescription || scene.screenText) ? (
+                    <details className="text-sm text-muted">
+                      <summary className="cursor-pointer text-xs font-medium text-ink">Mô tả / chữ màn hình</summary>
+                      <p className="mt-1">{scene.visualDescription || scene.screenText}</p>
+                    </details>
+                  ) : null}
+                  {scene.footage ? (
+                    <button
+                      type="button"
+                      className="text-left text-sm text-ink hover:underline"
+                      onClick={() => setFootageScene(scene)}
+                    >
+                      Clip: <span className="font-medium">{scene.footage.originalName}</span>
+                      <span className="text-muted"> · {formatDurationFromMs(scene.footage.durationMs)}</span>
+                    </button>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={imageBusyId === scene.id || mutations.generateSceneImage.isPending}
+                      onClick={() => void generateImage(scene)}
+                      icon={
+                        scene.generatedImage ? (
+                          <RefreshCw className="h-4 w-4" />
+                        ) : (
+                          <ImagePlus className="h-4 w-4" />
+                        )
+                      }
+                    >
+                      {imageBusyId === scene.id
+                        ? 'Đang tạo...'
+                        : scene.generatedImage
+                          ? 'Tạo lại'
+                          : 'Tạo ảnh'}
+                    </Button>
+                    <Button variant="ghost" size="sm" type="button" disabled={imageBusyId === scene.id}>
+                      <label className="cursor-pointer">
+                        Upload ảnh
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          disabled={imageBusyId === scene.id || mutations.uploadSceneImage.isPending}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            if (file) void uploadImage(scene, file)
+                            event.target.value = ''
+                          }}
+                        />
+                      </label>
+                    </Button>
+                  </div>
+                  {id ? (
+                    <SceneImageGallery
+                      scriptId={id}
+                      sceneId={scene.id}
+                      sceneOrder={scene.sceneOrder}
+                      selectedImageId={scene.generatedImageAssetId}
+                      disabled={imageBusyId === scene.id || mutations.patchScene.isPending}
+                      onSelect={(assetId) => pickStoredImage(scene, assetId)}
+                      onMutated={() => {
+                        invalidateSceneGallery(scene.id)
+                        void refetch()
+                      }}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            </article>
+          ))}
         </div>
       )}
 

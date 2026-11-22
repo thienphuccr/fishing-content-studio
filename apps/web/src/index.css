@@ -2,26 +2,35 @@
 
 @theme {
   --font-sans: 'Be Vietnam Pro', Inter, ui-sans-serif, system-ui, sans-serif;
-  --color-navy: #111936;
-  --color-accent: #4778f5;
-  --color-accent-dark: #3565df;
-  --color-canvas: #f5f7fc;
+  --color-navy: #111827;
+  --color-accent: #4f46e5;
+  --color-accent-dark: #4338ca;
+  --color-primary: #4f46e5;
+  --color-canvas: #f8fafc;
   --color-surface: #ffffff;
-  --color-ink: #0f172a;
+  --color-ink: #111827;
   --color-muted: #64748b;
   --color-line: #e2e8f0;
+  --color-success: #16a34a;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
   --color-sidebar: #ffffff;
   --color-sidebar-muted: #64748b;
-  --radius-control: 12px;
-  --radius-card: 16px;
-  --radius-sheet: 24px;
-  --shadow-ui: 0 1px 2px rgb(15 23 42 / 0.05);
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-sheet: 20px;
+  --shadow-ui: 0 1px 2px rgb(17 24 39 / 0.05);
 }
 
 html,
 body,
 #root {
   min-height: 100%;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 #root {
@@ -34,6 +43,13 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+@utility ui-surface {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-line);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-ui);
 }
 
 .video-player-shell {

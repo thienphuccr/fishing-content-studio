@@ -72,7 +72,7 @@ export function ScriptVideoHistory({ scriptId, scriptTitle }: Props) {
   if (jobsQuery.isLoading) return <LoadingState label="Đang tải lịch sử video..." />
 
   return (
-    <section className="rounded-[12px] border border-line bg-canvas px-4 py-3">
+    <section className="ui-surface p-4 sm:p-5">
       <h3 className="text-sm font-semibold text-ink">Video đã dựng</h3>
       <p className="mt-1 text-xs text-muted">
         Mỗi lần render tạo một VideoJob riêng — MP4 lưu theo job ID, không ghi đè bản cũ.

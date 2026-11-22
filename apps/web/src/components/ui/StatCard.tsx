@@ -2,12 +2,12 @@ import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
 import type { ReactNode } from 'react'
 
-const CARD = {
-  amber: 'bg-linear-to-br from-[#A970DE] to-[#D47AD8]',
-  indigo: 'bg-linear-to-br from-[#12A6C8] to-[#28C4ED]',
-  green: 'bg-linear-to-br from-[#12BFA6] to-[#3DBA6A]',
-  orange: 'bg-linear-to-br from-[#F07865] to-[#FF9A4A]',
-} as const
+const ICON: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-700',
+  indigo: 'bg-indigo-100 text-indigo-700',
+  green: 'bg-emerald-100 text-success',
+  orange: 'bg-orange-100 text-orange-700',
+}
 
 export function StatCard({
   label,
@@ -22,36 +22,32 @@ export function StatCard({
   value: number
   hint?: string
   icon: ReactNode
-  tone?: keyof typeof CARD
+  tone?: keyof typeof ICON
   size?: 'md' | 'lg'
   format?: (value: number) => string
 }) {
   const large = size === 'lg'
 
   return (
-    <div
-      className={cn(
-        'rounded-[16px] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.06)] lg:p-6',
-        CARD[tone],
-      )}
-    >
+    <div className="ui-surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] leading-5 font-semibold text-white/90">{label}</p>
+          <p className="text-sm font-medium text-muted">{label}</p>
           <p
             className={cn(
-              'mt-3 leading-none font-bold tracking-tight break-words text-white',
-              large ? 'text-[42px]' : 'text-[40px]',
+              'mt-2 font-semibold tracking-tight text-ink',
+              large ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl',
             )}
           >
             {format(value)}
           </p>
-          <p className={cn('mt-3 text-xs leading-4 text-white/80', !hint && 'invisible')}>{hint || '\u00a0'}</p>
+          {hint ? <p className="mt-2 text-xs text-muted">{hint}</p> : null}
         </div>
         <div
           className={cn(
-            'flex shrink-0 items-center justify-center rounded-[14px] bg-white/20 text-white',
-            large ? 'size-14' : 'size-12',
+            'flex shrink-0 items-center justify-center rounded-[12px]',
+            large ? 'size-12' : 'size-11',
+            ICON[tone],
           )}
         >
           {icon}
