@@ -47,14 +47,16 @@ import {
   type IdeaStatus,
 } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, Lightbulb, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Lightbulb, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import type { IdeaPayload } from './api'
 import { ideaFormSchema, type IdeaFormValues } from './schema'
 import { IdeaSuggestPanel } from './IdeaSuggestPanel'
-import { ideaPublishedScriptLabel, ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
+import { ideaPublishedScriptLabel, ideaScriptViewPath } from './idea-script-link'
+import { ideaPrimaryCtaClass } from './idea-table-styles'
+import { IdeaTableActions } from './IdeaTableActions'
 import { useIdeaMutations, useIdeas } from './hooks'
 
 export function IdeasPage() {
@@ -205,7 +207,7 @@ export function IdeasPage() {
         title="Chủ đề"
         description="Tạo, tìm kiếm và theo dõi trạng thái ý tưởng nội dung."
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+          <Button icon={<Plus className="h-4 w-4" />} className={ideaPrimaryCtaClass} onClick={openCreate}>
             Thêm ý tưởng
           </Button>
         }
@@ -308,7 +310,7 @@ export function IdeasPage() {
           title="Chưa có ý tưởng"
           description="Tạo ý tưởng đầu tiên hoặc đổi bộ lọc."
           action={
-            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />}>
+            <Button onClick={openCreate} icon={<Plus className="h-4 w-4" />} className={ideaPrimaryCtaClass}>
               Thêm ý tưởng
             </Button>
           }
@@ -384,52 +386,19 @@ export function IdeasPage() {
             {
               key: 'actions',
               header: '',
-              render: (row) => {
-                const scriptCount = row.scriptCount ?? 0
-                const statusLabel = ideaScriptStatusLabel(scriptCount)
-                const generating = generatingIdeaId === row.id
-                const viewPath = ideaScriptViewPath({
-                  id: row.id,
-                  scriptCount,
-                  linkedScriptId: row.linkedScriptId,
-                })
-                return (
-                  <div
-                    className="flex flex-wrap items-center justify-end gap-1"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    {statusLabel ? (
-                      <span className="px-1 text-xs text-muted">{statusLabel}</span>
-                    ) : null}
-                    {scriptCount === 0 ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={Boolean(generatingIdeaId) || scripts.generateDraft.isPending}
-                        onClick={() => void generateFromIdea(row)}
-                        icon={<Sparkles className="h-4 w-4" />}
-                      >
-                        {generating ? 'Đang tạo...' : 'Tạo kịch bản AI'}
-                      </Button>
-                    ) : viewPath ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => viewScriptsForIdea(row)}
-                        icon={<Eye className="h-4 w-4" />}
-                      >
-                        Xem kịch bản
-                      </Button>
-                    ) : null}
-                    <Button variant="ghost" size="sm" onClick={() => openEdit(row)} icon={<Pencil className="h-4 w-4" />}>
-                      Sửa
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setPendingDelete(row)} icon={<Trash2 className="h-4 w-4" />}>
-                      Xóa
-                    </Button>
-                  </div>
-                )
-              },
+              render: (row) => (
+                <div onClick={(event) => event.stopPropagation()}>
+                  <IdeaTableActions
+                    row={row}
+                    generating={generatingIdeaId === row.id}
+                    generateDisabled={Boolean(generatingIdeaId) || scripts.generateDraft.isPending}
+                    onGenerate={() => void generateFromIdea(row)}
+                    onView={() => viewScriptsForIdea(row)}
+                    onEdit={() => openEdit(row)}
+                    onDelete={() => setPendingDelete(row)}
+                  />
+                </div>
+              ),
             },
           ]}
         />
