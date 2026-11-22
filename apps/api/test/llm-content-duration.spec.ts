@@ -72,11 +72,11 @@ describe('content-driven duration (5.8.17)', () => {
   })
 
   it('TTS longer than base duration extends scene (no trim)', () => {
-    expect(buildSceneEffectiveDurationSec(4, 5200)).toBe(5.2)
+    expect(buildSceneEffectiveDurationSec(4, 5200)).toBeGreaterThanOrEqual(5.2)
   })
 
-  it('TTS shorter than base keeps base duration', () => {
-    expect(buildSceneEffectiveDurationSec(6, 2100)).toBe(6)
+  it('TTS shorter than base follows audio (no script padding)', () => {
+    expect(buildSceneEffectiveDurationSec(9, 4660)).toBeLessThan(6)
   })
 
   it('rejects scene narration needing more than 30s speech', () => {

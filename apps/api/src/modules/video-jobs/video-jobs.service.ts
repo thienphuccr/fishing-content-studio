@@ -469,8 +469,12 @@ export class VideoJobsService {
           if (!tts.words.length) {
             throw new Error(`Cảnh ${scene.sceneOrder}: TTS không trả WordBoundary.`)
           }
-          effectiveSec = buildSceneEffectiveDurationSec(baseDurationSec, tts.durationMs)
-          if (effectiveSec > baseDurationSec) extendedScenes.push(scene.sceneOrder)
+          const isLastScene = sceneIndex === scenes.length - 1
+          effectiveSec = buildSceneEffectiveDurationSec(baseDurationSec, tts.durationMs, {
+            words: tts.words,
+            isLastScene,
+          })
+          if (tts.durationMs / 1000 > baseDurationSec) extendedScenes.push(scene.sceneOrder)
           const sceneCapMs = offsetMs + Math.round(effectiveSec * 1000)
           globalCues.push(...buildGlobalCuesFromSceneTts(tts.words, offsetMs, tts.durationMs, sceneCapMs))
           voiceFile = path.basename(voicePath)
