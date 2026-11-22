@@ -235,7 +235,7 @@ export class FfmpegRunner {
     await this.run(this.ffmpegBin(), args)
   }
 
-  private async assertXfadeAvailable() {
+  async assertXfadeAvailable() {
     const filters = await this.runCapture(this.ffmpegBin(), ['-hide_banner', '-filters'], 15_000).catch(() => '')
     if (!/\bxfade\b/.test(filters)) {
       throw new Error('FFmpeg thiếu bộ lọc xfade. Không ghép chuyển cảnh được — chọn Không hiệu ứng hoặc nâng cấp FFmpeg.')

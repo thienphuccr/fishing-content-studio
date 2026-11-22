@@ -3,7 +3,6 @@ import {
   PORTRAIT_H,
   PORTRAIT_W,
   SCRIPT_IMAGES_FPS,
-  buildScriptImagesKenBurnsFilter,
   isExactPortraitCanvas,
   portraitBlurPadFilterGraph,
 } from './vertical-portrait-fit'
@@ -32,9 +31,15 @@ export function normalizeVideoTransitionPreset(raw?: string | null): VideoTransi
   return PRESET_ALIASES[key] ?? DEFAULT_VIDEO_TRANSITION_PRESET
 }
 
+/** Gentle only — đủ nhận ra trên điện thoại, không như dynamic. */
+export const GENTLE_ZOOM_DELTA = 0.08
+export const GENTLE_PAN_PX = 40
+export const GENTLE_XFADE_SEC = 0.55
+
 /** Crossfade duration between scenes (seconds); audio stays hard-cut — video pads compensate. */
 export function transitionOverlapSec(preset: VideoTransitionPreset): number {
   if (preset === 'none') return 0
+  if (preset === 'gentle') return GENTLE_XFADE_SEC
   if (preset === 'dynamic') return 0.42
   return 0.38
 }
@@ -142,6 +147,25 @@ function portraitBaseThenMotion(motion: string, width: number, height: number): 
   return `${portraitBlurPadFilterGraph('[canvas]')};[canvas]${motion},format=yuv420p`
 }
 
+/** Ken Burns rõ hơn preset legacy 2%: zoom xen kẽ + pan chậm, vẫn giữ khung 9:16. */
+export function buildGentleSceneMotionFilter(
+  frames: number,
+  fps: number,
+  sceneIndex: number,
+  width: number,
+  height: number,
+): string {
+  const n = Math.max(1, frames)
+  const zoomIn = sceneIndex % 2 === 0
+  const delta = GENTLE_ZOOM_DELTA
+  const zExpr = zoomIn ? `1+${delta}*on/${n}` : `1+${delta}-${delta}*on/${n}`
+  const panSign = zoomIn ? 1 : -1
+  const panX = GENTLE_PAN_PX
+  const panY = Math.round(GENTLE_PAN_PX * 0.35)
+  const motion = `zoompan=z='${zExpr}':x='(iw-iw/zoom)/2+${panSign}*${panX}*sin(PI*on/${n})':y='(ih-ih/zoom)/2+${panY}*sin(PI*on/${n})':d=${n}:s=${PORTRAIT_W}x${PORTRAIT_H}:fps=${fps}`
+  return portraitBaseThenMotion(motion, width, height)
+}
+
 export function buildSceneSegmentVideoFilter(input: {
   preset: VideoTransitionPreset
   sceneIndex: number
@@ -165,12 +189,7 @@ export function buildSceneSegmentVideoFilter(input: {
   }
 
   if (motionPreset === 'gentle') {
-    return buildScriptImagesKenBurnsFilter({
-      width: input.width,
-      height: input.height,
-      frames: n,
-      fps,
-    })
+    return buildGentleSceneMotionFilter(n, fps, input.sceneIndex, input.width, input.height)
   }
 
   if (motionPreset === 'dynamic') {
