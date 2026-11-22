@@ -94,8 +94,16 @@ const COLLAGE_IMAGE_PATTERNS: RegExp[] = [
   /\bstoryboard\s+(grid|panel)\b/i,
 ]
 
+/** Bỏ cảnh báo phủ định (Gemini hay ghi "no collage") — chỉ bắt yêu cầu/ghép ảnh thật. */
+function scrubCollageNegatives(imagePromptEn: string): string {
+  return imagePromptEn
+    .replace(/\b(no|not a|not|without)\s+collage\b/gi, ' ')
+    .replace(/\bavoid\s*:\s*collage\b/gi, ' ')
+    .replace(/\bcollage\s*:\s*no\b/gi, ' ')
+}
+
 export function collageImagePromptError(imagePromptEn: string, sceneIndex: number): string | null {
-  const t = imagePromptEn.trim()
+  const t = scrubCollageNegatives(imagePromptEn.trim())
   for (const pattern of COLLAGE_IMAGE_PATTERNS) {
     if (pattern.test(t)) {
       return `Cảnh ${sceneIndex + 1}: imagePromptEn phải mô tả một ảnh đơn — không collage/contact sheet/panel ghép.`

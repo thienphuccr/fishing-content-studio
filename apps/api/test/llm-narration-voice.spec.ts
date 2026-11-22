@@ -47,6 +47,15 @@ describe('llm narration voice', () => {
     const longCollage =
       'Photorealistic vertical 9:16 documentary photograph. Vietnamese sea fishing collage contact sheet with multiple panels. Realistic water and gear. Single file look only. No text or logos.'
     expect(collageImagePromptError(longCollage, 0)).toMatch(/collage/)
+    const noCollageOk =
+      'Photorealistic vertical 9:16 documentary photograph. Vietnamese angler at lake sunrise, single scene, sharp focus on twisted mono line, no collage.'
+    expect(collageImagePromptError(noCollageOk, 0)).toBeNull()
+    expect(collageImagePromptError('Photorealistic grid of images showing reel setup steps.', 0)).toMatch(
+      /collage/,
+    )
+    expect(collageImagePromptError('Documentary montage of photos at Vietnamese lake shore.', 0)).toMatch(
+      /collage/,
+    )
     const raw = buildFakeDraft({ topic: 'câu đáy', targetDurationSec: 30 })
     raw.scenes[2]!.imagePromptEn = longCollage
     expect(() => parseScriptDraft(raw, plan)).toThrow(/collage/)
