@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import { DEFAULT_TARGET_DURATION_SEC, type DraftPlan, resolveDraftPlan } from '@fcs/shared'
 import { isContentPillar } from '@fcs/shared'
 import {
-  MAX_DRAFT_NARRATION_CHARS,
   MAX_DRAFT_SCENES,
   MIN_DRAFT_SCENES,
   TARGET_DRAFT_DURATION_MAX,
@@ -76,14 +76,6 @@ export const llmDraftSchema = z
     scenes: z.array(llmDraftSceneSchema).min(MIN_DRAFT_SCENES).max(MAX_DRAFT_SCENES),
   })
   .superRefine((draft, ctx) => {
-    const total = draft.scenes.reduce((sum, scene) => sum + scene.narration.length, 0)
-    if (total > MAX_DRAFT_NARRATION_CHARS) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `Tổng lời thoại vượt ${MAX_DRAFT_NARRATION_CHARS} ký tự (nhận ${total}).`,
-        path: ['scenes'],
-      })
-    }
     const narrations = draft.scenes.map((s) => s.narration.trim().toLowerCase())
     const dup = narrations.find((n, i) => narrations.indexOf(n) !== i)
     if (dup) {
@@ -98,14 +90,6 @@ export const llmDraftSchema = z
         })
         break
       }
-    }
-    const durationGuess = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
-    if (durationGuess > 0 && (durationGuess < TARGET_DRAFT_DURATION_MIN || durationGuess > TARGET_DRAFT_DURATION_MAX)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `Tổng durationSeconds nên trong ${TARGET_DRAFT_DURATION_MIN}–${TARGET_DRAFT_DURATION_MAX} giây.`,
-        path: ['scenes'],
-      })
     }
   })
 
@@ -125,12 +109,39 @@ export const ideaSuggestionsSchema = z.object({
   suggestions: z.array(ideaSuggestionSchema).min(1).max(12),
 })
 
-export function parseScriptDraft(raw: unknown): LlmDraft {
+function validateDraftAgainstPlan(draft: LlmDraft, plan: DraftPlan) {
+  const maxAllowed = Math.min(plan.maxScenes, plan.sceneMax)
+  if (draft.scenes.length < plan.sceneMin || draft.scenes.length > maxAllowed) {
+    throw new Error(
+      `Số cảnh (${draft.scenes.length}) phải trong ${plan.sceneMin}–${maxAllowed} cho mục tiêu ${plan.targetDurationSec}s.`,
+    )
+  }
+  const total = totalNarrationChars(draft)
+  if (total > plan.maxNarrationChars) {
+    throw new Error(
+      `Tổng lời thoại vượt ${plan.maxNarrationChars} ký tự cho ${plan.targetDurationSec}s (nhận ${total}).`,
+    )
+  }
+  const durationGuess = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
+  if (durationGuess > 0) {
+    const slackLow = 5
+    const slackHigh = 12
+    if (durationGuess < plan.targetDurationSec - slackLow || durationGuess > plan.targetDurationSec + slackHigh) {
+      throw new Error(
+        `Tổng durationSeconds (${durationGuess}s) không khớp mục tiêu ~${plan.targetDurationSec}s (±${slackLow}/${slackHigh}).`,
+      )
+    }
+  }
+}
+
+export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
   const parsed = llmDraftSchema.safeParse(raw)
   if (!parsed.success) {
     const first = parsed.error.issues[0]
     throw new Error(first?.message || 'Bản nháp AI không đúng schema.')
   }
+  const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
+  validateDraftAgainstPlan(parsed.data, ctx)
   return parsed.data
 }
 
@@ -148,10 +159,13 @@ export function totalNarrationChars(draft: { scenes: { narration: string }[] }) 
   return draft.scenes.reduce((sum, scene) => sum + scene.narration.length, 0)
 }
 
-export function estimateDraftDurationSeconds(draft: LlmDraft): number {
+export function estimateDraftDurationSeconds(draft: LlmDraft, targetDurationSec?: number): number {
   const fromScenes = draft.scenes.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
-  if (fromScenes >= TARGET_DRAFT_DURATION_MIN && fromScenes <= TARGET_DRAFT_DURATION_MAX) return fromScenes
+  if (fromScenes >= TARGET_DRAFT_DURATION_MIN && fromScenes <= TARGET_DRAFT_DURATION_MAX) {
+    return fromScenes
+  }
   const chars = totalNarrationChars(draft)
   const est = Math.round(chars / 13)
-  return Math.min(TARGET_DRAFT_DURATION_MAX, Math.max(TARGET_DRAFT_DURATION_MIN, est))
+  const cap = targetDurationSec ?? TARGET_DRAFT_DURATION_MAX
+  return Math.min(TARGET_DRAFT_DURATION_MAX, Math.max(TARGET_DRAFT_DURATION_MIN, Math.min(est, cap)))
 }

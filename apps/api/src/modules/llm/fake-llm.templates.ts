@@ -1,9 +1,14 @@
 import {
   CONTENT_PILLARS,
   PILLAR_DEFAULT_IDEA_CATEGORY,
+  VISUAL_STYLE_PROMPT,
   type ContentPillar,
+  defaultVisualStyleForPillar,
+  isVisualStyle,
   normalizeTitleForDedupe,
   isContentPillar,
+  pickTargetSceneCount,
+  resolveDraftPlan,
 } from '@fcs/shared'
 import type { IdeaSuggestionDto, LlmDraftInput, LlmSceneVisualFields } from './llm.types'
 import { formatSceneVisualDescription, resolvePillarVisualDefaults } from './llm-visual'
@@ -90,6 +95,20 @@ const IDEA_POOL: Record<ContentPillar, Array<Omit<IdeaSuggestionDto, 'suggestedC
     },
   ],
 }
+
+const GENERIC_EXTRA_NARRATIONS = [
+  'Giữ nhịp thở đều — tay cầm ổn mới cảm được phản hồi từ mồi hoặc môi trường.',
+  'Quan sát thêm vài giây trước khi đổi mồi hoặc chỉnh độ sâu.',
+  'Ghi nhớ điểm này để lần sau không lặp cùng một sai sót.',
+  'Ánh sáng và góc quay giữ ổn định để người xem theo dõi dễ hơn.',
+  'Chỉ điều chỉnh một yếu tố mỗi lần — đừng đổi hết cùng lúc.',
+  'Dọn dẹp nhanh quanh khu vực làm việc để an toàn và gọn hình.',
+  'So sánh trước và sau thao tác để thấy khác biệt rõ ràng.',
+  'Nếu không chắc, dừng lại quan sát thêm thay vì làm gấp.',
+  'Giữ cùng nhân vật và bối cảnh để mạch video liền mạch.',
+  'Kết cảnh bằng một chi tiết nhỏ dễ nhớ cho người xem.',
+  'Tránh phóng đại — chỉ mô tả những gì có thể thấy trong khung hình.',
+]
 
 const SCRIPT_BLUEPRINTS: Record<ContentPillar, SceneBlueprint[]> = {
   FISHING: [
@@ -379,36 +398,68 @@ export function buildSuggestions(input: {
 
 export function buildScenesForTopic(input: LlmDraftInput): {
   pillar: ContentPillar
-  scenes: Array<{ narration: string; visualDescription: string; screenText: string }>
+  scenes: Array<{ narration: string; visualDescription: string; screenText: string; durationSeconds: number }>
   sharedVisualContext: ReturnType<typeof resolvePillarVisualDefaults>['shared']
 } {
   const pillar = resolvePillar(input)
   const defaults = resolvePillarVisualDefaults(pillar, input.category)
   const blueprint = SCRIPT_BLUEPRINTS[pillar]
   const topic = input.topic.trim() || blueprint[0].narration
+  const plan = resolveDraftPlan({
+    targetDurationSec: input.targetDurationSec,
+    maxScenes: input.maxScenes,
+    visualStyle: input.visualStyle,
+    pillar,
+    category: input.category,
+  })
+  const targetCount = input.targetSceneCount ?? pickTargetSceneCount(plan.targetDurationSec, plan.maxScenes)
+  const perSceneDuration = Math.max(1, Math.min(15, Math.round(plan.targetDurationSec / targetCount)))
 
-  const scenes = blueprint.map((row, index) => {
+  const visualStyle =
+    input.visualStyle && isVisualStyle(input.visualStyle)
+      ? input.visualStyle
+      : defaultVisualStyleForPillar(pillar, input.category)
+
+  const scenes: Array<{ narration: string; visualDescription: string; screenText: string; durationSeconds: number }> =
+    []
+
+  for (let index = 0; index < targetCount; index++) {
+    const row = blueprint[index % blueprint.length]
+    const cycle = Math.floor(index / blueprint.length)
     const avoid = row.visual.avoid ?? defaults.avoidBase
+    const subject =
+      cycle === 0 ? row.visual.subject : `${row.visual.subject} (góc ${index + 1}, chi tiết bổ sung)`
+    const action =
+      cycle === 0 ? row.visual.action : `${row.visual.action}, thể hiện bước ${index + 1} trong chuỗi`
     const visual: LlmSceneVisualFields = {
-      subject: row.visual.subject,
-      action: row.visual.action,
+      subject,
+      action,
       location: row.visual.location || defaults.locationBase,
       timeLighting: row.visual.timeLighting || defaults.shared.timeLighting,
       camera: row.visual.camera,
       equipment: row.visual.equipment || defaults.equipmentBase,
       avoid,
     }
-    return {
-      narration:
-        index === 0 && input.topic.trim()
-          ? topic.length < 220
-            ? topic
-            : row.narration
-          : row.narration,
-      visualDescription: formatSceneVisualDescription(visual),
-      screenText: row.screenText ?? '',
+    let narration = row.narration
+    if (index === 0 && input.topic.trim()) {
+      narration = topic.length < 220 ? topic : row.narration
+    } else if (index >= blueprint.length) {
+      narration =
+        GENERIC_EXTRA_NARRATIONS[index - blueprint.length] ??
+        `Góc ${index + 1}: ${topic.slice(0, 72)} — bổ sung nhịp cho video ~${plan.targetDurationSec}s.`
     }
-  })
+    scenes.push({
+      narration,
+      visualDescription: formatSceneVisualDescription(visual),
+      screenText: index < blueprint.length ? (row.screenText ?? '') : '',
+      durationSeconds: perSceneDuration,
+    })
+  }
 
-  return { pillar, scenes, sharedVisualContext: defaults.shared }
+  const sharedVisualContext = {
+    ...defaults.shared,
+    imageStyle: `${VISUAL_STYLE_PROMPT[visualStyle]} · ${defaults.shared.imageStyle}`,
+  }
+
+  return { pillar, scenes, sharedVisualContext }
 }

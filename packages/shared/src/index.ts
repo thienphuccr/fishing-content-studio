@@ -250,6 +250,32 @@ export {
   type ContentPillar,
 } from './content-pillars'
 
+export {
+  VISUAL_STYLES,
+  VISUAL_STYLE_LABELS,
+  VISUAL_STYLE_PROMPT,
+  DEFAULT_VISUAL_STYLE,
+  defaultVisualStyleForPillar,
+  isVisualStyle,
+  type VisualStyle,
+} from './visual-styles'
+
+export {
+  DEFAULT_TARGET_DURATION_SEC,
+  ABSOLUTE_MAX_SCENES,
+  SCRIPT_RENDER_MAX_TOTAL_SEC,
+  IMAGE_MAX_PER_SCRIPT_PER_DAY,
+  sceneCountBounds,
+  pickTargetSceneCount,
+  maxNarrationCharsForDuration,
+  resolveDraftPlan,
+  previewDraftPlan,
+  clampDuration,
+  type DraftPlan,
+  type DraftPlanInput,
+  type DraftPlanPreview,
+} from './draft-planning'
+
 export const defaultSettings = (): AppSettings => ({
   channelName: 'Fishing Lab',
   username: 'fishinglab.vn',

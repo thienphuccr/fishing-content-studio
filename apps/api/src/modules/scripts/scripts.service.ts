@@ -9,7 +9,9 @@ import {
 import { Prisma, ScriptProductionMode, ScriptStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { rethrowUnique } from '../../common/prisma-errors'
+import fs from 'node:fs/promises'
 import { PrismaService } from '../../database/prisma.service'
+import { generatedImageFile } from '../video-jobs/storage-paths'
 import { FootageService } from '../footage/footage.service'
 import {
   GeneratedImageService,
@@ -19,6 +21,7 @@ import {
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
+import { resolveDraftPlan } from '@fcs/shared'
 import { formatVisualBibleBlock } from '../llm/llm-visual'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
 import { DEFAULT_TTS_VOICE } from '../tts/tts.types'
@@ -228,6 +231,16 @@ export class ScriptsService {
     return this.getScene(userId, scriptId, sceneId)
   }
 
+  async listGeneratedImages(userId: string, scriptId: string) {
+    await this.get(userId, scriptId)
+    const rows = await this.prisma.generatedImageAsset.findMany({
+      where: { userId, scriptId },
+      orderBy: [{ variant: 'desc' }, { createdAt: 'desc' }],
+      select: generatedImageEmbed.select,
+    })
+    return rows.map((row) => withImagePreviewUrl(row))
+  }
+
   async addScene(userId: string, scriptId: string, dto: CreateScriptSceneDto) {
     await this.get(userId, scriptId)
     const last = await this.prisma.scriptScene.findFirst({
@@ -260,7 +273,7 @@ export class ScriptsService {
       })
       if (clash) throw new BadRequestException('sceneOrder already exists on this script.')
     }
-    const { footageAssetId, ...fields } = dto
+    const { footageAssetId, generatedImageAssetId, ...fields } = dto
     const data: Prisma.ScriptSceneUpdateInput = { ...fields }
     if (footageAssetId !== undefined) {
       if (footageAssetId === null) {
@@ -268,6 +281,24 @@ export class ScriptsService {
       } else {
         await this.footage.getOwned(userId, footageAssetId)
         data.footage = { connect: { id: footageAssetId } }
+      }
+    }
+    if (generatedImageAssetId !== undefined) {
+      if (generatedImageAssetId === null) {
+        data.generatedImage = { disconnect: true }
+      } else {
+        const asset = await this.prisma.generatedImageAsset.findFirst({
+          where: { id: generatedImageAssetId, userId, scriptId },
+        })
+        if (!asset) {
+          throw new BadRequestException('Ảnh không thuộc kịch bản hoặc không tồn tại.')
+        }
+        try {
+          await fs.access(generatedImageFile(userId, asset.id, asset.storedName))
+        } catch {
+          throw new BadRequestException('File ảnh đã chọn không còn trên đĩa.')
+        }
+        data.generatedImage = { connect: { id: generatedImageAssetId } }
       }
     }
     return this.prisma.scriptScene.update({
@@ -328,6 +359,13 @@ export class ScriptsService {
       extra = [idea.description, idea.contentAngle, idea.targetAudience, idea.notes].filter(Boolean).join('\n')
     }
 
+    const plan = resolveDraftPlan({
+      targetDurationSec: dto.targetDurationSec,
+      maxScenes: dto.maxScenes,
+      visualStyle: dto.visualStyle,
+      category,
+    })
+
     if (this.generating.has(userId)) {
       throw new ConflictException('Đang tạo bản nháp. Đợi xong rồi thử lại.')
     }
@@ -336,7 +374,15 @@ export class ScriptsService {
       let raw: unknown
       const llmStarted = Date.now()
       try {
-        raw = await this.llm.generateDraft({ topic, category, extra })
+        raw = await this.llm.generateDraft({
+          topic,
+          category,
+          extra,
+          targetDurationSec: plan.targetDurationSec,
+          maxScenes: plan.maxScenes,
+          visualStyle: plan.visualStyle,
+          targetSceneCount: plan.targetSceneCount,
+        })
       } catch (error) {
         const log = buildLlmFailureLog(error, Date.now() - llmStarted)
         this.logger.warn(JSON.stringify(log))
@@ -345,19 +391,24 @@ export class ScriptsService {
 
       let draft: LlmDraft
       try {
-        draft = parseScriptDraft(raw)
+        draft = parseScriptDraft(raw, plan)
       } catch (error) {
         throw new BadRequestException(error instanceof Error ? error.message : 'Bản nháp AI không hợp lệ.')
       }
 
-      return await this.persistGeneratedDraft(userId, ideaId, draft)
+      return await this.persistGeneratedDraft(userId, ideaId, draft, plan)
     } finally {
       this.generating.delete(userId)
     }
   }
 
-  private async persistGeneratedDraft(userId: string, ideaId: string | null, draft: LlmDraft) {
-    const estimatedDuration = estimateDraftDurationSeconds(draft)
+  private async persistGeneratedDraft(
+    userId: string,
+    ideaId: string | null,
+    draft: LlmDraft,
+    plan: ReturnType<typeof resolveDraftPlan>,
+  ) {
+    const estimatedDuration = estimateDraftDurationSeconds(draft, plan.targetDurationSec)
     const sceneCount = draft.scenes.length
     const hashtags = draft.hashtags.map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
     return this.prisma.$transaction(async (tx) => {
@@ -368,8 +419,8 @@ export class ScriptsService {
           title: draft.title,
           hook: draft.hook,
           introduction: draft.sharedVisualContext
-            ? `${AI_DRAFT_NOTE}\n\n${formatVisualBibleBlock(draft.sharedVisualContext)}`
-            : AI_DRAFT_NOTE,
+            ? `${AI_DRAFT_NOTE}\n\n${formatVisualBibleBlock(draft.sharedVisualContext)}\nPhong cách hình: ${plan.visualStyle} · Mục tiêu ~${plan.targetDurationSec}s, ${draft.scenes.length} cảnh.`
+            : `${AI_DRAFT_NOTE}\nPhong cách hình: ${plan.visualStyle} · Mục tiêu ~${plan.targetDurationSec}s.`,
           mainContent: draft.scenes.map((scene) => scene.narration).join('\n\n'),
           conclusion: draft.cta,
           caption: draft.caption,

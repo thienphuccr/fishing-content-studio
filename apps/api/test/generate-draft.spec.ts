@@ -68,15 +68,15 @@ describe('POST /scripts/generate-draft', () => {
     expect(response.status).toBe(401)
   })
 
-  it('creates a DRAFT script with 3–5 scenes from a topic', async () => {
+  it('creates a DRAFT script with ~8 scenes (default 30s) from a topic', async () => {
     const created = await json('POST', '/scripts/generate-draft', tokenA, { topic: 'câu mực đêm ven bờ' })
     expect(created.status).toBe('DRAFT')
     expect(created.userId).toBe(userIdA)
     expect(created.ideaId).toBeNull()
-    expect(created.scenes.length).toBeGreaterThanOrEqual(3)
-    expect(created.scenes.length).toBeLessThanOrEqual(5)
+    expect(created.scenes.length).toBeGreaterThanOrEqual(6)
+    expect(created.scenes.length).toBeLessThanOrEqual(8)
     const total = created.scenes.reduce((sum: number, scene: { narration: string }) => sum + scene.narration.length, 0)
-    expect(total).toBeLessThanOrEqual(800)
+    expect(total).toBeLessThanOrEqual(720)
     expect(created.introduction).toMatch(/Bản nháp AI/)
     expect(created.hook).toBeTruthy()
     expect(created.conclusion).toBeTruthy()
@@ -115,6 +115,32 @@ describe('POST /scripts/generate-draft', () => {
       expect(await prisma.script.count({ where: { userId: userIdA } })).toBe(before)
     }
     delete process.env.FAKE_LLM_FAIL
+  })
+
+  it.each([
+    ['upstream_503', 503],
+    ['upstream_502', 503],
+    ['upstream_429', 429],
+    ['upstream_401', 502],
+    ['upstream_403', 502],
+    ['timeout', 504],
+    ['missing_key', 500],
+  ] as const)('maps LLM failure %s to HTTP %s and does not persist', async (fail, expectedStatus) => {
+    const before = await prisma.script.count({ where: { userId: userIdA } })
+    process.env.FAKE_LLM_FAIL = fail
+    try {
+      const response = await raw('POST', '/scripts/generate-draft', tokenA, { topic: 'map lỗi LLM' })
+      expect(response.status).toBe(expectedStatus)
+      expect(await prisma.script.count({ where: { userId: userIdA } })).toBe(before)
+      const body = (await response.json()) as { message?: string }
+      expect(typeof body.message).toBe('string')
+      expect(String(body.message).length).toBeGreaterThan(0)
+      if (fail === 'missing_key') {
+        expect(String(body.message)).not.toMatch(/GEMINI_API_KEY/)
+      }
+    } finally {
+      delete process.env.FAKE_LLM_FAIL
+    }
   })
 
   it('rolls back the transaction when persist fails', async () => {
@@ -157,9 +183,10 @@ describe('POST /scripts/generate-draft', () => {
     const before = await prisma.script.count({ where: { userId: userIdA } })
     try {
       const response = await raw('POST', '/scripts/generate-draft', tokenA, { topic: 'không fallback' })
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(500)
       const body = (await response.json()) as { message?: string }
-      expect(String(body.message)).toMatch(/GEMINI_API_KEY/)
+      expect(String(body.message)).not.toMatch(/GEMINI_API_KEY/)
+      expect(String(body.message)).toMatch(/Cấu hình LLM/)
       expect(await prisma.script.count({ where: { userId: userIdA } })).toBe(before)
     } finally {
       process.env.LLM_PROVIDER = 'fake'

@@ -39,6 +39,7 @@ export type ScenePayload = {
   screenText?: string
   transition?: string
   footageAssetId?: string | null
+  generatedImageAssetId?: string | null
 }
 
 export async function listScripts(query: ScriptQuery) {
@@ -56,7 +57,15 @@ export async function createScript(payload: ScriptPayload) {
   return data
 }
 
-export async function generateScriptDraft(payload: { ideaId?: string; topic?: string }) {
+export type GenerateDraftPayload = {
+  ideaId?: string
+  topic?: string
+  targetDurationSec?: number
+  maxScenes?: number
+  visualStyle?: string
+}
+
+export async function generateScriptDraft(payload: GenerateDraftPayload) {
   const { data } = await apiClient.post<Script>('/scripts/generate-draft', payload, { timeout: 90_000 })
   return data
 }
@@ -88,6 +97,13 @@ export async function deleteScene(scriptId: string, sceneId: string) {
 
 export async function reorderScenes(scriptId: string, sceneIds: string[]) {
   const { data } = await apiClient.post<ScriptScene[]>(`/scripts/${scriptId}/scenes/reorder`, { sceneIds })
+  return data
+}
+
+export async function listScriptGeneratedImages(scriptId: string) {
+  const { data } = await apiClient.get<import('@/types/api').SceneGeneratedImage[]>(
+    `/scripts/${scriptId}/generated-images`,
+  )
   return data
 }
 

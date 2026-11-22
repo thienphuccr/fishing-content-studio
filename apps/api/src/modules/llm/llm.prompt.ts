@@ -1,11 +1,26 @@
-import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS } from '@fcs/shared'
+import {
+  CONTENT_PILLAR_LABELS,
+  CONTENT_PILLARS,
+  VISUAL_STYLE_PROMPT,
+  maxNarrationCharsForDuration,
+  resolveDraftPlan,
+} from '@fcs/shared'
 import type { LlmDraftInput, SuggestIdeasInput } from './llm.types'
-import { MAX_DRAFT_SCENES, MIN_DRAFT_SCENES, TARGET_DRAFT_DURATION_MAX, TARGET_DRAFT_DURATION_MIN } from './llm.types'
 
 export function buildScriptDraftPrompt(input: LlmDraftInput) {
   const category = input.category?.trim() ? `Danh mục: ${input.category.trim()}` : 'Danh mục: không chỉ định'
   const pillar = input.pillar?.trim() ? `Nhóm nội dung: ${input.pillar.trim()}` : ''
   const extra = input.extra?.trim() ? `Ghi chú thêm: ${input.extra.trim()}` : ''
+  const plan = resolveDraftPlan({
+    targetDurationSec: input.targetDurationSec,
+    maxScenes: input.maxScenes,
+    visualStyle: input.visualStyle,
+    pillar: input.pillar,
+    category: input.category,
+  })
+  const sceneTarget = input.targetSceneCount ?? plan.targetSceneCount
+  const narrationMax = maxNarrationCharsForDuration(plan.targetDurationSec)
+  const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
   return `Bạn là biên kịch nội dung TikTok dọc 9:16 về cá và thủy sản tại Việt Nam. Tiếng Việt tự nhiên, không giật tít sai.
 
 Chủ đề: ${input.topic.trim()}
@@ -15,7 +30,9 @@ ${extra}
 
 Yêu cầu:
 - Bản NHÁP để người dùng duyệt. Không khẳng định sự thật chưa kiểm chứng.
-- ${MIN_DRAFT_SCENES}–${MAX_DRAFT_SCENES} cảnh. Tổng video mục tiêu ${TARGET_DRAFT_DURATION_MIN}–${TARGET_DRAFT_DURATION_MAX} giây.
+- Thời lượng mục tiêu: ${plan.targetDurationSec} giây. Khoảng ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (ưu tiên ~${sceneTarget} nếu nội dung phù hợp).
+- Tổng lời thoại các cảnh không vượt ${narrationMax} ký tự. durationSeconds các cảnh cộng lại gần ${plan.targetDurationSec}s.
+- Phong cách hình ảnh: ${plan.visualStyle} — ${styleHint}
 - Hook rõ trong 2–3 giây đầu (cảnh 1).
 - Mỗi cảnh: narration (lời TTS), screenText, durationSeconds (tuỳ chọn), và mô tả hình đủ trường sceneVisual HOẶC visualDescription dạng:
   Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, cụ thể).
