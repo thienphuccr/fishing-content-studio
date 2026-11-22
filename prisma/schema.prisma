@@ -164,6 +164,7 @@ model ScriptScene {
   duration          Int      @default(0)
   narration         String   @default("")
   visualDescription String   @default("")
+  imagePromptEn     String   @default("")
   screenText        String   @default("")
   transition        String   @default("")
   footageAssetId         String?

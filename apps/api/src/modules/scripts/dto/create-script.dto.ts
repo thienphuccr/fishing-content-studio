@@ -38,6 +38,11 @@ export class CreateScriptSceneDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(1800)
+  imagePromptEn?: string
+
+  @IsOptional()
+  @IsString()
   @MaxLength(200)
   screenText?: string
 

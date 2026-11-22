@@ -152,6 +152,23 @@ Avoid: logo`
     expect(prompt).toMatch(/Góc bóng râm/i)
   })
 
+  it('prefers stored imagePromptEn for Cloudflare', () => {
+    const en =
+      'Photorealistic vertical 9:16. Vietnamese angler at pond midday with float and umbrella. Eye-level shot. No text.'
+    const prompt = buildSceneImagePrompt(
+      {
+        imagePromptEn: en,
+        visualDescription: 'Subject: ignored when en present',
+        narration: 'Không đưa vào prompt',
+        screenText: '',
+        sceneOrder: 2,
+      },
+      'cloudflare',
+    )
+    expect(prompt).toContain(en)
+    expect(prompt).not.toContain('Không đưa vào prompt')
+  })
+
   it('keeps fake provider using combined scene fields', () => {
     const prompt = buildSceneImagePrompt(
       {

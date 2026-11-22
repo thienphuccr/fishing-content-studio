@@ -6,6 +6,7 @@ import path from 'node:path'
 import { defaultFontFile } from '../../media/default-font'
 import { DEFAULT_IMAGE_HEIGHT, DEFAULT_IMAGE_WIDTH } from './image.types'
 import type { SceneTextOverlayCopy } from './scene-image-text-content'
+import { estimateDrawtextWidthPx } from './scene-overlay-text-width'
 
 function ffmpegBin() {
   return process.env.FFMPEG_PATH?.trim() || 'ffmpeg'
@@ -33,6 +34,31 @@ function wrapTextLines(text: string, maxChars: number, maxLines: number) {
   return lines.slice(0, maxLines)
 }
 
+function pushHighlightedLine(
+  filters: string[],
+  fontOpt: string,
+  line: string,
+  x: number,
+  y: number,
+  fontSize: number,
+  highlight: string | null,
+) {
+  const parts = splitForHighlightedDraw(line, highlight)
+  let cx = x
+  const segments = [
+    { text: parts.before, color: 'white' as const },
+    { text: parts.highlight, color: '0xFFD200' as const },
+    { text: parts.after, color: 'white' as const },
+  ]
+  for (const segment of segments) {
+    if (!segment.text) continue
+    filters.push(
+      `drawtext=${fontOpt}text='${escapeDrawtext(segment.text)}':x=${cx}:y=${y}:fontsize=${fontSize}:fontcolor=${segment.color}`,
+    )
+    cx += estimateDrawtextWidthPx(segment.text, fontSize)
+  }
+}
+
 export function splitForHighlightedDraw(text: string, highlight: string | null) {
   if (!highlight || !text.includes(highlight)) {
     return { before: text, highlight: '', after: '' }
@@ -57,8 +83,8 @@ export function buildSceneOverlayFilterChain(input: {
   const fontOpt = font ? `fontfile='${font}':` : ''
   const filters: string[] = []
 
-  const topY = Math.round(h * 0.055)
-  const topH = 150
+  const topY = Math.round(h * 0.048)
+  const topH = 142
   filters.push(`drawbox=x=48:y=${topY}:w=${w - 96}:h=${topH}:color=black@0.82:t=fill`)
   filters.push(`drawbox=x=48:y=${topY}:w=${w - 96}:h=${topH}:color=white@0.85:t=3`)
   filters.push(`drawbox=x=62:y=${topY + 18}:w=84:h=84:color=0xFFD200@1:t=fill`)
@@ -66,18 +92,14 @@ export function buildSceneOverlayFilterChain(input: {
     `drawtext=${fontOpt}text='${escapeDrawtext(String(input.sceneOrder))}':x=92:y=${topY + 42}:fontsize=48:fontcolor=black`,
   )
 
-  const headlineLines = wrapTextLines(input.copy.headline, 34, 2)
+  const headlineLines = wrapTextLines(input.copy.headline, 32, 2)
   const line0 = headlineLines[0] ?? ''
   const line1 = headlineLines[1] ?? ''
   if (line0) {
-    filters.push(
-      `drawtext=${fontOpt}text='${escapeDrawtext(line0)}':x=165:y=${topY + 38}:fontsize=34:fontcolor=white`,
-    )
+    pushHighlightedLine(filters, fontOpt, line0, 165, topY + 36, 34, input.copy.headlineHighlight)
   }
   if (line1) {
-    filters.push(
-      `drawtext=${fontOpt}text='${escapeDrawtext(line1)}':x=165:y=${topY + 82}:fontsize=32:fontcolor=white`,
-    )
+    pushHighlightedLine(filters, fontOpt, line1, 165, topY + 78, 32, null)
   }
 
   if (input.copy.footer) {
@@ -88,11 +110,11 @@ export function buildSceneOverlayFilterChain(input: {
     filters.push(`drawbox=x=48:y=${bottomY}:w=${w - 96}:h=${bottomH}:color=white@0.85:t=3`)
     filters.push(`drawbox=x=72:y=${bottomY + Math.round(bottomH * 0.32)}:w=4:h=56:color=white@0.9:t=fill`)
 
-    const fy = bottomY + 26
+    const fy = bottomY + 24
     footerLines.forEach((line, i) => {
-      filters.push(
-        `drawtext=${fontOpt}text='${escapeDrawtext(line)}':x=96:y=${fy + i * 36}:fontsize=${i === 0 ? 30 : 28}:fontcolor=white`,
-      )
+      const size = i === 0 ? 30 : 28
+      const hl = i === 0 ? input.copy.footerHighlight : null
+      pushHighlightedLine(filters, fontOpt, line, 96, fy + i * 36, size, hl)
     })
   }
 

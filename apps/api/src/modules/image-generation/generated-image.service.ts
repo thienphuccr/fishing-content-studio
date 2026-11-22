@@ -236,6 +236,7 @@ export class GeneratedImageService {
     const provider = resolveImageProvider()
     const fields = {
       visualDescription: scene.visualDescription,
+      imagePromptEn: scene.imagePromptEn,
       narration: scene.narration,
       screenText: scene.screenText,
       sceneOrder: scene.sceneOrder,

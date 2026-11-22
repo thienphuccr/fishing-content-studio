@@ -29,6 +29,7 @@ import {
   resolveSceneVisualFields,
   type PartialSceneVisualFields,
 } from './llm-visual'
+import { assertImagePromptEn, IMAGE_PROMPT_EN_MIN } from './llm-image-prompt-en'
 
 const MIN_TIKTOK_HASHTAGS = 3
 const MAX_TIKTOK_HASHTAGS = 5
@@ -54,6 +55,7 @@ const llmDraftSceneInSchema = z
     screenText: z.string().trim().max(200).optional().default(''),
     durationSeconds: z.number().int().min(1).max(30).optional(),
     visualDescription: z.string().trim().max(2000).optional(),
+    imagePromptEn: sceneVisualTextIn.optional(),
     sceneVisual: structuredVisualInSchema.optional(),
   })
   .superRefine((scene, ctx) => {
@@ -94,12 +96,14 @@ type LlmDraftGeminiIn = {
 function materializeDraftScenes(draft: LlmDraftGeminiIn): LlmDraft {
   const scenes = draft.scenes.map((scene, index) => {
     const visualRaw = scene.visualDescription?.trim()
+    const imagePromptEn = scene.imagePromptEn?.trim() ?? ''
     if (visualRaw) {
       return {
         narration: scene.narration,
         screenText: scene.screenText ?? '',
         durationSeconds: scene.durationSeconds,
         visualDescription: visualRaw,
+        imagePromptEn,
       }
     }
     if (scene.sceneVisual) {
@@ -115,6 +119,7 @@ function materializeDraftScenes(draft: LlmDraftGeminiIn): LlmDraft {
         screenText: scene.screenText ?? '',
         durationSeconds: scene.durationSeconds,
         visualDescription: formatSceneVisualDescription(resolved.fields),
+        imagePromptEn,
       }
     }
     throw new Error(`Cảnh ${index + 1}: thiếu visualDescription hoặc sceneVisual.`)
@@ -145,6 +150,33 @@ const llmDraftGeminiSchema = z
     const dup = narrations.find((n, i) => narrations.indexOf(n) !== i)
     if (dup) {
       ctx.addIssue({ code: 'custom', message: 'Lời thoại bị lặp giữa các cảnh.', path: ['scenes'] })
+    }
+    const enPrompts = draft.scenes.map((s) => s.imagePromptEn?.trim() ?? '')
+    const hasAnyEn = enPrompts.some((p) => p.length > 0)
+    const hasAllEn = enPrompts.every((p) => p.length >= IMAGE_PROMPT_EN_MIN)
+    if (hasAnyEn && !hasAllEn) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Mỗi cảnh cần imagePromptEn tiếng Anh (≥${IMAGE_PROMPT_EN_MIN} ký tự).`,
+        path: ['scenes'],
+      })
+    }
+    if (hasAllEn) {
+      for (let i = 0; i < draft.scenes.length; i += 1) {
+        try {
+          assertImagePromptEn(enPrompts[i]!, `Cảnh ${i + 1}`)
+        } catch (error) {
+          ctx.addIssue({
+            code: 'custom',
+            message: error instanceof Error ? error.message : 'imagePromptEn không hợp lệ.',
+            path: ['scenes', i, 'imagePromptEn'],
+          })
+        }
+      }
+      const dupEn = enPrompts.find((p, i) => enPrompts.indexOf(p) !== i)
+      if (dupEn) {
+        ctx.addIssue({ code: 'custom', message: 'imagePromptEn bị lặp giữa các cảnh.', path: ['scenes'] })
+      }
     }
   })
 

@@ -14,6 +14,7 @@ import {
   resolveDraftPlan,
 } from '@fcs/shared'
 import type { IdeaSuggestionDto, LlmDraftInput, LlmSceneVisualFields } from './llm.types'
+import { composeImagePromptEnFromVisual } from './llm-image-prompt-en'
 import { formatSceneVisualDescription, resolvePillarVisualDefaults } from './llm-visual'
 
 type SceneBlueprint = {
@@ -402,7 +403,13 @@ export function buildSuggestions(input: {
 
 export function buildScenesForTopic(input: LlmDraftInput): {
   pillar: ContentPillar
-  scenes: Array<{ narration: string; visualDescription: string; screenText: string; durationSeconds: number }>
+  scenes: Array<{
+    narration: string
+    visualDescription: string
+    imagePromptEn: string
+    screenText: string
+    durationSeconds: number
+  }>
   sharedVisualContext: ReturnType<typeof resolvePillarVisualDefaults>['shared']
 } {
   const pillar = resolvePillar(input)
@@ -424,8 +431,13 @@ export function buildScenesForTopic(input: LlmDraftInput): {
       ? input.visualStyle
       : defaultVisualStyleForPillar(pillar, input.category)
 
-  const scenes: Array<{ narration: string; visualDescription: string; screenText: string; durationSeconds: number }> =
-    []
+  const scenes: Array<{
+    narration: string
+    visualDescription: string
+    imagePromptEn: string
+    screenText: string
+    durationSeconds: number
+  }> = []
   const usedNarration = new Set<string>()
   const totalCharBudget = maxNarrationCharsForSpeakingPlan(plan.targetDurationSec, targetCount)
   let narrationCharsUsed = 0
@@ -471,6 +483,7 @@ export function buildScenesForTopic(input: LlmDraftInput): {
     scenes.push({
       narration,
       visualDescription: formatSceneVisualDescription(visual),
+      imagePromptEn: composeImagePromptEnFromVisual(visual, index),
       screenText: row.screenText ?? '',
       durationSeconds,
     })

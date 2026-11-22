@@ -23,6 +23,7 @@ describe('script draft Zod schema', () => {
     expect(draft.hashtags.length).toBeLessThanOrEqual(5)
     expect(draft.scenes.reduce((sum, scene) => sum + (scene.durationSeconds ?? 0), 0)).toBeGreaterThan(0)
     expect(draft.scenes[0].visualDescription).toMatch(/Subject:/)
+    expect(draft.scenes[0].imagePromptEn.length).toBeGreaterThanOrEqual(80)
     expect(draft.title).toBeTruthy()
     expect(draft.hook).toBeTruthy()
     expect(draft.cta).toBeTruthy()

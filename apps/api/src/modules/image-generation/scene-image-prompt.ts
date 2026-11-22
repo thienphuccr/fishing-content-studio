@@ -1,7 +1,9 @@
+import { buildCloudflarePromptFromImagePromptEn } from '../llm/llm-image-prompt-en'
 import { hasStructuredVisual } from '../llm/llm-visual'
 
 export type ScenePromptInput = {
   visualDescription: string
+  imagePromptEn?: string
   narration: string
   screenText: string
   sceneOrder: number
@@ -444,6 +446,14 @@ export function buildSceneImagePrompt(
   if (!check.ok) throw new Error(check.message)
 
   if (provider === 'cloudflare') {
+    const en = scene.imagePromptEn?.trim()
+    if (en) {
+      try {
+        return buildCloudflarePromptFromImagePromptEn(en)
+      } catch {
+        // imagePromptEn hỏng trong DB — fallback builder cũ
+      }
+    }
     const visual = scene.visualDescription.trim()
     if (visual) {
       return buildCloudflarePromptFromVisual(

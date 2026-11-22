@@ -30,6 +30,7 @@ describe('scene image text overlay render (5.8.19)', () => {
     expect(chain).toMatch(/0xFFD200@1/)
     expect(chain).not.toMatch(/17\.5/)
     expect(chain).not.toMatch(/\* 16/)
+    expect(chain).toMatch(/fontcolor=0xFFD200/)
   })
 
   it('Vietnamese headline uses single drawtext line without char-width offsets', () => {

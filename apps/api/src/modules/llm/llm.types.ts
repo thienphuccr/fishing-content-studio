@@ -43,6 +43,7 @@ export type LlmSceneVisualFields = {
 export type LlmDraftScene = {
   narration: string
   visualDescription: string
+  imagePromptEn: string
   screenText: string
   durationSeconds?: number
 }

@@ -84,6 +84,7 @@ export interface ScriptScene {
   duration: number
   narration: string
   visualDescription: string
+  imagePromptEn: string
   screenText: string
   transition: string
   footageAssetId: string | null

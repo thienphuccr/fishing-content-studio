@@ -64,6 +64,12 @@ ${durationBlock}
 - Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual HOẶC visualDescription:
   Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, khớp narration cảnh đó).
   sceneVisual.location bắt buộc; nếu trùng bối cảnh chung thì copy sharedVisualContext.setting.
+- Mỗi cảnh BẮT BUỘC có imagePromptEn: prompt tiếng Anh ngắn (80–1200 ký tự) chỉ để Flux Schnell tạo ảnh.
+  Thứ tự ưu tiên: subject → action → location → time/lighting → camera → equipment.
+  Photorealistic, documentary photography, realistic Vietnamese fishing environment, vertical 9:16.
+  Mỗi cảnh khác góc máy và hành động; không lặp cùng một shot cho mọi cảnh.
+  KHÔNG đưa narration, screenText, caption, hashtag hoặc chữ overlay vào imagePromptEn.
+  KHÔNG yêu cầu model vẽ chữ, logo, số hoặc watermark.
 - sharedVisualContext: bối cảnh chung (không hardcode một địa danh cố định).
 
 TikTok đăng tay (cùng JSON này):
@@ -98,7 +104,8 @@ Trả DUY NHẤT JSON (không markdown):
         "camera": "",
         "equipment": "",
         "avoid": ""
-      }
+      },
+      "imagePromptEn": ""
     }
   ]
 }`
