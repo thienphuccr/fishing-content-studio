@@ -131,6 +131,8 @@ Create:
 
 Script status: `DRAFT|REVIEW|APPROVED|ARCHIVED`.
 
+`productionMode`: `AI_GENERATED` (default) | `FROM_FOOTAGE`. Optional `sourceFootageId` — required when creating with `FROM_FOOTAGE` (must own the clip). `GET` responses embed `sourceFootage` metadata when present. `POST /scripts/generate-draft` always creates `AI_GENERATED` scripts with no source clip.
+
 ## Script scenes
 
 Nested under a script. Ownership is the parent script's `userId`. A scene ID from another script returns 404.
@@ -142,6 +144,23 @@ Nested under a script. Ownership is the parent script's `userId`. A scene ID fro
 - `DELETE /scripts/:scriptId/scenes/:sceneId`
 - `POST /scripts/:scriptId/scenes/reorder`
 
+`GET /scripts/:id` and scene reads include optional `footageAssetId` and embedded `footage` (`id`, `originalName`, `durationMs`, `format`, `width`, `height`) when the clip still exists.
+
+Scene reads also include `generatedImageAssetId` and embedded `generatedImage` (`id`, `prompt`, `mimeType`, `width`, `height`, `provider`, `variant`, `previewUrl`) when an image is selected.
+
+- `POST /scripts/:scriptId/scenes/:sceneId/generate-image` — creates a new scene image, links it to the scene, returns the updated scene. Requires at least `visualDescription`, `narration`, or `screenText`. Regenerating creates a new asset; orphans are deleted when unreferenced. **429** when quota exceeded (5 images/scene, 20 images/script/day UTC). **503** when provider missing credentials or unavailable — **no silent fallback**.
+- `GET /generated-images/:id/file` — authenticated binary stream (`image/png`, 1080×1920).
+
+`IMAGE_PROVIDER`: `fake` (default, gradient PNG) or `cloudflare` (Workers AI `@cf/black-forest-labs/flux-1-schnell` → JPEG base64, normalized via FFmpeg to 1080×1920 PNG). Cloudflare needs `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, optional `IMAGE_TIMEOUT_MS` / `CLOUDFLARE_FLUX_STEPS` (1–8, default 4). Prompt stores the text sent to the provider (Cloudflare: `visualDescription` first, then night/biển/sông guardrails when keywords match, then neutral 9:16 guardrails — no fixed “freshwater lake” suffix).
+
+`PATCH /scripts/:scriptId/scenes/:sceneId` accepts optional `footageAssetId`:
+
+- omitted — keep current assignment
+- `null` — clear assignment
+- UUID — assign; footage must belong to the current user (otherwise **404**). One clip may be assigned to multiple scenes.
+
+Deleting footage: **409** if any `VideoJob` references the clip; otherwise delete is allowed (scene links are cleared via `ON DELETE SET NULL`).
+
 Reorder body:
 
 ```json
@@ -149,6 +168,8 @@ Reorder body:
 ```
 
 `sceneIds` must contain every scene of that script exactly once. Resulting `sceneOrder` is 1-based.
+
+- `POST /scripts/:id/render-video` — **202**, `VideoJob` `SCRIPT_IMAGES`: **SYNTHESIZING** (TTS `narration` từng cảnh, giọng mặc định `vi-VN-HoaiMyNeural`) → **RENDERING** (Ken Burns + concat + burn ASS + AAC). Cảnh không có lời thoại = im lặng; nếu audio dài hơn `duration` (giây) thì kéo dài cảnh trong giới hạn 30s/cảnh, không cắt lời. **GET** job kèm `scriptRenderMeta` (`extendedScenes`, `totalDurationMs`) khi có `script-timing.json`. Không fallback footage.
 
 ## Calendar (ContentPost)
 
