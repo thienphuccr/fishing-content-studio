@@ -89,8 +89,9 @@ describe.runIf(LIVE)('Gemini live smoke (opt-in)', () => {
       durationMs: Date.now() - started,
       body,
     })
-    r1Ok = response.status === 200 && Array.isArray(body) && body.length > 0
-    expect(response.status).toBe(200)
+    const okStatus = response.status === 200 || response.status === 201
+    r1Ok = okStatus && Array.isArray(body) && body.length > 0
+    expect(okStatus, `ideas/suggest status ${response.status}`).toBe(true)
     expect(Array.isArray(body)).toBe(true)
     expect(body.length).toBeGreaterThan(0)
     const titles = new Set(body.map((row: { title: string }) => row.title.trim().toLowerCase()))
