@@ -253,16 +253,23 @@ export function ScriptDetailPage() {
   return (
     <div className="space-y-4">
       <div className="ui-surface p-4 sm:p-5">
-        <Link
-          to={scriptsListReturn}
-          className="mb-3 inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
-          Quay lại danh sách
-        </Link>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <Link
+                to={scriptsListReturn}
+                title="Quay lại danh sách kịch bản"
+                aria-label="Quay lại danh sách kịch bản"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2 sm:h-auto sm:w-auto sm:gap-1.5 sm:px-1.5 sm:py-1"
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="hidden text-sm font-medium sm:inline">Danh sách</span>
+              </Link>
+              <h1 className="min-w-0 flex-1 truncate text-xl font-semibold leading-snug text-ink sm:text-2xl">
+                {data.title}
+              </h1>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <StatusBadge value={data.status} label={SCRIPT_STATUS_LABEL[data.status]} />
               <span className="text-sm text-muted">
                 {scenes.length} cảnh · {formatClock(data.estimatedDuration)}
@@ -296,7 +303,6 @@ export function ScriptDetailPage() {
                 </li>
               ) : null}
             </ul>
-            <h1 className="mt-2 text-xl font-semibold leading-snug text-ink sm:text-2xl">{data.title}</h1>
             {data.hook ? <p className="mt-1 line-clamp-2 text-sm text-muted">{data.hook}</p> : null}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
