@@ -16,6 +16,15 @@ export type LlmDraftInput = {
   visualStyle?: string
   /** Gợi ý số cảnh cho Fake/Gemini (từ resolveDraftPlan). */
   targetSceneCount?: number
+  /** Ngữ cảnh Idea khi generate-draft từ ideaId (Phase 5.8.10). */
+  ideaContext?: {
+    title: string
+    topicOverride?: string
+    hookLine?: string
+    contentAngle?: string
+    targetAudience?: string
+    pillar?: string
+  }
 }
 
 export type LlmSceneVisualFields = {

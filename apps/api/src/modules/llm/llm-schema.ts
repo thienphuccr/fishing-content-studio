@@ -16,6 +16,7 @@ import {
 } from './llm.types'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
+import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
 import { formatSceneVisualDescription, hasStructuredVisual } from './llm-visual'
 
 const MIN_TIKTOK_HASHTAGS = 3
@@ -155,6 +156,8 @@ export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
   validateDraftAgainstPlan(parsed.data, ctx)
   validateDraftNarrationQuality(parsed.data)
   validateDraftNarrationDuration(parsed.data, ctx)
+  validateDraftSeriesGuard(parsed.data)
+  validateDraftTikTokMetadata(parsed.data)
   return parsed.data
 }
 

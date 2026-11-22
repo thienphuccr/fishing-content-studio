@@ -20,6 +20,7 @@ import {
 } from '../image-generation/generated-image.service'
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
+import { buildIdeaContextFromRow } from '../llm/llm-idea-script-context'
 import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
 import { resolveContentPillarForIdea, resolveDraftPlan } from '@fcs/shared'
 import { formatVisualBibleBlock } from '../llm/llm-visual'
@@ -356,16 +357,18 @@ export class ScriptsService {
     let category: string | undefined
     let pillar: string | undefined
     let extra: string | undefined
+    let ideaContext: ReturnType<typeof buildIdeaContextFromRow> | undefined
     if (ideaId) {
       const idea = await this.prisma.idea.findFirst({ where: { id: ideaId, userId } })
       if (!idea) throw new BadRequestException('Idea does not belong to the current user.')
       topic = topicRaw || idea.title
       category = idea.category
       pillar = resolveContentPillarForIdea({ category: idea.category, notes: idea.notes })
-      extra = [idea.description, idea.contentAngle, idea.targetAudience, idea.notes]
-        .filter((line) => line.trim().length > 0)
-        .map((line) => line.replace(/^contentPillar=\w+\s*$/m, '').trim())
-        .filter(Boolean)
+      ideaContext = buildIdeaContextFromRow(idea, topicRaw || undefined)
+      const angleTail =
+        idea.contentAngle?.trim().includes('\n') ? idea.contentAngle.trim().split(/\r?\n/).slice(1).join('\n') : ''
+      extra = [angleTail, idea.notes?.replace(/^contentPillar=\w+\s*$/m, '').trim()]
+        .filter((line) => line && line.trim().length > 0)
         .join('\n')
     }
 
@@ -389,7 +392,8 @@ export class ScriptsService {
           topic,
           category,
           pillar,
-          extra,
+          extra: extra || undefined,
+          ideaContext,
           targetDurationSec: plan.targetDurationSec,
           maxScenes: plan.maxScenes,
           visualStyle: plan.visualStyle,

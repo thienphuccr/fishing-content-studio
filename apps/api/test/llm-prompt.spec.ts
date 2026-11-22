@@ -23,4 +23,24 @@ describe('LLM prompts (5.7.1)', () => {
     expect(prompt).toContain('Khám phá loài cá')
     expect(prompt).toContain('sceneVisual')
   })
+
+  it('includes structured Idea block and TikTok rules when ideaContext set', () => {
+    const prompt = buildScriptDraftPrompt({
+      topic: 'Câu đêm',
+      ideaContext: {
+        title: 'Câu đêm ven đê',
+        contentAngle: 'Một mồi, một tầng',
+        targetAudience: 'Cần thủ mới',
+        pillar: 'FISHING',
+      },
+      targetDurationSec: 30,
+      maxScenes: 7,
+      visualStyle: 'CINEMATIC_3D',
+      targetSceneCount: 7,
+    })
+    expect(prompt).toContain('Bối cảnh Idea')
+    expect(prompt).toContain('Câu đêm ven đê')
+    expect(prompt).toContain('≤220 ký tự')
+    expect(prompt).toContain('3–5')
+  })
 })

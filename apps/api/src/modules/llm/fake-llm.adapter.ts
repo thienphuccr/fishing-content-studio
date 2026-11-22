@@ -99,11 +99,17 @@ export function buildFakeDraft(topicOrInput: string | LlmDraftInput): LlmDraft {
     title: trimTitle(`TikTok: ${topic}`),
     hook,
     cta: 'Bình luận trải nghiệm của bạn — mình chỉ chia góc nhìn thực tế.',
-    caption: `Nội dung ${pillar.replace('_', ' ').toLowerCase()} — ${topic}. Sửa lời trước khi quay.`,
+    caption: buildFakeCaption(topic, pillar),
     hashtags: hashtagsForPillar(pillar),
     sharedVisualContext,
     scenes,
   }
+}
+
+function buildFakeCaption(topic: string, pillar: ReturnType<typeof resolvePillar>): string {
+  const label = pillar.replace(/_/g, ' ').toLowerCase()
+  const slice = topic.trim().slice(0, 72)
+  return `Góc ${label}: ${slice} — kinh nghiệm thực tế, xem và so với chỗ bạn câu.`
 }
 
 function trimTitle(title: string) {

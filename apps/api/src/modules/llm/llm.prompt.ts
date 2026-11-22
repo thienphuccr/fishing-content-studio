@@ -12,6 +12,7 @@ import {
   speakingBudgetSeconds,
   VIETNAMESE_NARRATION_CHARS_PER_SEC,
 } from '@fcs/shared'
+import { formatIdeaContextForPrompt } from './llm-idea-script-context'
 import type { LlmDraftInput, SuggestIdeasInput } from './llm.types'
 
 export function buildScriptDraftPrompt(input: LlmDraftInput) {
@@ -20,6 +21,7 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
   const pillarLine = pillarRaw
     ? `Nhóm nội dung (pillar): ${pillarRaw}${isContentPillar(pillarRaw) ? ` — ${CONTENT_PILLAR_LABELS[pillarRaw]}: ${CONTENT_PILLAR_PROMPT_GUIDE[pillarRaw]}` : ''}`
     : ''
+  const ideaBlock = input.ideaContext ? formatIdeaContextForPrompt(input.ideaContext) : ''
   const extra = input.extra?.trim() ? `Ghi chú thêm: ${input.extra.trim()}` : ''
   const plan = resolveDraftPlan({
     targetDurationSec: input.targetDurationSec,
@@ -40,6 +42,7 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
 Chủ đề / một vấn đề cụ thể cho toàn video: ${input.topic.trim()}
 ${category}
 ${pillarLine}
+${ideaBlock}
 ${extra}
 
 Yêu cầu nội dung:
@@ -65,8 +68,8 @@ Thời lượng & TTS (bắt buộc tuân thủ — validator sẽ từ chối n
 - sharedVisualContext: bối cảnh chung (không hardcode một địa danh cố định).
 
 TikTok đăng tay (cùng JSON này):
-- caption: ngắn, hấp dẫn, đúng nội dung video.
-- hashtags: đúng 3–5 hashtag liên quan, không spam, không tag lệch chủ đề.
+- caption: 1–2 câu, ≤220 ký tự, bám nội dung video; không sao chép nguyên title/hook; không “Video này sẽ giúp bạn…”; không emoji spam; không hứa 100%.
+- hashtags: đúng 3–5; chữ/số tiếng Việt (có/không dấu), không khoảng trắng trong tag; không trùng sau chuẩn hóa; không #fyp/#viral/#xuhuong/generic; kết hợp ngách + rộng phù hợp chủ đề.
 
 Trả DUY NHẤT JSON (không markdown):
 {

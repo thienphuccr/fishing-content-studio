@@ -46,7 +46,7 @@ describe('script draft Zod schema', () => {
           title: 'Hai cảnh',
           hook: 'Hook',
           cta: 'CTA',
-          caption: 'Caption',
+          caption: 'Caption mô tả nội dung hợp lệ.',
           hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
           scenes: [
             {
@@ -76,7 +76,7 @@ describe('script draft Zod schema', () => {
           title: 'Filler',
           hook: 'Hook mở bài thực tế.',
           cta: 'CTA',
-          caption: 'Caption đủ.',
+          caption: 'Caption mô tả nội dung hợp lệ.',
           hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
           scenes: Array.from({ length: 7 }, (_, i) => ({
             narration:
@@ -106,7 +106,7 @@ describe('script draft Zod schema', () => {
           title: 'Quá dài',
           hook: 'Hook',
           cta: 'CTA',
-          caption: 'Caption',
+          caption: 'Caption mô tả nội dung hợp lệ.',
           hashtags: ['#cauca', '#fishingvietnam', '#tiktok'],
           scenes: Array.from({ length: 7 }, (_, i) => ({
             narration: long(i + 1),

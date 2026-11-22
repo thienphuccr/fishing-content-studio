@@ -76,7 +76,7 @@ describe('POST /scripts/generate-draft', () => {
     expect(created.scenes.length).toBeGreaterThanOrEqual(6)
     expect(created.scenes.length).toBeLessThanOrEqual(7)
     const total = created.scenes.reduce((sum: number, scene: { narration: string }) => sum + scene.narration.length, 0)
-    expect(total).toBeLessThanOrEqual(720)
+    expect(total).toBeLessThanOrEqual(320)
     expect(created.introduction).toMatch(/Bản nháp AI/)
     expect(created.hook).toBeTruthy()
     expect(created.conclusion).toBeTruthy()
