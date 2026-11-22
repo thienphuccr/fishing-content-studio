@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -64,5 +65,11 @@ export class VideoJobsController {
   @Get(':id')
   get(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
     return this.videoJobs.get(user.userId, id)
+  }
+
+  @Delete(':id')
+  @HttpCode(200)
+  remove(@CurrentUser() user: AuthPayload, @Param('id', ParseUUIDPipe) id: string) {
+    return this.videoJobs.remove(user.userId, id)
   }
 }

@@ -678,14 +678,7 @@ export class VideoJobsService {
   }
 
   private async cleanupFailedArtifacts(userId: string, jobId: string) {
-    const files = [jobVoiceFile(userId, jobId), jobSubtitlesFile(userId, jobId), jobOutputFile(userId, jobId)]
-    for (const filePath of files) {
-      assertInsideStorage(filePath)
-      await unlinkRetry(filePath)
-    }
-    const dir = jobDir(userId, jobId)
-    assertInsideStorage(dir)
-    await rmdirRetry(dir)
+    await this.removeJobStorage(userId, jobId)
   }
 
   async outputPath(userId: string, id: string) {
@@ -702,7 +695,36 @@ export class VideoJobsService {
     }
     return filePath
   }
+
+  async remove(userId: string, id: string) {
+    const job = await this.prisma.videoJob.findFirst({ where: { id, userId } })
+    if (!job) throw new NotFoundException('Không tìm thấy video job.')
+    if (ACTIVE_VIDEO_JOB_STATUSES.has(job.status)) {
+      throw new ConflictException('Không xóa được video đang xử lý. Vui lòng đợi hoàn tất hoặc thất bại.')
+    }
+    await this.removeJobStorage(userId, job.id)
+    await this.prisma.videoJob.delete({ where: { id: job.id } })
+    return { ok: true as const }
+  }
+
+  private async removeJobStorage(userId: string, jobId: string) {
+    const dir = jobDir(userId, jobId)
+    assertInsideStorage(dir)
+    try {
+      await fs.rm(dir, { recursive: true, force: true })
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT') return
+      throw error
+    }
+  }
 }
+
+const ACTIVE_VIDEO_JOB_STATUSES = new Set<VideoJobStatus>([
+  VideoJobStatus.QUEUED,
+  VideoJobStatus.SYNTHESIZING,
+  VideoJobStatus.RENDERING,
+])
 
 async function safeUnlink(filePath: string) {
   try {

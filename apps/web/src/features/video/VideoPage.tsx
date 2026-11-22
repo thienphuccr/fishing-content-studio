@@ -20,6 +20,7 @@ import { Clapperboard, Download, Eye, Film, Plus, Trash2, Upload } from 'lucide-
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useScript } from '@/features/scripts/hooks'
+import { videoJobCanDelete } from './video-job-delete'
 import { videoJobDisplayTitle, videoJobIdeaTitle, videoJobScriptTitle } from './video-job-label'
 import { DEFAULT_VIDEO_VOICE, fetchVideoOutputBlob } from './api'
 import { useFootage, useFootageMutations, useVideoJobMutations, useVideoJobs } from './hooks'
@@ -42,6 +43,7 @@ export function VideoPage() {
   const [overlayText, setOverlayText] = useState('Fishing Content Studio')
   const [narration, setNarration] = useState('')
   const [pendingDelete, setPendingDelete] = useState<FootageAsset | null>(null)
+  const [pendingDeleteJob, setPendingDeleteJob] = useState<VideoJob | null>(null)
 
   const jobQuery = {
     page: jobPage,
@@ -145,6 +147,17 @@ export function VideoPage() {
       toast.success('Đã xóa clip.')
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Không xóa được clip')
+    }
+  }
+
+  const onDeleteJob = async () => {
+    if (!pendingDeleteJob) return
+    try {
+      await jobMutations.remove.mutateAsync(pendingDeleteJob.id)
+      toast.success('Đã xóa video.')
+      setPendingDeleteJob(null)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không xóa được video')
     }
   }
 
@@ -420,6 +433,16 @@ export function VideoPage() {
                         Tải MP4
                       </Button>
                     ) : null}
+                    {videoJobCanDelete(row.status) ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        onClick={() => setPendingDeleteJob(row)}
+                      >
+                        Xóa
+                      </Button>
+                    ) : null}
                   </div>
                 ),
               },
@@ -534,6 +557,18 @@ export function VideoPage() {
         onClose={() => setPendingDelete(null)}
         onConfirm={() => {
           void onDelete()
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteJob)}
+        title="Xóa video?"
+        message={`Xóa “${pendingDeleteJob ? videoJobDisplayTitle(pendingDeleteJob) : 'video'}” khỏi Video Studio? File MP4 riêng của job sẽ bị xóa; kịch bản, chủ đề và clip gốc giữ nguyên.`}
+        confirmLabel="Xóa"
+        danger
+        onClose={() => setPendingDeleteJob(null)}
+        onConfirm={() => {
+          void onDeleteJob()
         }}
       />
     </div>

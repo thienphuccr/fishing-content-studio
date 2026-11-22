@@ -16,6 +16,11 @@ export async function getVideoJob(id: string) {
   return data
 }
 
+export async function deleteVideoJob(id: string) {
+  const { data } = await apiClient.delete<{ ok: true }>(`/video-jobs/${id}`)
+  return data
+}
+
 export const DEFAULT_VIDEO_VOICE = 'vi-VN-HoaiMyNeural'
 
 export async function createVideoJob(payload: {

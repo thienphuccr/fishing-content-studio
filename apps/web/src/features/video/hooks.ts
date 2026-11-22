@@ -1,6 +1,6 @@
 import { queryKeys } from '@/lib/query-keys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createVideoJob, getVideoJob, listVideoJobs, type VideoJobQuery } from './api'
+import { createVideoJob, deleteVideoJob, getVideoJob, listVideoJobs, type VideoJobQuery } from './api'
 import { deleteFootage, listFootage, uploadFootage, type FootageQuery } from './footage-api'
 
 const ACTIVE = new Set(['QUEUED', 'SYNTHESIZING', 'RENDERING'])
@@ -31,14 +31,24 @@ export function useFootage(query: FootageQuery) {
 
 export function useVideoJobMutations() {
   const client = useQueryClient()
+  const invalidateJobsAndScripts = () => {
+    void client.invalidateQueries({ queryKey: ['video-jobs'] })
+    void client.invalidateQueries({ queryKey: ['scripts'] })
+  }
   return {
     create: useMutation({
       mutationFn: createVideoJob,
       onSuccess: (job) => {
-        void client.invalidateQueries({ queryKey: ['video-jobs'] })
-        void client.invalidateQueries({ queryKey: ['scripts'] })
+        invalidateJobsAndScripts()
         void client.invalidateQueries({ queryKey: ['footage'] })
         void client.invalidateQueries({ queryKey: queryKeys.videoJob(job.id) })
+      },
+    }),
+    remove: useMutation({
+      mutationFn: deleteVideoJob,
+      onSuccess: (_data, id) => {
+        invalidateJobsAndScripts()
+        void client.removeQueries({ queryKey: queryKeys.videoJob(id) })
       },
     }),
   }

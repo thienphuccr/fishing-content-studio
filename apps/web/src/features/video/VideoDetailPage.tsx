@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -7,18 +8,25 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDurationLabel } from '@/lib/format'
 import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
-import { ArrowLeft } from 'lucide-react'
+import { useToast } from '@/components/ui/Toast'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { videoJobCanDelete } from './video-job-delete'
+import { videoJobDisplayTitle } from './video-job-label'
 import { fetchVideoOutputBlob } from './api'
-import { useVideoJob } from './hooks'
+import { useVideoJob, useVideoJobMutations } from './hooks'
 
 export function VideoDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const toast = useToast()
   const { data, isLoading, isError, error, refetch } = useVideoJob(id)
+  const jobMutations = useVideoJobMutations()
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const [playerError, setPlayerError] = useState('')
   const [outputSeconds, setOutputSeconds] = useState<number | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     if (!id || data?.status !== 'PREVIEW_READY') return
@@ -65,11 +73,22 @@ export function VideoDetailPage() {
         title="Chi tiết video"
         description="Xem trước MP4 dọc 1080×1920, giọng đọc và phụ đề nếu có lời thoại."
         actions={
-          <Link to="/video">
-            <Button variant="outline" icon={<ArrowLeft className="h-4 w-4" />}>
-              Danh sách
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {data && videoJobCanDelete(data.status) ? (
+              <Button
+                variant="outline"
+                icon={<Trash2 className="h-4 w-4" />}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Xóa video
+              </Button>
+            ) : null}
+            <Link to="/video">
+              <Button variant="outline" icon={<ArrowLeft className="h-4 w-4" />}>
+                Danh sách
+              </Button>
+            </Link>
+          </div>
         }
       />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
@@ -147,6 +166,27 @@ export function VideoDetailPage() {
           </CardBody>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Xóa video?"
+        message={`Xóa “${videoJobDisplayTitle(data)}” khỏi Video Studio? File MP4 riêng của job sẽ bị xóa; kịch bản, chủ đề và clip gốc giữ nguyên.`}
+        confirmLabel="Xóa"
+        danger
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          void (async () => {
+            if (!id) return
+            try {
+              await jobMutations.remove.mutateAsync(id)
+              toast.success('Đã xóa video.')
+              navigate('/video')
+            } catch (caught) {
+              toast.error(caught instanceof Error ? caught.message : 'Không xóa được video')
+            }
+          })()
+        }}
+      />
     </div>
   )
 }
