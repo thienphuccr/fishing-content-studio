@@ -48,9 +48,21 @@ describe('llm-error', () => {
   })
 
   it('maps unknown errors to HTTP 500 with a safe message', () => {
-    const unknown = mapLlmErrorToHttpException(new Error('internal stack detail XYZ'))
-    expect(unknown.getStatus()).toBe(HttpStatus.INTERNAL_SERVER_ERROR)
-    expect(readExceptionMessage(unknown)).not.toMatch(/XYZ/)
+    const unknownDraft = mapLlmErrorToHttpException(new Error('internal stack detail XYZ'), 'draft')
+    expect(unknownDraft.getStatus()).toBe(HttpStatus.INTERNAL_SERVER_ERROR)
+    expect(readExceptionMessage(unknownDraft)).toMatch(/bản nháp/)
+    expect(readExceptionMessage(unknownDraft)).not.toMatch(/XYZ/)
+
+    const unknownSuggest = mapLlmErrorToHttpException(new Error('internal stack detail XYZ'), 'suggest')
+    expect(readExceptionMessage(unknownSuggest)).toMatch(/gợi ý được chủ đề/i)
+  })
+
+  it('uses operation-specific timeout and log event for suggest', () => {
+    const timeoutSuggest = mapLlmErrorToHttpException(new Error('Gemini quá thời gian.'), 'suggest')
+    expect(readExceptionMessage(timeoutSuggest)).toMatch(/gợi ý chủ đề quá thời gian/i)
+
+    const logSuggest = buildLlmFailureLog(new ApiError({ status: 503, message: 'high demand' }), 900, 'suggest')
+    expect(logSuggest.event).toBe('llm.suggest.failed')
   })
 
   it('scrubs secrets in log messages and builds structured failure log', () => {

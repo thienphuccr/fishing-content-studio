@@ -8,7 +8,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { analyticsDateParams } from '@/features/analytics/api'
-import { apiClient, isAuthLoginUrl, shouldRedirectToLogin } from './api'
+import axios from 'axios'
+import { apiClient, formatApiClientError, isAuthLoginUrl, shouldRedirectToLogin } from './api'
 
 describe('frontend Phase 1 stack', () => {
   it('points Axios at /api/v1', () => {
@@ -54,6 +55,44 @@ describe('frontend Phase 1 stack', () => {
     expect(isAuthLoginUrl('/auth/me')).toBe(false)
     expect(shouldRedirectToLogin('/ideas')).toBe(true)
     expect(shouldRedirectToLogin('/login')).toBe(false)
+  })
+
+  it('maps HTTP and timeout errors to user-facing LLM messages', () => {
+    expect(
+      formatApiClientError(
+        new axios.AxiosError('timeout', 'ECONNABORTED', undefined, undefined, {
+          status: 504,
+          statusText: 'Gateway Timeout',
+          data: {},
+          headers: {},
+          config: { headers: new axios.AxiosHeaders() },
+        }),
+      ),
+    ).toMatch(/quá thời gian/i)
+
+    expect(
+      formatApiClientError(
+        new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', undefined, undefined, {
+          status: 503,
+          statusText: 'Service Unavailable',
+          data: {},
+          headers: {},
+          config: { headers: new axios.AxiosHeaders() },
+        }),
+      ),
+    ).toMatch(/tạm thời không khả dụng/i)
+
+    expect(
+      formatApiClientError(
+        new axios.AxiosError('fail', 'ERR_BAD_RESPONSE', undefined, undefined, {
+          status: 429,
+          statusText: 'Too Many Requests',
+          data: { message: 'Gemini đang giới hạn tần suất. Thử lại sau.' },
+          headers: {},
+          config: { headers: new axios.AxiosHeaders() },
+        }),
+      ),
+    ).toMatch(/giới hạn tần suất/i)
   })
 
   it('does not call /workspace from frontend source', () => {

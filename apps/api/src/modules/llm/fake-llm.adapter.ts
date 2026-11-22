@@ -3,38 +3,47 @@ import type { IdeaSuggestionDto, LlmAdapter, LlmDraft, LlmDraftInput, SuggestIde
 import { buildScenesForTopic, buildSuggestions, resolvePillar } from './fake-llm.templates'
 import { formatVisualBibleBlock } from './llm-visual'
 
+function throwFakeUpstreamLlmFailIfSet() {
+  const fail = process.env.FAKE_LLM_FAIL
+  if (fail === 'upstream_503') {
+    throw new ApiError({
+      status: 503,
+      message: 'This model is currently experiencing high demand. Please try again later.',
+    })
+  }
+  if (fail === 'upstream_502') {
+    throw new ApiError({ status: 502, message: 'Bad Gateway from upstream.' })
+  }
+  if (fail === 'upstream_429') {
+    throw new ApiError({ status: 429, message: 'Resource exhausted. Rate limit exceeded.' })
+  }
+  if (fail === 'upstream_401') {
+    throw new ApiError({ status: 401, message: 'API key not valid.' })
+  }
+  if (fail === 'upstream_403') {
+    throw new ApiError({ status: 403, message: 'Permission denied for this API key.' })
+  }
+  if (fail === 'timeout') {
+    throw new Error('Gemini quá thời gian.')
+  }
+  if (fail === 'missing_key') {
+    throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
+  }
+}
+
 export class FakeLlmAdapter implements LlmAdapter {
   async suggestIdeas(input: SuggestIdeasInput): Promise<unknown> {
+    throwFakeUpstreamLlmFailIfSet()
+    const fail = process.env.FAKE_LLM_FAIL
+    if (fail === 'invalid_json') return 'not-json'
+    if (fail === 'missing_field') return { suggestions: [{ title: 'Thiếu hook' }] }
     const count = Math.min(12, Math.max(1, input.count))
     return buildSuggestions({ ...input, count })
   }
 
   async generateDraft(input: LlmDraftInput): Promise<unknown> {
+    throwFakeUpstreamLlmFailIfSet()
     const fail = process.env.FAKE_LLM_FAIL
-    if (fail === 'upstream_503') {
-      throw new ApiError({
-        status: 503,
-        message: 'This model is currently experiencing high demand. Please try again later.',
-      })
-    }
-    if (fail === 'upstream_502') {
-      throw new ApiError({ status: 502, message: 'Bad Gateway from upstream.' })
-    }
-    if (fail === 'upstream_429') {
-      throw new ApiError({ status: 429, message: 'Resource exhausted. Rate limit exceeded.' })
-    }
-    if (fail === 'upstream_401') {
-      throw new ApiError({ status: 401, message: 'API key not valid.' })
-    }
-    if (fail === 'upstream_403') {
-      throw new ApiError({ status: 403, message: 'Permission denied for this API key.' })
-    }
-    if (fail === 'timeout') {
-      throw new Error('Gemini quá thời gian.')
-    }
-    if (fail === 'missing_key') {
-      throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
-    }
     if (fail === 'invalid_json') return 'not-json'
     if (fail === 'missing_field') return { title: 'Thiếu hook', scenes: [] }
     if (fail === 'bad_scene_count') {

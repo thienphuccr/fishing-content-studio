@@ -103,7 +103,7 @@ export class IdeasService {
       take: 500,
     })
     const started = Date.now()
-  let raw: unknown
+    let raw: unknown
     try {
       raw = await this.llm.suggestIdeas({
         pillars: dto.pillars,
@@ -112,9 +112,9 @@ export class IdeasService {
         existingHooks: existing.map((row) => row.description).filter((text) => text.trim().length > 0),
       })
     } catch (error) {
-      const log = buildLlmFailureLog(error, Date.now() - started)
+      const log = buildLlmFailureLog(error, Date.now() - started, 'suggest')
       console.warn(JSON.stringify(log))
-      throw mapLlmErrorToHttpException(error)
+      throw mapLlmErrorToHttpException(error, 'suggest')
     }
     try {
       const parsed = parseIdeaSuggestions(raw)

@@ -14,10 +14,13 @@ export function IdeaSuggestPanel() {
   const [pillar, setPillar] = useState<ContentPillar | ''>('')
   const [count, setCount] = useState(3)
   const [loading, setLoading] = useState(false)
+  const [suggestError, setSuggestError] = useState('')
   const [suggestions, setSuggestions] = useState<IdeaSuggestion[]>([])
 
   const load = async () => {
+    if (loading) return
     setLoading(true)
+    setSuggestError('')
     try {
       const rows = await suggestIdeas({
         count,
@@ -25,7 +28,9 @@ export function IdeaSuggestPanel() {
       })
       setSuggestions(rows)
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : 'Không gợi ý được chủ đề')
+      const message = caught instanceof Error ? caught.message : 'Không gợi ý được chủ đề'
+      setSuggestError(message)
+      toast.error(message)
     } finally {
       setLoading(false)
     }
@@ -50,7 +55,14 @@ export function IdeaSuggestPanel() {
       <div className="grid gap-3 p-4 md:grid-cols-4 md:items-end">
         <div>
           <Label htmlFor="suggest-pillar">Nhóm nội dung</Label>
-          <Select id="suggest-pillar" value={pillar} onChange={(e) => setPillar(e.target.value as ContentPillar | '')}>
+          <Select
+            id="suggest-pillar"
+            value={pillar}
+            onChange={(e) => {
+              setPillar(e.target.value as ContentPillar | '')
+              if (suggestError) setSuggestError('')
+            }}
+          >
             <option value="">Tất cả nhóm</option>
             {CONTENT_PILLARS.map((p) => (
               <option key={p} value={p}>
@@ -61,7 +73,14 @@ export function IdeaSuggestPanel() {
         </div>
         <div>
           <Label htmlFor="suggest-count">Số ý tưởng</Label>
-          <Select id="suggest-count" value={String(count)} onChange={(e) => setCount(Number(e.target.value))}>
+          <Select
+            id="suggest-count"
+            value={String(count)}
+            onChange={(e) => {
+              setCount(Number(e.target.value))
+              if (suggestError) setSuggestError('')
+            }}
+          >
             {[1, 2, 3, 5, 8].map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -78,6 +97,17 @@ export function IdeaSuggestPanel() {
           {loading ? 'Đang gợi ý...' : 'AI gợi ý chủ đề (nháp)'}
         </Button>
       </div>
+      {loading ? (
+        <p className="px-4 pb-2 text-sm text-muted">Đang chờ phản hồi… Có thể thử lại nếu quá lâu.</p>
+      ) : null}
+      {suggestError ? (
+        <div
+          className="mx-4 mb-2 rounded-[12px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
+          role="alert"
+        >
+          {suggestError}
+        </div>
+      ) : null}
       {suggestions.length > 0 ? (
         <CardFooter>
           <div className="flex w-full flex-col items-stretch gap-3 border-t border-border p-4">

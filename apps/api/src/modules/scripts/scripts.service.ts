@@ -392,9 +392,9 @@ export class ScriptsService {
           targetSceneCount: plan.targetSceneCount,
         })
       } catch (error) {
-        const log = buildLlmFailureLog(error, Date.now() - llmStarted)
+        const log = buildLlmFailureLog(error, Date.now() - llmStarted, 'draft')
         this.logger.warn(JSON.stringify(log))
-        throw mapLlmErrorToHttpException(error)
+        throw mapLlmErrorToHttpException(error, 'draft')
       }
 
       let draft: LlmDraft

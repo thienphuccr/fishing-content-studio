@@ -62,7 +62,14 @@ apiClient.interceptors.response.use(
   },
 )
 
-function readApiError(error: unknown) {
+const STATUS_FALLBACK: Record<number, string> = {
+  429: 'Gemini đang giới hạn tần suất. Thử lại sau.',
+  502: 'Không kết nối được nhà cung cấp AI. Thử lại sau.',
+  503: 'Gemini tạm thời không khả dụng. Thử lại sau.',
+  504: 'Yêu cầu quá thời gian. Thử lại sau.',
+}
+
+export function formatApiClientError(error: unknown) {
   if (!isAxiosError(error)) {
     return error instanceof Error ? error.message : 'Request failed'
   }
@@ -70,7 +77,16 @@ function readApiError(error: unknown) {
   const message = payload?.message
   if (Array.isArray(message)) return message.join(', ')
   if (typeof message === 'string' && message.length > 0) return message
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return 'Yêu cầu quá thời gian. Thử lại sau.'
+  }
+  const status = error.response?.status
+  if (typeof status === 'number' && STATUS_FALLBACK[status]) return STATUS_FALLBACK[status]
   return error.message || 'Request failed'
+}
+
+function readApiError(error: unknown) {
+  return formatApiClientError(error)
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
