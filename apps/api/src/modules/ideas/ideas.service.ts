@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { IdeaCategory, IdeaSource, Prisma, ScriptStatus } from '@prisma/client'
-import { orderByField, paginated, paginationArgs } from '../../common/pagination'
+import { orderByFieldWithId, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
 import { formatIdeaContentPillarNote, IDEA_PILLAR_NOTE_PREFIX, isContentPillar } from '@fcs/shared'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
@@ -47,7 +47,7 @@ export class IdeasService {
     const [data, total] = await this.prisma.$transaction([
       this.prisma.idea.findMany({
         where,
-        orderBy: orderByField(query.sort, IDEA_SORT_FIELDS, 'updatedAt', query.order),
+        orderBy: orderByFieldWithId(query.sort, IDEA_SORT_FIELDS, 'createdAt', query.order),
         skip,
         take,
       }),

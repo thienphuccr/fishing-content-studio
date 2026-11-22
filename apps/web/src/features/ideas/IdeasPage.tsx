@@ -68,8 +68,9 @@ export function IdeasPage() {
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
   const [source, setSource] = useState('')
-  const [sort, setSort] = useState('updatedAt')
-  const [order, setOrder] = useState<'asc' | 'desc'>('desc')
+  const [sortPreset, setSortPreset] = useState<'newest' | 'oldest'>('newest')
+  const sort = 'createdAt' as const
+  const order: 'asc' | 'desc' = sortPreset === 'newest' ? 'desc' : 'asc'
   const [editing, setEditing] = useState<Idea | null | 'new'>(null)
   const [pendingDelete, setPendingDelete] = useState<Idea | null>(null)
   const [generatingIdeaId, setGeneratingIdeaId] = useState<string | null>(null)
@@ -184,15 +185,6 @@ export function IdeasPage() {
     if (path) navigate(path)
   }
 
-  const onSort = (key: string) => {
-    if (sort === key) setOrder((current) => (current === 'asc' ? 'desc' : 'asc'))
-    else {
-      setSort(key)
-      setOrder('asc')
-    }
-    setPage(1)
-  }
-
   if (isLoading) return <LoadingState />
   if (isError) {
     return <ErrorState message={error instanceof Error ? error.message : 'Không tải được ý tưởng'} onRetry={() => void refetch()} />
@@ -300,6 +292,17 @@ export function IdeasPage() {
                 </option>
               ))}
             </FilterSelect>
+            <FilterSelect
+              label="Sắp xếp"
+              value={sortPreset}
+              onChange={(event) => {
+                setSortPreset(event.target.value as 'newest' | 'oldest')
+                setPage(1)
+              }}
+            >
+              <option value="newest">Mới nhất</option>
+              <option value="oldest">Cũ nhất</option>
+            </FilterSelect>
           </FilterBar>
         </CardToolbar>
 
@@ -317,14 +320,10 @@ export function IdeasPage() {
       ) : (
         <DataTable
           rows={rows}
-          sort={sort}
-          order={order}
-          onSort={onSort}
           columns={[
             {
               key: 'title',
               header: 'Tiêu đề',
-              sortable: true,
               render: (row) => {
                 const ep = parseLabEpisodeFromNotes(row.notes ?? '')
                 return (
@@ -351,13 +350,11 @@ export function IdeasPage() {
             {
               key: 'priority',
               header: 'Ưu tiên',
-              sortable: true,
               render: (row) => <StatusBadge value={row.priority} label={IDEA_PRIORITY_LABEL[row.priority]} />,
             },
             {
               key: 'status',
               header: 'Trạng thái',
-              sortable: true,
               render: (row) => <StatusBadge value={row.status} label={IDEA_STATUS_LABEL[row.status]} />,
             },
             {
@@ -368,7 +365,6 @@ export function IdeasPage() {
             {
               key: 'createdAt',
               header: 'Ngày tạo',
-              sortable: true,
               render: (row) => formatDate(row.createdAt),
             },
             {

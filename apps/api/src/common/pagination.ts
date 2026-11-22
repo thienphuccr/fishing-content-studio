@@ -40,3 +40,15 @@ export function orderByField<T extends string>(
   const field = allowed.includes(sort as T) ? (sort as T) : fallback
   return { [field]: order } as Record<T, SortOrder>
 }
+
+/** Sắp xếp có tie-breaker `id` cùng chiều — danh sách ổn định khi trường chính trùng. */
+export function orderByFieldWithId<T extends string>(
+  sort: string | undefined,
+  allowed: readonly T[],
+  fallback: T,
+  order: SortOrder = 'desc',
+): Array<Record<string, SortOrder>> {
+  const field = allowed.includes(sort as T) ? (sort as T) : fallback
+  const dir: SortOrder = order === 'asc' ? 'asc' : 'desc'
+  return [{ [field]: dir }, { id: dir }]
+}
