@@ -44,6 +44,7 @@ import { sceneFormSchema, type SceneFormValues } from './schema'
 import { ScriptPublishDialog } from './ScriptPublishDialog'
 import { ScriptTikTokCoverDialog } from './ScriptTikTokCoverDialog'
 import { ScriptTikTokCoverPreview } from './ScriptTikTokCoverPreview'
+import { copyTextToClipboard, formatScriptForChatGptCopy } from './chatgpt-script-copy'
 import { formatTikTokPostCopy } from './tiktok-post'
 
 export function ScriptDetailPage() {
@@ -59,6 +60,7 @@ export function ScriptDetailPage() {
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [publishOpen, setPublishOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
+  const [copyChatGptBusy, setCopyChatGptBusy] = useState(false)
   const [imageProvider, setImageProvider] = useState<SceneImageProviderChoice>('cloudflare')
   const imageGenConfig = useQuery({
     queryKey: ['image-generation-config'],
@@ -179,6 +181,41 @@ export function ScriptDetailPage() {
     }
   }
 
+  const copyForChatGpt = async () => {
+    if (copyChatGptBusy) return
+    setCopyChatGptBusy(true)
+    try {
+      let script = data
+      if (!script.scenes?.length) {
+        const refreshed = await refetch()
+        if (!refreshed.data) {
+          toast.error('Không tải được kịch bản — thử lại.')
+          return
+        }
+        script = refreshed.data
+      }
+      if (!script?.scenes?.length) {
+        toast.error('Kịch bản chưa có cảnh — không thể copy.')
+        return
+      }
+      const text = formatScriptForChatGptCopy({
+        title: script.title,
+        hook: script.hook,
+        caption: script.caption,
+        hashtags: script.hashtags,
+        scenes: script.scenes,
+      })
+      await copyTextToClipboard(text)
+      toast.success('Đã copy kịch bản cho ChatGPT')
+    } catch (caught) {
+      toast.error(
+        caught instanceof Error ? caught.message : 'Không copy được — thử lại hoặc cho phép quyền clipboard.',
+      )
+    } finally {
+      setCopyChatGptBusy(false)
+    }
+  }
+
   const onDrop = async (targetId: string) => {
     if (!draggingId || draggingId === targetId) return
     const ids = scenes.map((scene) => scene.id)
@@ -212,6 +249,15 @@ export function ScriptDetailPage() {
             {data.hook ? <p className="mt-1 line-clamp-2 text-sm text-muted">{data.hook}</p> : null}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              icon={<Copy className="h-4 w-4" />}
+              disabled={copyChatGptBusy}
+              onClick={() => void copyForChatGpt()}
+            >
+              Copy cho ChatGPT
+            </Button>
             <Link to="/scripts">
               <Button variant="outline" icon={<ArrowLeft className="h-4 w-4" />}>
                 Danh sách
