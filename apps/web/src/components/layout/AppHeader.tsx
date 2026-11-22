@@ -41,9 +41,10 @@ export function AppHeader({ onMenu }: { onMenu: () => void }) {
         {headerBack ? (
           <Link
             to={headerBack.to}
+            relative="path"
             title={headerBack.ariaLabel ?? headerBack.label ?? 'Quay lại'}
             aria-label={headerBack.ariaLabel ?? headerBack.label ?? 'Quay lại'}
-            className="inline-flex min-w-0 items-center gap-1.5 rounded-[12px] px-1.5 py-1 text-slate-600 transition-colors hover:bg-canvas hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2"
+            className="relative z-10 inline-flex min-w-0 items-center gap-1.5 rounded-[12px] px-1.5 py-1 text-slate-600 transition-colors hover:bg-canvas hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40 focus-visible:ring-offset-2"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
             <span className="truncate text-sm font-medium">{headerBack.label ?? 'Quay lại'}</span>

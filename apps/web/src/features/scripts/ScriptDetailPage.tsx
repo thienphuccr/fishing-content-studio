@@ -106,15 +106,18 @@ export function ScriptDetailPage() {
     return '/scripts'
   }, [location.state])
 
-  useRegisterAppHeaderBack(
-    id
-      ? {
-          to: scriptsListReturn,
-          label: 'Quay lại',
-          ariaLabel: 'Quay lại danh sách kịch bản',
-        }
-      : null,
+  const headerBackRegistration = useMemo(
+    () =>
+      id
+        ? {
+            to: scriptsListReturn,
+            label: 'Quay lại',
+            ariaLabel: 'Quay lại danh sách kịch bản',
+          }
+        : null,
+    [id, scriptsListReturn],
   )
+  useRegisterAppHeaderBack(headerBackRegistration)
 
   if (!id) return <ErrorState message="Thiếu mã kịch bản" />
   if (isLoading) return <LoadingState />
