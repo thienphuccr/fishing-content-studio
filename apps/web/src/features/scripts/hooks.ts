@@ -1,4 +1,5 @@
 import { queryKeys } from '@/lib/query-keys'
+import type { Script } from '@/types/api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createScene,
@@ -120,11 +121,21 @@ export function useScriptMutations() {
     uploadTikTokCover: useMutation({
       mutationFn: ({ scriptId, file }: { scriptId: string; file: File }) =>
         uploadScriptTikTokCover(scriptId, file),
-      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+      onSuccess: (result, vars) => {
+        client.setQueryData<Script | undefined>(queryKeys.script(vars.scriptId), (prev) =>
+          prev ? { ...prev, tiktokCover: result.tiktokCover } : prev,
+        )
+        invalidate(vars.scriptId)
+      },
     }),
     deleteTikTokCover: useMutation({
       mutationFn: (scriptId: string) => deleteScriptTikTokCover(scriptId),
-      onSuccess: (_data, scriptId) => invalidate(scriptId),
+      onSuccess: (_data, scriptId) => {
+        client.setQueryData<Script | undefined>(queryKeys.script(scriptId), (prev) =>
+          prev ? { ...prev, tiktokCover: null } : prev,
+        )
+        invalidate(scriptId)
+      },
     }),
   }
 }

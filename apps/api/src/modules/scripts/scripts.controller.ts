@@ -120,7 +120,7 @@ export class ScriptsController {
   ) {
     const { filePath, mimeType } = await this.tiktokCovers.filePath(user.userId, id)
     res.setHeader('Content-Type', mimeType)
-    res.setHeader('Cache-Control', 'private, max-age=300')
+    res.setHeader('Cache-Control', 'private, no-cache')
     createReadStream(filePath).pipe(res)
   }
 

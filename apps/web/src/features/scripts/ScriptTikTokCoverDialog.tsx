@@ -89,7 +89,13 @@ export function ScriptTikTokCoverDialog({
                 variant="outline"
                 icon={<Download className="h-4 w-4" />}
                 disabled={busy}
-                onClick={() => void downloadScriptTikTokCover(script.id, `${script.title}-tiktok-cover.png`)}
+                onClick={() =>
+                  void downloadScriptTikTokCover(
+                    script.id,
+                    `${script.title}-tiktok-cover.png`,
+                    script.tiktokCover?.updatedAt,
+                  )
+                }
               >
                 Tải xuống
               </Button>

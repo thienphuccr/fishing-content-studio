@@ -92,7 +92,7 @@ export async function uploadScriptTikTokCover(scriptId: string, file: File) {
   const { data } = await apiClient.post<{ tiktokCover: NonNullable<Script['tiktokCover']> }>(
     `/scripts/${scriptId}/tiktok-cover`,
     form,
-    { timeout: 120_000, headers: { 'Content-Type': 'multipart/form-data' } },
+    { timeout: 120_000 },
   )
   return data
 }
@@ -104,16 +104,25 @@ export async function deleteScriptTikTokCover(scriptId: string) {
   return data
 }
 
-export async function fetchScriptTikTokCoverBlob(scriptId: string) {
-  const { data } = await apiClient.get<Blob>(`/scripts/${scriptId}/tiktok-cover/file`, {
+export async function fetchScriptTikTokCoverBlob(scriptId: string, cacheVersion?: string | null) {
+  const query =
+    cacheVersion != null && cacheVersion !== ''
+      ? `?v=${encodeURIComponent(cacheVersion)}`
+      : ''
+  const { data } = await apiClient.get<Blob>(`/scripts/${scriptId}/tiktok-cover/file${query}`, {
     responseType: 'blob',
     timeout: 60_000,
+    headers: { 'Cache-Control': 'no-cache' },
   })
   return data
 }
 
-export async function downloadScriptTikTokCover(scriptId: string, filename: string) {
-  const blob = await fetchScriptTikTokCoverBlob(scriptId)
+export async function downloadScriptTikTokCover(
+  scriptId: string,
+  filename: string,
+  cacheVersion?: string | null,
+) {
+  const blob = await fetchScriptTikTokCoverBlob(scriptId, cacheVersion)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -209,7 +218,7 @@ export async function uploadSceneImage(scriptId: string, sceneId: string, file: 
   const { data } = await apiClient.post<ScriptScene>(
     `/scripts/${scriptId}/scenes/${sceneId}/upload-image`,
     form,
-    { timeout: 120_000, headers: { 'Content-Type': 'multipart/form-data' } },
+    { timeout: 120_000 },
   )
   return data
 }

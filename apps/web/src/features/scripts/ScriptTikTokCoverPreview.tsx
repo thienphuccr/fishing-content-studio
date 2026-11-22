@@ -29,7 +29,7 @@ export function ScriptTikTokCoverPreview({
     setFailed(false)
     if (!hasCover) return
     setLoading(true)
-    void fetchScriptTikTokCoverBlob(scriptId)
+    void fetchScriptTikTokCoverBlob(scriptId, cacheKey)
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob)
         setBlobUrl(objectUrl)
