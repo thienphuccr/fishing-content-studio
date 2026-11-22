@@ -8,7 +8,8 @@ describe('LLM prompts (5.7.1)', () => {
     for (const pillar of CONTENT_PILLARS) {
       expect(prompt).toContain(pillar)
     }
-    expect(prompt).toContain('15–60 giây')
+    expect(prompt).toContain('~15–60s')
+    expect(prompt).toContain('FAQ')
     expect(prompt).toContain('contentAngle')
     expect(prompt).toContain('FISHING_TIPS')
   })
@@ -22,6 +23,7 @@ describe('LLM prompts (5.7.1)', () => {
     expect(prompt).toContain('FISH_DISCOVERY')
     expect(prompt).toContain('Khám phá loài cá')
     expect(prompt).toContain('sceneVisual')
+    expect(prompt).toContain('title (BẮT BUỘC)')
   })
 
   it('includes structured Idea block and TikTok rules when ideaContext set', () => {

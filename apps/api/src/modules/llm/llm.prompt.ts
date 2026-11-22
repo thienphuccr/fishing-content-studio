@@ -38,7 +38,7 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
       : `- Thời lượng MỤC TIÊU ~${plan.targetDurationSec}s (linh hoạt ± vài giây — ưu tiên nội dung, không cắt chữ để khớp số).
 - Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}); mỗi cảnh narration đủ ý, độ dài cảnh có thể khác nhau.`
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
-  return `Bạn là người Việt có kinh nghiệm thực tế về cá, nuôi cá, chăm sóc cá và câu cá — viết kịch bản TikTok dọc 9:16 để người xem học được điều hữu ích. Tiếng Việt tự nhiên, như đang chia sẻ trực tiếp.
+  return `Viết kịch bản TikTok dọc 9:16 — người xem chỉ cần duyệt và dựng video. Tiếng Việt tự nhiên, dễ nghe TTS, như đang chia sẻ thật.
 
 Chủ đề / một vấn đề cụ thể cho toàn video: ${input.topic.trim()}
 ${category}
@@ -47,15 +47,17 @@ ${ideaBlock}
 ${extra}
 
 Yêu cầu nội dung:
-- Một video = một vấn đề rõ ràng; các cảnh nối tiếp: hook → giải thích → kiểm tra/xử lý thực tế → kết luận nhẹ.
-- Mỗi cảnh chỉ MỘT ý chính; không lặp cảnh trước, không câu chung chung/sáo rỗng.
-- Hook JSON (metadata, 2–3 giây đầu): ≤ ${hookChars} ký tự — câu ngắn, tự nhiên; không copy nguyên cả đoạn dài.
-- narration cảnh 1 cùng thông điệp hook, ngắn, đủ nghe trong 2–4 giây.
-- Kiến thức thực tế; dùng “thường”, “có thể”, “nhiều khi” thay vì khẳng định tuyệt đối khi chưa đủ điều kiện.
-- Không bịa số liệu, bệnh, điều trị; không khuyên sai về câu/nuôi/chăm cá.
-- Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”).
-- CTA gắn chủ đề (hành động cụ thể), có thể không phải câu hỏi; tránh “anh em thấy thế nào”, follow/like đơ.
-- visualDescription cụ thể, khớp narration và pillar; tránh mô tả sai kỹ thuật/hoạt hình trẻ con.
+- title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.
+- Một video = một vấn đề; các cảnh: hook → giải thích/hành động minh họa → kết nhớ hoặc gợi mở bình luận nếu tự nhiên.
+- Hook (metadata) 2–3 giây đầu: ≤ ${hookChars} ký tự — vào thẳng vấn đề; không câu dẫn dài; không khẳng định sai.
+- narration cảnh 1 cùng thông điệp hook, ngắn (2–4 giây nghe).
+- Mỗi cảnh MỘT ý/hành động; không lặp tình huống/hình ảnh; narration không chứa nhãn kỹ thuật ảnh (Subject, sceneVisual, imagePromptEn…).
+- Phân biệt: kiến thức có cơ sở / kinh nghiệm thực tế / giả thuyết — nếu không chắc, nói thận trọng.
+- Không bịa kỷ lục, con số, sự kiện “hôm qua tôi câu được X kg”; không chẩn đoán bệnh chắc chắn.
+- Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”); không kết kiểu “cảm ơn đã xem/hẹn gặp lại”.
+- CTA: hành động gợi ý gắn chủ đề; có thể là câu hỏi mở khi tự nhiên; không ép follow/like; không mẫu “anh em thấy thế nào”.
+- Bối cảnh hồ/ao/sông/biển nhất quán; thuật ngữ đúng (ví dụ không gọi biển là ao).
+- sceneVisual/imagePromptEn: mô tả hình cụ thể, khớp narration; tránh hoạt hình trẻ con.
 
 Thời lượng & TTS:
 ${durationBlock}
@@ -132,7 +134,13 @@ export function buildSuggestIdeasPrompt(input: SuggestIdeasInput) {
   const categoryHint = CONTENT_PILLARS.map(
     (p) => `${p}: suggestedCategory nên là ${PILLAR_DEFAULT_IDEA_CATEGORY[p]}`,
   ).join('\n')
-  return `Đề xuất ${input.count} ý tưởng video TikTok dọc (một video ~15–60 giây mỗi ý). Tiếng Việt tự nhiên, hữu ích, phù hợp thực tế Việt Nam về câu/nuôi/chăm cá.
+  return `Đề xuất ${input.count} ý tưởng video TikTok dọc (~15–60s mỗi ý). Tiếng Việt tự nhiên, đa dạng, có giá trị thực tế cho câu/nuôi/chăm cá tại Việt Nam.
+
+Trong một batch, phân bổ nhiều loại nội dung (không lệch hết về một kiểu):
+- Kiến thức và kỹ thuật (vì sao, cơ chế, quan sát hiện trường).
+- Mẹo thực tế và sai lầm thường gặp (một lỗi/vấn đề cụ thể — KHÔNG mặc định “3 mẹo/5 sai lầm”).
+- Giải trí, tình huống bất ngờ, khám phá (không bịa sự kiện).
+- Câu hỏi người câu hay hỏi (FAQ ngắn).
 
 Nhóm nội dung (pillar) và định hướng:
 ${pillars}
@@ -142,17 +150,18 @@ ${existingHooks}
 ${existingAngles}
 
 Yêu cầu từng ý tưởng:
-- Một ý = một vấn đề, mẹo, khám phá hoặc câu hỏi rõ — đủ làm video ngắn độc lập (không series/phần 2).
-- title: cụ thể, hấp dẫn, không chung chung (“mẹo câu cá”), không giật tít sai, không trùng title+góc đã có.
-- hook: tự nhiên, gợi tò mò 2–4 giây đầu (không bắt buộc giống title).
-- contentAngle: một góc khai thác cụ thể (cách quay/giải thích), khác góc đã liệt kê dù cùng chủ đề.
-- targetAudience: đối tượng rõ (ví dụ người mới câu ao).
-- appealReason: vì sao xem — thực tế, không hứa 100%.
+- Một ý = một vấn đề rõ — video độc lập (không series/phần 2).
+- title: cụ thể, đáng xem; tránh chung chung; tránh giật tít và format danh sách số học trừ khi thật sự là một checklist đã đặt tên cụ thể.
+- hook: đa dạng cấu trúc mở đầu; gợi tò mò 2–4s; không copy title nguyên văn; không bịa thành tích.
+- contentAngle: góc quay/giải thích cụ thể — khác contentAngle đã liệt kê.
+- targetAudience: rõ (mới câu ao, câu đáy biển, chủ ao…).
+- appealReason: lý do xem thực tế; không hứa 100%.
 - pillar: một trong ${CONTENT_PILLARS.join('|')}.
+- Phù hợp hồ, ao, sông, kênh, biển — đúng thuật ngữ theo bối cảnh title/angle.
 - suggestedCategory — gợi ý theo pillar:
 ${categoryHint}
 
-Không bịa số liệu; dùng “có thể”, “thường”, “nhiều khi” khi chưa chắc. Không trùng hook hoặc contentAngle đã liệt kê.
+Không bịa số liệu/kỷ lục; dùng “có thể”, “thường”, “nhiều khi”. Không trùng hook/contentAngle đã liệt kê.
 
 Trả JSON array:
 [

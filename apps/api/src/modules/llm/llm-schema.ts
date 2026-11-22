@@ -22,6 +22,10 @@ import {
 import { applyContentDrivenSceneDurations } from './llm-content-duration'
 import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
+import {
+  validateCaptionNotNarrationDump,
+  validateDraftNarrationContent,
+} from './llm-content-guards'
 import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
 import {
   formatSceneVisualDescription,
@@ -261,9 +265,11 @@ export function parseScriptDraft(raw: unknown, planOrOptions?: DraftPlan | Parse
   applyContentDrivenSceneDurations(parsed.data)
   validateDraftAgainstPlan(parsed.data, plan, durationMode)
   validateDraftNarrationQuality(parsed.data)
+  validateDraftNarrationContent(parsed.data)
   validateDraftNarrationDuration(parsed.data, plan)
   validateDraftSeriesGuard(parsed.data)
   validateDraftTikTokMetadata(parsed.data)
+  validateCaptionNotNarrationDump(parsed.data.caption, parsed.data.scenes)
   return parsed.data
 }
 

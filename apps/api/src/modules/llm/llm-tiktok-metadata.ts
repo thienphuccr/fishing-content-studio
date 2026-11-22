@@ -1,3 +1,4 @@
+import { clickbaitError } from './llm-content-guards'
 import type { LlmDraft } from './llm.types'
 
 export const TIKTOK_CAPTION_MAX_CHARS = 220
@@ -48,6 +49,9 @@ function emojiCount(text: string): number {
 }
 
 export function validateDraftTikTokMetadata(draft: LlmDraft): void {
+  const titleBait = clickbaitError(draft.title.trim())
+  if (titleBait) throw new Error(`Title đăng TikTok: ${titleBait}`)
+
   const caption = draft.caption.trim()
   if (caption.length < TIKTOK_CAPTION_MIN_CHARS) {
     throw new Error(`Caption quá ngắn — cần ít nhất ${TIKTOK_CAPTION_MIN_CHARS} ký tự có nghĩa.`)

@@ -4,6 +4,11 @@ import {
   type ContentPillar,
 } from '@fcs/shared'
 import type { IdeaSuggestionDto } from './llm.types'
+import {
+  clickbaitError,
+  fabricationClaimError,
+  listicleFramingError,
+} from './llm-content-guards'
 import { isNarrationFillerPattern } from './llm-narration-quality'
 
 /** Hook idea: mềm hơn script — chỉ lọc khi bất thường dài (không ép 48 ký tự). */
@@ -54,6 +59,19 @@ export function ideaSuggestionQualityError(row: IdeaSuggestionDto): string | nul
   for (const pattern of GENERIC_TITLE_PATTERNS) {
     if (pattern.test(title)) return 'Tiêu đề quá chung — nêu vấn đề hoặc bối cảnh cụ thể.'
   }
+
+  const listicle = listicleFramingError(title) ?? listicleFramingError(angle)
+  if (listicle) return listicle
+
+  const bait = clickbaitError(title) ?? clickbaitError(hook)
+  if (bait) return bait
+
+  const fab =
+    fabricationClaimError(title) ??
+    fabricationClaimError(hook) ??
+    fabricationClaimError(angle) ??
+    fabricationClaimError(row.appealReason)
+  if (fab) return fab
 
   if (hook.length > IDEA_HOOK_SOFT_MAX_CHARS) {
     return `Hook quá dài (${hook.length} ký tự) — nên gọn, tự nhiên cho 2–4 giây mở đầu.`

@@ -20,6 +20,10 @@ describe('idea quality (5.8.9)', () => {
     expect(ideaSuggestionQualityError({ ...base, title: 'Mẹo câu cá' })).toMatch(/chung/)
   })
 
+  it('rejects numbered listicle titles', () => {
+    expect(ideaSuggestionQualityError({ ...base, title: '3 mẹo chọn chì sông' })).toMatch(/danh sách/)
+  })
+
   it('rejects pillar/category mismatch', () => {
     expect(
       ideaSuggestionQualityError({ ...base, pillar: 'FISHING_GEAR', suggestedCategory: 'FISHING_TIPS' }),

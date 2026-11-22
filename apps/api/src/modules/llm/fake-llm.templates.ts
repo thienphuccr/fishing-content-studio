@@ -27,7 +27,7 @@ const IDEA_POOL: Record<ContentPillar, Array<Omit<IdeaSuggestionDto, 'suggestedC
   FISHING: [
     {
       pillar: 'FISHING',
-      title: 'Ba lỗi mồi khi câu đêm ven ao',
+      title: 'Mồi đêm ven ao — lỗi nhịp thả hay gặp',
       hook: 'Đêm có cắn nhưng toàn lờ — có thể do mồi.',
       contentAngle: 'Sai mồi, sai mồm, sai nhịp thả',
       targetAudience: 'Người mới câu đêm ao nhỏ',

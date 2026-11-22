@@ -38,11 +38,16 @@ export function normalizeTitleForDedupe(title: string) {
 export const IDEA_PILLAR_NOTE_PREFIX = 'contentPillar='
 
 export const CONTENT_PILLAR_PROMPT_GUIDE: Record<ContentPillar, string> = {
-  FISHING: 'Kỹ thuật, mẹo, bối cảnh câu tại VN; tránh hứa chắc chắn có cá.',
-  FISH_FARMING: 'Nuôi trồng thủy sản, ao hồ, kinh nghiệm thực tế; không bịa năng suất hay giá.',
-  FISH_CARE: 'Chăm sóc, môi trường nước, sức khỏe cá cảnh/hồ; không chẩn đoán bệnh chắc chắn.',
-  FISHING_GEAR: 'Thiết bị, đồ câu; mô tả trung lập, không bịa thông số kỹ thuật.',
-  FISH_DISCOVERY: 'Giới thiệu loài, sinh thái, điểm câu; kiến thức mang tính gợi ý, không khẳng định hiếm/gấm.',
+  FISHING:
+    'Câu hồ/ao/sông/biển VN: kỹ thuật, quan sát nước/mồi, lỗi thường gặp, FAQ; tránh hứa chắc dính cá.',
+  FISH_FARMING:
+    'Ao hồ, cho ăn, oxy, mùa mưa; kinh nghiệm vận hành; không bịa năng suất/giá; tránh format “N bước nuôi”.',
+  FISH_CARE:
+    'Nước, lọc, hành vi cá cảnh; gợi ý thận trọng; không kê đơn/chẩn đoán chắc; tình huống quan sát thực tế.',
+  FISHING_GEAR:
+    'Chọn/dùng/bảo quản đồ câu; so sánh trung lập; không bịa thông số; có thể là câu hỏi chọn đồ.',
+  FISH_DISCOVERY:
+    'Loài, tập tính, điểm khám phá; giải trí nhẹ có kiến thức; không khẳng định hiếm/sốc; không bịa địa danh cụ thể.',
 }
 
 const UNAMBIGUOUS_CATEGORY_PILLAR: Partial<Record<string, ContentPillar>> = {

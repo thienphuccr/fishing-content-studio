@@ -1,5 +1,6 @@
 import { geminiModel, llmTimeoutMs, type LlmAdapter, type LlmDraftInput, type SuggestIdeasInput } from './llm.types'
 import { buildScriptDraftPrompt, buildSuggestIdeasPrompt } from './llm.prompt'
+import { LLM_QUALITY_SYSTEM_PROMPT } from './llm-system-prompt'
 import { parseIdeaSuggestions } from './llm-schema'
 
 export class GeminiLlmAdapter implements LlmAdapter {
@@ -50,8 +51,9 @@ export class GeminiLlmAdapter implements LlmAdapter {
         model,
         contents: prompt,
         config: {
-          temperature: 0.6,
+          temperature: 0.55,
           responseMimeType: 'application/json',
+          systemInstruction: LLM_QUALITY_SYSTEM_PROMPT,
         },
       }),
       new Promise<never>((_, reject) => {
