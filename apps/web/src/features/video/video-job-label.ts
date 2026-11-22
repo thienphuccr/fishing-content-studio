@@ -1,9 +1,13 @@
+import { resolveVideoDisplayTitle } from '@fcs/shared'
 import type { VideoJob } from '@/types/api'
 
 export function videoJobDisplayTitle(job: VideoJob): string {
-  if (job.script?.title?.trim()) return job.script.title
-  if (job.footage?.originalName?.trim()) return job.footage.originalName
-  return 'Video chưa đặt tên'
+  return resolveVideoDisplayTitle({
+    jobVideoTitle: job.videoTitle,
+    ideaTitle: job.script?.idea?.title,
+    scriptTitle: job.script?.title,
+    footageName: job.footage?.originalName,
+  })
 }
 
 export function videoJobIdeaTitle(job: VideoJob): string | null {

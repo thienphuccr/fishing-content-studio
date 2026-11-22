@@ -323,6 +323,7 @@ model VideoJob {
   scriptId       String?
   script         Script?             @relation(fields: [scriptId], references: [id], onDelete: SetNull)
   status          VideoJobStatus @default(QUEUED)
+  videoTitle      String         @default("")
   overlayText     String         @default("Fishing Content Studio")
   narration       String         @default("")
   voiceName       String         @default("vi-VN-HoaiMyNeural")

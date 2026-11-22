@@ -8,6 +8,7 @@ import {
 import { Prisma, VideoJobRenderKind, VideoJobStatus } from '@prisma/client'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { resolveVideoTitleSnapshot } from '@fcs/shared'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
 import type { UploadedClip } from '../footage/clip-upload'
@@ -122,6 +123,7 @@ export class VideoJobsService {
     const script = await this.prisma.script.findFirst({
       where: { id: scriptId, userId },
       include: {
+        idea: { select: { title: true } },
         scenes: {
           orderBy: { sceneOrder: 'asc' },
           include: { generatedImage: { select: { id: true, userId: true } } },
@@ -150,11 +152,17 @@ export class VideoJobsService {
       throw new ConflictException('Đang có job render cho kịch bản này. Vui lòng đợi xong.')
     }
 
+    const videoTitle = resolveVideoTitleSnapshot({
+      ideaTitle: script.idea?.title,
+      scriptTitle: script.title,
+    })
+
     return this.prisma.videoJob.create({
       data: {
         userId,
         scriptId,
         renderKind: VideoJobRenderKind.SCRIPT_IMAGES,
+        videoTitle,
         overlayText: script.title.trim().slice(0, 200) || 'Fishing Content Studio',
         narration: '',
         voiceName: DEFAULT_TTS_VOICE,
@@ -179,11 +187,14 @@ export class VideoJobsService {
     if (spoken.length > MAX_NARRATION_CHARS) {
       throw new BadRequestException(`Lời thoại tối đa ${MAX_NARRATION_CHARS} ký tự.`)
     }
+    const videoTitle = resolveVideoTitleSnapshot({ footageName: footage.originalName })
+
     return this.prisma.videoJob.create({
       data: {
         userId,
         footageAssetId: footage.id,
         renderKind: VideoJobRenderKind.SINGLE_FOOTAGE,
+        videoTitle,
         overlayText: overlayText?.trim() || 'Fishing Content Studio',
         narration: spoken,
         voiceName: voiceName?.trim() || DEFAULT_TTS_VOICE,

@@ -283,6 +283,12 @@ export {
   type DraftPlanPreview,
 } from './draft-planning'
 
+export {
+  UNNAMED_VIDEO_LABEL,
+  resolveVideoDisplayTitle,
+  resolveVideoTitleSnapshot,
+} from './video-title'
+
 export const defaultSettings = (): AppSettings => ({
   channelName: 'Fishing Lab',
   username: 'fishinglab.vn',

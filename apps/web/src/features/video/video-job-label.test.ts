@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { UNNAMED_VIDEO_LABEL } from '@fcs/shared'
 import { videoJobDisplayTitle, videoJobIdeaTitle, videoJobScriptTitle } from './video-job-label'
 import type { VideoJob } from '@/types/api'
 
@@ -24,13 +25,44 @@ const base: VideoJob = {
 }
 
 describe('video-job-label', () => {
-  it('prefers script title for display', () => {
+  it('prefers stored job title', () => {
     expect(
       videoJobDisplayTitle({
         ...base,
-        script: { id: 's1', title: 'Kịch bản câu đêm', ideaId: 'i1', idea: { id: 'i1', title: 'Idea' } },
+        videoTitle: 'Tên đã lưu',
+        script: {
+          id: 's1',
+          title: 'Kịch bản',
+          ideaId: 'i1',
+          idea: { id: 'i1', title: 'Chủ đề' },
+        },
       }),
-    ).toBe('Kịch bản câu đêm')
+    ).toBe('Tên đã lưu')
+  })
+
+  it('uses idea title before script title', () => {
+    expect(
+      videoJobDisplayTitle({
+        ...base,
+        script: {
+          id: 's1',
+          title: 'Kịch bản câu đêm',
+          ideaId: 'i1',
+          idea: { id: 'i1', title: '3 mẹo câu đêm' },
+        },
+      }),
+    ).toBe('3 mẹo câu đêm')
+  })
+
+  it('falls back for orphan job', () => {
+    expect(videoJobDisplayTitle({ ...base, scriptId: null, script: null })).toBe(UNNAMED_VIDEO_LABEL)
+    expect(
+      videoJobDisplayTitle({
+        ...base,
+        renderKind: 'SINGLE_FOOTAGE',
+        footage: { id: 'f1', originalName: 'upload.mp4' } as VideoJob['footage'],
+      }),
+    ).toBe('upload.mp4')
   })
 
   it('exposes idea and script sources', () => {

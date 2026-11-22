@@ -246,6 +246,7 @@ export interface VideoJob {
   renderKind: VideoJobRenderKind
   footageAssetId: string | null
   scriptId: string | null
+  videoTitle?: string
   status: VideoJobStatus
   overlayText: string
   narration: string
