@@ -16,17 +16,8 @@
   --color-danger: #dc2626;
   --color-sidebar: #ffffff;
   --color-sidebar-muted: #64748b;
-  /* Hybrid shell (layout only — cards/buttons giữ token SaaS hiện tại) */
-  --color-shell-sidebar: #0b2540;
-  --color-shell-sidebar-text: #e2e8f0;
-  --color-shell-sidebar-muted: #94a3b8;
-  --color-shell-sidebar-hover: #173b58;
-  --color-shell-sidebar-active: #0f766e;
-  --color-shell-sidebar-border: #23435d;
-  --color-shell-header: #e9eff6;
-  --color-shell-header-text: #17243b;
-  --color-shell-header-border: #e2e8f0;
-  --color-shell-main: #f3f6fa;
+  /* Vùng main sau header — Light Admin; sidebar/header giữ trắng */
+  --color-content-main: #f1f4f8;
   --radius-control: 10px;
   --radius-card: 14px;
   --radius-sheet: 20px;
