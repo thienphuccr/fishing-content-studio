@@ -4,8 +4,12 @@ import {
   CONTENT_PILLARS,
   VISUAL_STYLE_PROMPT,
   isContentPillar,
+  HOOK_MAX_CHARS,
   maxNarrationCharsForDuration,
+  maxNarrationCharsForScene,
   resolveDraftPlan,
+  speakingBudgetSeconds,
+  VIETNAMESE_NARRATION_CHARS_PER_SEC,
 } from '@fcs/shared'
 import type { LlmDraftInput, SuggestIdeasInput } from './llm.types'
 
@@ -24,7 +28,11 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
     category: input.category,
   })
   const sceneTarget = input.targetSceneCount ?? plan.targetSceneCount
-  const narrationMax = maxNarrationCharsForDuration(plan.targetDurationSec)
+  const narrationMax = maxNarrationCharsForDuration(plan.targetDurationSec, sceneTarget)
+  const speakSec = speakingBudgetSeconds(plan.targetDurationSec, sceneTarget)
+  const avgSceneSec = speakSec / sceneTarget
+  const perSceneChars = maxNarrationCharsForScene(avgSceneSec)
+  const hookChars = Math.min(HOOK_MAX_CHARS, maxNarrationCharsForScene(3))
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
   return `Bạn là người Việt có kinh nghiệm thực tế về cá, nuôi cá, chăm sóc cá và câu cá — viết kịch bản TikTok dọc 9:16 để người xem học được điều hữu ích. Tiếng Việt tự nhiên, như đang chia sẻ trực tiếp.
 
@@ -35,16 +43,21 @@ ${extra}
 
 Yêu cầu nội dung:
 - Một video = một vấn đề rõ ràng; các cảnh nối tiếp: hook → giải thích → kiểm tra/xử lý thực tế → kết luận nhẹ.
-- Hook (2–3 giây đầu): hấp dẫn, không giật tít sai, không hứa chắc chắn kết quả.
-- narration cảnh đầu PHẢI thể hiện đúng ý hook (cùng thông điệp, có thể viết lại cho TTS).
-- Không bịa số liệu, thông số, bệnh, điều trị; không khuyên sai về câu/nuôi/chăm cá.
-- Không câu cụt, câu hỏi vô nghĩa, filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”), lặp ý giữa cảnh.
-- Không thêm cảnh chỉ để đủ số lượng — ít cảnh hơn trong dải vẫn được nếu nội dung gọn.
-- Lời thoại ngắn-gọn, tự nhiên khi đọc TTS tiếng Việt; cảnh mở có thể ngắn hơn, cảnh giải thích có thể dài hơn (~4–5s/cảnh trung bình).
+- Mỗi cảnh chỉ MỘT ý chính; không lặp cảnh trước, không câu chung chung/sáo rỗng.
+- Hook (2–3 giây): ≤ ${hookChars} ký tự, gây tò mò, không giật tít, không hứa chắc chắn.
+- narration cảnh 1 cùng thông điệp hook, ngắn, đủ nghe trong 2–4 giây.
+- Kiến thức thực tế; dùng “thường”, “có thể”, “nhiều khi” thay vì khẳng định tuyệt đối khi chưa đủ điều kiện.
+- Không bịa số liệu, bệnh, điều trị; không khuyên sai về câu/nuôi/chăm cá.
+- Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”).
+- CTA gắn chủ đề (hành động cụ thể), có thể không phải câu hỏi; tránh “anh em thấy thế nào”, follow/like đơ.
+- visualDescription cụ thể, khớp narration và pillar; tránh mô tả sai kỹ thuật/hoạt hình trẻ con.
 
-Thời lượng & cấu trúc:
-- Mục tiêu ~${plan.targetDurationSec}s. Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (khoảng ${sceneTarget} nếu nội dung đủ ý).
-- Tổng lời thoại ≤ ${narrationMax} ký tự. Nếu có durationSeconds: tổng gần ${plan.targetDurationSec}s, không ép đều từng cảnh.
+Thời lượng & TTS (bắt buộc tuân thủ — validator sẽ từ chối nếu vượt):
+- Mục tiêu ~${plan.targetDurationSec}s. Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}).
+- Ước lượng ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây TTS vi-VN (không đọc quá nhanh).
+- Ngân sách lời thoại tổng ≤ ${narrationMax} ký tự (đã trừ pause ngắn giữa cảnh).
+- Mỗi cảnh: ghi durationSeconds; lời thoại ≤ khoảng ${perSceneChars} ký tự nếu ~${avgSceneSec.toFixed(1)}s/cảnh (tỉ lệ theo durationSeconds từng cảnh).
+- Tổng durationSeconds gần ${plan.targetDurationSec}s (± vài giây), không nhồi chữ để bù.
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}
 - Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual HOẶC visualDescription:
   Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, khớp narration cảnh đó).

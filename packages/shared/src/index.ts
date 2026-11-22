@@ -284,6 +284,17 @@ export {
 } from './draft-planning'
 
 export {
+  VIETNAMESE_NARRATION_CHARS_PER_SEC,
+  INTER_SCENE_PAUSE_SEC,
+  HOOK_MAX_CHARS,
+  speakingBudgetSeconds,
+  maxNarrationCharsForScene,
+  maxNarrationCharsForSpeakingPlan,
+  estimateSpeechSecondsFromChars,
+  fitNarrationToCharBudget,
+} from './narration-budget'
+
+export {
   UNNAMED_VIDEO_LABEL,
   resolveVideoDisplayTitle,
   resolveVideoTitleSnapshot,

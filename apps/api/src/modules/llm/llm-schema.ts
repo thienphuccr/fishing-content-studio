@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { DEFAULT_TARGET_DURATION_SEC, type DraftPlan, resolveDraftPlan } from '@fcs/shared'
+import {
+  DEFAULT_TARGET_DURATION_SEC,
+  HOOK_MAX_CHARS,
+  VIETNAMESE_NARRATION_CHARS_PER_SEC,
+  type DraftPlan,
+  resolveDraftPlan,
+} from '@fcs/shared'
 import { isContentPillar } from '@fcs/shared'
 import {
   MAX_DRAFT_SCENES,
@@ -8,6 +14,7 @@ import {
   TARGET_DRAFT_DURATION_MIN,
   type LlmDraft,
 } from './llm.types'
+import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { formatSceneVisualDescription, hasStructuredVisual } from './llm-visual'
 
@@ -26,7 +33,7 @@ const structuredVisualSchema = z.object({
 
 const llmDraftSceneInSchema = z
   .object({
-    narration: z.string().trim().min(1, 'Thiếu lời thoại cảnh.').max(220),
+    narration: z.string().trim().min(1, 'Thiếu lời thoại cảnh.').max(120),
     screenText: z.string().trim().max(200).optional().default(''),
     durationSeconds: z.number().int().min(1).max(15).optional(),
     visualDescription: z.string().trim().max(2000).optional(),
@@ -72,7 +79,7 @@ const sharedVisualSchema = z
 export const llmDraftSchema = z
   .object({
     title: z.string().trim().min(1).max(80),
-    hook: z.string().trim().min(1).max(120),
+    hook: z.string().trim().min(1).max(HOOK_MAX_CHARS),
     cta: z.string().trim().min(1).max(160),
     caption: z.string().trim().min(1).max(2000),
     hashtags: z.array(z.string().trim().min(1).max(40)).min(MIN_TIKTOK_HASHTAGS).max(MAX_TIKTOK_HASHTAGS),
@@ -147,6 +154,7 @@ export function parseScriptDraft(raw: unknown, plan?: DraftPlan): LlmDraft {
   const ctx = plan ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
   validateDraftAgainstPlan(parsed.data, ctx)
   validateDraftNarrationQuality(parsed.data)
+  validateDraftNarrationDuration(parsed.data, ctx)
   return parsed.data
 }
 
@@ -171,7 +179,7 @@ export function estimateDraftDurationSeconds(draft: LlmDraft, targetDurationSec?
     return fromScenes
   }
   const chars = totalNarrationChars(draft)
-  const est = Math.round(chars / 11)
+  const est = Math.round(chars / VIETNAMESE_NARRATION_CHARS_PER_SEC)
   const cap = targetDurationSec ?? TARGET_DRAFT_DURATION_MAX
   return Math.min(TARGET_DRAFT_DURATION_MAX, Math.max(TARGET_DRAFT_DURATION_MIN, Math.min(est, cap)))
 }

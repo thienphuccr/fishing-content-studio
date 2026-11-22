@@ -1,3 +1,4 @@
+import { maxNarrationCharsForDuration } from './narration-budget'
 import {
   defaultVisualStyleForPillar,
   isVisualStyle,
@@ -47,10 +48,7 @@ export function pickTargetSceneCount(durationSec: number, maxScenes?: number): n
   return count
 }
 
-export function maxNarrationCharsForDuration(durationSec: number): number {
-  const d = clampDuration(durationSec)
-  return Math.min(2200, Math.round(d * 24))
-}
+export { maxNarrationCharsForDuration } from './narration-budget'
 
 export function resolveDraftPlan(input: DraftPlanInput = {}): DraftPlan {
   const targetDurationSec = clampDuration(input.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC)
@@ -68,7 +66,7 @@ export function resolveDraftPlan(input: DraftPlanInput = {}): DraftPlan {
     sceneMin: min,
     sceneMax: max,
     targetSceneCount,
-    maxNarrationChars: maxNarrationCharsForDuration(targetDurationSec),
+    maxNarrationChars: maxNarrationCharsForDuration(targetDurationSec, targetSceneCount),
   }
 }
 

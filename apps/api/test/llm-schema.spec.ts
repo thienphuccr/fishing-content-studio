@@ -99,7 +99,7 @@ describe('script draft Zod schema', () => {
   it('rejects total narration over max characters', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
     const long = (n: number) =>
-      `Lời thoại dài cố ý cảnh ${n}. ${'x'.repeat(200)}`.slice(0, 220)
+      `Lời thoại dài cố ý cảnh ${n}. ${'x'.repeat(80)}`.slice(0, 100)
     expect(() =>
       parseScriptDraft(
         {

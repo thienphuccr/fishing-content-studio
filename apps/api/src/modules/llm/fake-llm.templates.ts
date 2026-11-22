@@ -7,6 +7,9 @@ import {
   isVisualStyle,
   normalizeTitleForDedupe,
   isContentPillar,
+  fitNarrationToCharBudget,
+  maxNarrationCharsForScene,
+  maxNarrationCharsForSpeakingPlan,
   pickTargetSceneCount,
   resolveDraftPlan,
 } from '@fcs/shared'
@@ -412,7 +415,7 @@ export function buildScenesForTopic(input: LlmDraftInput): {
     category: input.category,
   })
   const targetCount = input.targetSceneCount ?? pickTargetSceneCount(plan.targetDurationSec, plan.maxScenes)
-  const perSceneDuration = Math.max(1, Math.min(15, Math.round(plan.targetDurationSec / targetCount)))
+  const perSceneDuration = Math.max(3, Math.min(8, Math.round(plan.targetDurationSec / targetCount)))
 
   const visualStyle =
     input.visualStyle && isVisualStyle(input.visualStyle)
@@ -422,6 +425,8 @@ export function buildScenesForTopic(input: LlmDraftInput): {
   const scenes: Array<{ narration: string; visualDescription: string; screenText: string; durationSeconds: number }> =
     []
   const usedNarration = new Set<string>()
+  const totalCharBudget = maxNarrationCharsForSpeakingPlan(plan.targetDurationSec, targetCount)
+  let narrationCharsUsed = 0
 
   for (let index = 0; index < targetCount; index++) {
     const row = blueprint[index % blueprint.length]!
@@ -452,12 +457,20 @@ export function buildScenesForTopic(input: LlmDraftInput): {
     if (usedNarration.has(narration.trim().toLowerCase())) {
       narration = `${row.narration.replace(/\.\s*$/, '')}; bước ${index + 1} trong quy trình.`
     }
+    const durationSeconds = index === 0 ? Math.min(4, perSceneDuration) : perSceneDuration
+    const remainingTotal = Math.max(12, totalCharBudget - narrationCharsUsed)
+    const scenesLeft = targetCount - index
+    const shareCap = Math.max(12, Math.floor(remainingTotal / scenesLeft))
+    const maxChars = Math.min(maxNarrationCharsForScene(durationSeconds), shareCap)
+    const speakSource = index === 0 ? narration : `${index + 1}. ${narration}`
+    narration = fitNarrationToCharBudget(speakSource, maxChars)
+    narrationCharsUsed += narration.length
     usedNarration.add(narration.trim().toLowerCase())
     scenes.push({
       narration,
       visualDescription: formatSceneVisualDescription(visual),
       screenText: row.screenText ?? '',
-      durationSeconds: perSceneDuration,
+      durationSeconds,
     })
   }
 

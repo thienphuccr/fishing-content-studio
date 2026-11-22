@@ -1,3 +1,4 @@
+import { fitNarrationToCharBudget, HOOK_MAX_CHARS } from '@fcs/shared'
 import { ApiError } from '@google/genai'
 import type { IdeaSuggestionDto, LlmAdapter, LlmDraft, LlmDraftInput, SuggestIdeasInput } from './llm.types'
 import { buildScenesForTopic, buildSuggestions, resolvePillar } from './fake-llm.templates'
@@ -85,7 +86,9 @@ export function buildFakeDraft(topicOrInput: string | LlmDraftInput): LlmDraft {
     typeof topicOrInput === 'string' ? { topic: topicOrInput } : topicOrInput
   const topic = input.topic.trim() || 'chủ đề câu cá ngắn'
   const { pillar, scenes, sharedVisualContext } = buildScenesForTopic({ ...input, topic })
-  const hook = scenes[0]?.narration.slice(0, 120) || 'Mở đầu ngắn, rõ ý trong vài giây đầu.'
+  const firstLine = scenes[0]?.narration.split(/[.!?]/)[0]?.trim() || scenes[0]?.narration || ''
+  const hook =
+    fitNarrationToCharBudget(firstLine, HOOK_MAX_CHARS) || 'Mở đầu ngắn, rõ ý trong vài giây đầu.'
   return {
     title: trimTitle(`TikTok: ${topic}`),
     hook,
