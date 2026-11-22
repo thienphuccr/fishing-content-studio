@@ -65,12 +65,18 @@ describe('SCRIPT_IMAGES subtitle toggle (5.8.4)', () => {
     await rm(storageDir, { recursive: true, force: true })
   })
 
-  it('defaults showSubtitles to true on new script render jobs', async () => {
+  it('defaults showSubtitles to false on new script render jobs', async () => {
     const script = await seedScript()
     const job = await postRender(script.id, {})
-    expect(job.showSubtitles).toBe(true)
+    expect(job.showSubtitles).toBe(false)
     const stored = await prisma.videoJob.findUniqueOrThrow({ where: { id: job.id } })
-    expect(stored.showSubtitles).toBe(true)
+    expect(stored.showSubtitles).toBe(false)
+  })
+
+  it('persists showSubtitles=true when requested', async () => {
+    const script = await seedScript()
+    const job = await postRender(script.id, { showSubtitles: true })
+    expect(job.showSubtitles).toBe(true)
   })
 
   it('persists showSubtitles=false when requested', async () => {

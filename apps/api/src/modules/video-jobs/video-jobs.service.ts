@@ -24,7 +24,7 @@ import {
 } from '../tts/tts.types'
 import { paceEdgeAfterSceneTts } from '../tts/tts-pacing'
 import { withTtsRetry } from '../tts/tts-retry'
-import { buildAssDocument, buildCues } from './ass-subtitles'
+import { ASS_MARGIN_V_WITH_SCENE_OVERLAY, buildAssDocument, buildCues } from './ass-subtitles'
 import { FfmpegRunner, MAX_NARRATION_DURATION_SEC } from './ffmpeg.runner'
 import { VIDEO_JOB_SORT_FIELDS, QueryVideoJobDto } from './dto/query-video-job.dto'
 import {
@@ -158,7 +158,7 @@ export class VideoJobsService {
       scriptTitle: script.title,
     })
 
-    const showSubtitles = options?.showSubtitles !== false
+    const showSubtitles = options?.showSubtitles === true
 
     return this.prisma.videoJob.create({
       data: {
@@ -497,7 +497,11 @@ export class VideoJobsService {
         throw new Error(`Tổng thời lượng sau TTS ${totalSec.toFixed(1)}s vượt ${MAX_SCRIPT_RENDER_DURATION_SEC}s.`)
       }
 
-      await fs.writeFile(assPath, buildAssDocument(globalCues), 'utf8')
+      await fs.writeFile(
+        assPath,
+        buildAssDocument(globalCues, { marginV: ASS_MARGIN_V_WITH_SCENE_OVERLAY }),
+        'utf8',
+      )
       const timing: ScriptTimingPlan = { totalDurationMs: offsetMs, extendedScenes, scenes: plan }
       await fs.writeFile(timingPath, JSON.stringify(timing), 'utf8')
 

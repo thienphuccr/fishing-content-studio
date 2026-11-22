@@ -54,7 +54,7 @@ export class ScriptsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RenderScriptVideoDto,
   ) {
-    const showSubtitles = dto.showSubtitles ?? true
+    const showSubtitles = dto.showSubtitles === true
     return this.videoJobs.createFromScript(user.userId, id, { showSubtitles })
   }
 

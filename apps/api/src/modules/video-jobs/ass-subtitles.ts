@@ -13,6 +13,8 @@ export const ASS_PLAY_RES_X = 1080
 export const ASS_PLAY_RES_Y = 1920
 export const ASS_FONT_SIZE = 48
 export const ASS_MARGIN_V = 420
+/** Đẩy phụ đề lên cao hơn khi ảnh đã có text overlay dưới (TikTok safe zone). */
+export const ASS_MARGIN_V_WITH_SCENE_OVERLAY = 700
 
 export function buildCues(words: TtsWord[], audioDurationMs: number): SubtitleCue[] {
   const cap = Math.max(0, audioDurationMs)
@@ -56,7 +58,8 @@ export function buildCues(words: TtsWord[], audioDurationMs: number): SubtitleCu
   })
 }
 
-export function buildAssDocument(cues: SubtitleCue[]) {
+export function buildAssDocument(cues: SubtitleCue[], options?: { marginV?: number }) {
+  const marginV = options?.marginV ?? ASS_MARGIN_V
   const dialogues = cues.map((cue) => {
     const start = formatAssTime(cue.startMs)
     const end = formatAssTime(cue.endMs)
@@ -71,7 +74,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,${ASS_FONT_SIZE},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,72,72,${ASS_MARGIN_V},1
+Style: Default,Arial,${ASS_FONT_SIZE},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,72,72,${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

@@ -30,6 +30,8 @@ import {
 import { imageExtFromMime, rasterToPortraitPng } from './image-postprocess'
 import type { UploadedSceneImage } from './scene-image-upload'
 import { assertSceneHasImageFields, buildSceneImagePrompt } from './scene-image-prompt'
+import { buildSceneTextOverlayCopy } from './scene-image-text-content'
+import { applySceneTextOverlayToPng } from './scene-image-text-overlay'
 
 const STORED_NAME = 'image.png'
 
@@ -210,8 +212,21 @@ export class GeneratedImageService {
       throw new InternalServerErrorException(message)
     }
 
+    let png = output.buffer
     try {
-      await fs.writeFile(filePath, output.buffer)
+      if (output.width !== DEFAULT_IMAGE_WIDTH || output.height !== DEFAULT_IMAGE_HEIGHT) {
+        png = await rasterToPortraitPng(png, '.png', DEFAULT_IMAGE_WIDTH, DEFAULT_IMAGE_HEIGHT)
+      }
+      const overlayCopy = buildSceneTextOverlayCopy(fields)
+      png = await applySceneTextOverlayToPng(png, { sceneOrder: scene.sceneOrder, copy: overlayCopy })
+    } catch (error) {
+      await this.safeUnlink(filePath)
+      const message = error instanceof Error ? error.message : 'Không chèn được chữ lên ảnh.'
+      throw new InternalServerErrorException(message)
+    }
+
+    try {
+      await fs.writeFile(filePath, png)
     } catch (error) {
       await this.safeUnlink(filePath)
       throw new InternalServerErrorException('Không ghi được file ảnh.')

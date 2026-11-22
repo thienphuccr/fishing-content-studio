@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import fs from 'node:fs'
+import { defaultFontFile } from '../../media/default-font'
 import path from 'node:path'
 import { buildScriptImagesMuxVideoFilter } from '../../media/script-images-mux'
 import {
@@ -492,14 +493,6 @@ function resolveBinary(envValue: string | undefined, bin: 'ffmpeg' | 'ffprobe') 
     }
   }
   return bin
-}
-
-function defaultFontFile() {
-  if (process.platform === 'win32') return 'C\\:/Windows/Fonts/arial.ttf'
-  if (fs.existsSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')) {
-    return '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-  }
-  return ''
 }
 
 function defaultFontsDir() {

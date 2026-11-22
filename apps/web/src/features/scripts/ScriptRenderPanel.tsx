@@ -22,7 +22,7 @@ type Props = {
 export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onError, onSuccess }: Props) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const [showSubtitles, setShowSubtitles] = useState(true)
+  const [showSubtitles, setShowSubtitles] = useState(false)
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const jobQuery = useVideoJob(activeJobId ?? undefined)
   const job = jobQuery.data

@@ -95,6 +95,23 @@ describe('Cloudflare structured prompts (5.5E.1)', () => {
     expect(prompt).toMatch(/rural Vietnam/i)
   })
 
+  it('detects service-pond shared context for sunny pond scripts', () => {
+    const visual =
+      'Subject: Quạt nước · Action: tạo dòng chảy · Location: hồ dịch vụ ven chòi câu · Time/lighting: trưa nắng · Camera: medium shot · Equipment: aerator · Avoid: chữ trên ảnh'
+    const prompt = buildCloudflarePromptFromVisual(visual, { sceneOrder: 4, scriptTitle: 'Câu hồ dịch vụ nắng gắt' })
+    expect(prompt).toMatch(/hồ dịch vụ|fishing pond/i)
+    expect(prompt).toMatch(/No readable text/i)
+    expect(prompt).toMatch(/not a collage/i)
+  })
+
+  it('uses structured sceneVisual fields directly in English prompt', () => {
+    const visual =
+      'Subject: Góc bóng râm dưới lán câu · Action: cá hoạt động gần bờ · Location: hồ câu Việt Nam · Time/lighting: nắng nhẹ · Camera: over-under split view · Equipment: cần máy · Avoid: storyboard'
+    const prompt = buildCloudflarePromptFromVisual(visual, { sceneOrder: 2 })
+    expect(prompt).toMatch(/over-under split view/i)
+    expect(prompt).toMatch(/Góc bóng râm/i)
+  })
+
   it('keeps fake provider using combined scene fields', () => {
     const prompt = buildSceneImagePrompt(
       {

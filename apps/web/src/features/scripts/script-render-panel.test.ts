@@ -10,12 +10,12 @@ vi.mock('@/lib/api', () => ({
 import { apiClient } from '@/lib/api'
 
 describe('renderScriptVideo subtitle option (5.8.4)', () => {
-  it('sends showSubtitles default true', async () => {
-    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'job-1', showSubtitles: true } })
+  it('sends showSubtitles false by default', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'job-1', showSubtitles: false } })
     await renderScriptVideo('script-1')
     expect(apiClient.post).toHaveBeenCalledWith(
       '/scripts/script-1/render-video',
-      { showSubtitles: true },
+      { showSubtitles: false },
       expect.any(Object),
     )
   })
