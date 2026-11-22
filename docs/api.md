@@ -72,7 +72,7 @@ Sort: `createdAt` (default `updatedAt`), `updatedAt`, `title`, `priority`, `stat
 Filter: `status`, `category`, `priority`, `source`  
 Search: `title`, `description`, `notes`
 
-- `GET /ideas`
+- `GET /ideas` — query: `category`, `pillar` (lọc `contentPillar=` trong `notes`), `status`, `priority`, `source`, …
 - `GET /ideas/:id`
 - `POST /ideas`
 - `PATCH /ideas/:id`

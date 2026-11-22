@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { IdeaCategory, IdeaSource, Prisma, ScriptStatus } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
-import { isContentPillar, formatIdeaContentPillarNote } from '@fcs/shared'
+import { formatIdeaContentPillarNote, IDEA_PILLAR_NOTE_PREFIX, isContentPillar } from '@fcs/shared'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { suggestLlmGenerateCount } from '../llm/llm-idea-suggest-batch'
 import {
@@ -31,6 +31,9 @@ export class IdeasService {
       ...(query.status ? { status: query.status } : {}),
       ...(query.priority ? { priority: query.priority } : {}),
       ...(query.source ? { source: query.source } : {}),
+      ...(query.pillar && isContentPillar(query.pillar)
+        ? { notes: { contains: `${IDEA_PILLAR_NOTE_PREFIX}${query.pillar}` } }
+        : {}),
       ...(query.search
         ? {
             OR: [

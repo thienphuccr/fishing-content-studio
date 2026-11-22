@@ -28,6 +28,7 @@ import {
   estimateDraftTimelineSeconds,
   resolveContentPillarForIdea,
   resolveDraftPlan,
+  stripIdeaMetadataFromNotes,
 } from '@fcs/shared'
 import { formatVisualBibleBlock } from '../llm/llm-visual'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
@@ -409,7 +410,7 @@ export class ScriptsService {
       ideaContext = buildIdeaContextFromRow(idea, topicRaw || undefined)
       const angleTail =
         idea.contentAngle?.trim().includes('\n') ? idea.contentAngle.trim().split(/\r?\n/).slice(1).join('\n') : ''
-      extra = [angleTail, idea.notes?.replace(/^contentPillar=\w+\s*$/m, '').trim()]
+      extra = [angleTail, stripIdeaMetadataFromNotes(idea.notes ?? '')]
         .filter((line) => line && line.trim().length > 0)
         .join('\n')
     }

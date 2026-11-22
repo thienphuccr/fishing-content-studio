@@ -1,9 +1,11 @@
 import { apiClient } from '@/lib/api'
 import { compactParams } from '@/lib/params'
+import type { ContentPillar } from '@/lib/content-pillars'
 import type { Idea, IdeaCategory, IdeaPriority, IdeaSource, IdeaStatus, ListQuery, Paginated } from '@/types/api'
 
 export interface IdeaQuery extends ListQuery {
   category?: IdeaCategory
+  pillar?: ContentPillar
   status?: IdeaStatus
   priority?: IdeaPriority
   source?: IdeaSource

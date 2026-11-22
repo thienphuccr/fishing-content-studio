@@ -1,3 +1,4 @@
+import { CONTENT_GOALS, CONTENT_PILLARS } from '@/lib/content-pillars'
 import {
   IDEA_CATEGORIES,
   IDEA_PRIORITIES,
@@ -10,6 +11,9 @@ export const ideaFormSchema = z.object({
   title: z.string().min(1, 'Nhập tiêu đề').max(200),
   description: z.string().max(5000).optional(),
   category: z.enum(IDEA_CATEGORIES),
+  contentPillar: z.union([z.enum(CONTENT_PILLARS), z.literal('')]).optional(),
+  labEpisode: z.string().max(4).optional(),
+  contentGoal: z.union([z.enum(CONTENT_GOALS), z.literal('')]).optional(),
   targetAudience: z.string().max(200).optional(),
   contentAngle: z.string().max(500).optional(),
   priority: z.enum(IDEA_PRIORITIES),

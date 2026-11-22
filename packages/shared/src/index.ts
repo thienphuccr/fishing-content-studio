@@ -256,6 +256,21 @@ export {
 } from './content-pillars'
 
 export {
+  CONTENT_GOALS,
+  CONTENT_GOAL_LABELS,
+  IDEA_CONTENT_GOAL_PREFIX,
+  IDEA_LAB_EPISODE_PREFIX,
+  mergeIdeaNotesMetadata,
+  parseContentGoalFromNotes,
+  parseFreeformNotesBody,
+  parseLabEpisodeFromNotes,
+  stripIdeaMetadataFromNotes,
+  isContentGoal,
+  type ContentGoal,
+  type IdeaNotesMetadataInput,
+} from './idea-notes-metadata'
+
+export {
   VISUAL_STYLES,
   VISUAL_STYLE_LABELS,
   VISUAL_STYLE_PROMPT,

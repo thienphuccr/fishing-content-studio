@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardFooter } from '@/components/ui/Card'
 import { Label, Select } from '@/components/ui/Field'
 import { useToast } from '@/components/ui/Toast'
-import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS, type ContentPillar } from '@/lib/content-pillars'
+import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS, isContentPillar, type ContentPillar } from '@/lib/content-pillars'
 import { Sparkles } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -119,7 +119,7 @@ export function IdeaSuggestPanel() {
               <p className="font-semibold text-foreground">{row.title}</p>
               <p className="mt-1 text-muted">{row.hook}</p>
               <p className="mt-1 text-xs text-muted">
-                {CONTENT_PILLAR_LABELS[row.pillar as ContentPillar]} · {row.targetAudience}
+                {isContentPillar(row.pillar) ? CONTENT_PILLAR_LABELS[row.pillar] : row.pillar} · {row.targetAudience}
               </p>
               <p className="mt-1 text-xs">{row.appealReason}</p>
               <div className="mt-2 flex gap-2">

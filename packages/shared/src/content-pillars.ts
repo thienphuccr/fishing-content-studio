@@ -10,11 +10,11 @@ export const CONTENT_PILLARS = [
 export type ContentPillar = (typeof CONTENT_PILLARS)[number]
 
 export const CONTENT_PILLAR_LABELS: Record<ContentPillar, string> = {
-  FISHING: 'Câu cá',
+  FISHING: 'Mẹo & kỹ thuật câu cá',
   FISH_FARMING: 'Nuôi cá',
   FISH_CARE: 'Chăm sóc cá',
-  FISHING_GEAR: 'Thiết bị & sản phẩm',
-  FISH_DISCOVERY: 'Khám phá loài cá',
+  FISHING_GEAR: 'Thiết bị & bảo dưỡng',
+  FISH_DISCOVERY: 'Khám phá & sinh học cá',
 }
 
 /** Category Idea mặc định khi lưu ý tưởng AI. */

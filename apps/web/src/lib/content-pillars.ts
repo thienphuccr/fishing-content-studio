@@ -1,1 +1,17 @@
-export { CONTENT_PILLARS, CONTENT_PILLAR_LABELS, type ContentPillar } from '@fcs/shared'
+export {
+  CONTENT_GOALS,
+  CONTENT_GOAL_LABELS,
+  CONTENT_PILLARS,
+  CONTENT_PILLAR_LABELS,
+  PILLAR_DEFAULT_IDEA_CATEGORY,
+  mergeIdeaNotesMetadata,
+  parseContentGoalFromNotes,
+  parseContentPillarFromNotes,
+  parseFreeformNotesBody,
+  parseLabEpisodeFromNotes,
+  isContentGoal,
+  isContentPillar,
+  resolveContentPillarForIdea,
+  type ContentGoal,
+  type ContentPillar,
+} from '@fcs/shared'

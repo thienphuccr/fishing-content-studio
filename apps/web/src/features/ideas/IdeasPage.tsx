@@ -15,6 +15,20 @@ import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
 import { useScriptMutations } from '@/features/scripts/hooks'
 import {
+  CONTENT_GOALS,
+  CONTENT_GOAL_LABELS,
+  CONTENT_PILLARS,
+  CONTENT_PILLAR_LABELS,
+  PILLAR_DEFAULT_IDEA_CATEGORY,
+  mergeIdeaNotesMetadata,
+  parseContentGoalFromNotes,
+  parseContentPillarFromNotes,
+  parseFreeformNotesBody,
+  parseLabEpisodeFromNotes,
+  type ContentPillar,
+} from '@/lib/content-pillars'
+import { ideaContentGroupLabel, ideaStoredContentPillar } from '@/lib/idea-content-pillar'
+import {
   IDEA_CATEGORY_LABEL,
   IDEA_PRIORITY_LABEL,
   IDEA_SOURCE_LABEL,
@@ -37,6 +51,7 @@ import { Eye, Lightbulb, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
+import type { IdeaPayload } from './api'
 import { ideaFormSchema, type IdeaFormValues } from './schema'
 import { IdeaSuggestPanel } from './IdeaSuggestPanel'
 import { ideaPublishedScriptLabel, ideaScriptStatusLabel, ideaScriptViewPath } from './idea-script-link'
@@ -48,6 +63,7 @@ export function IdeasPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
+  const [pillarFilter, setPillarFilter] = useState<ContentPillar | ''>('')
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
   const [source, setSource] = useState('')
@@ -64,6 +80,7 @@ export function IdeasPage() {
     sort,
     order,
     category: (category || undefined) as IdeaCategory | undefined,
+    pillar: pillarFilter || undefined,
     status: (status || undefined) as IdeaStatus | undefined,
     priority: (priority || undefined) as IdeaPriority | undefined,
     source: (source || undefined) as IdeaSource | undefined,
@@ -87,23 +104,54 @@ export function IdeasPage() {
       title: idea.title,
       description: idea.description,
       category: idea.category,
+      contentPillar: parseContentPillarFromNotes(idea.notes ?? '') ?? '',
+      labEpisode: (() => {
+        const ep = parseLabEpisodeFromNotes(idea.notes ?? '')
+        return ep != null ? String(ep) : ''
+      })(),
+      contentGoal: parseContentGoalFromNotes(idea.notes ?? '') ?? '',
       targetAudience: idea.targetAudience,
       contentAngle: idea.contentAngle,
       priority: idea.priority,
       status: idea.status,
       source: idea.source,
-      notes: idea.notes,
+      notes: parseFreeformNotesBody(idea.notes ?? ''),
     })
     setEditing(idea)
   }
 
   const onSubmit = form.handleSubmit(async (values) => {
+    const { contentPillar, labEpisode, contentGoal, ...rest } = values
+    const episodeRaw = labEpisode?.trim()
+    const episodeNum =
+      episodeRaw && /^\d+$/.test(episodeRaw) ? Number.parseInt(episodeRaw, 10) : null
+    const notes = mergeIdeaNotesMetadata(rest.notes ?? '', {
+      contentPillar: contentPillar || null,
+      labEpisode:
+        episodeNum != null && episodeNum >= 1 && episodeNum <= 9999 ? episodeNum : null,
+      contentGoal: contentGoal || null,
+    })
+    let category = rest.category
+    if (contentPillar && contentPillar in PILLAR_DEFAULT_IDEA_CATEGORY) {
+      category = PILLAR_DEFAULT_IDEA_CATEGORY[contentPillar as ContentPillar] as IdeaCategory
+    }
+    const payload: IdeaPayload = {
+      title: rest.title,
+      description: rest.description,
+      category,
+      targetAudience: rest.targetAudience,
+      contentAngle: rest.contentAngle,
+      priority: rest.priority,
+      status: rest.status,
+      source: rest.source,
+      notes,
+    }
     try {
       if (editing === 'new') {
-        await mutations.create.mutateAsync(values)
+        await mutations.create.mutateAsync(payload)
         toast.success('Đã tạo ý tưởng')
       } else if (editing) {
-        await mutations.update.mutateAsync({ id: editing.id, payload: values })
+        await mutations.update.mutateAsync({ id: editing.id, payload })
         toast.success('Đã cập nhật ý tưởng')
       }
       setEditing(null)
@@ -176,6 +224,21 @@ export function IdeasPage() {
               }}
               placeholder="Tìm kiếm theo tiêu đề..."
             />
+            <FilterSelect
+              label="Nhóm nội dung"
+              value={pillarFilter}
+              onChange={(event) => {
+                setPillarFilter(event.target.value as ContentPillar | '')
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả nhóm</option>
+              {CONTENT_PILLARS.map((p) => (
+                <option key={p} value={p}>
+                  {CONTENT_PILLAR_LABELS[p]}
+                </option>
+              ))}
+            </FilterSelect>
             <FilterSelect
               label="Danh mục"
               value={category}
@@ -257,13 +320,30 @@ export function IdeasPage() {
           order={order}
           onSort={onSort}
           columns={[
-            { key: 'title', header: 'Tiêu đề', sortable: true },
+            {
+              key: 'title',
+              header: 'Tiêu đề',
+              sortable: true,
+              render: (row) => {
+                const ep = parseLabEpisodeFromNotes(row.notes ?? '')
+                return (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {ep != null ? (
+                      <span className="rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                        #{ep}
+                      </span>
+                    ) : null}
+                    <span>{row.title}</span>
+                  </span>
+                )
+              },
+            },
             {
               key: 'category',
-              header: 'Danh mục',
+              header: 'Nhóm nội dung',
               render: (row) => (
                 <span className="inline-flex rounded-full bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-medium text-accent">
-                  {IDEA_CATEGORY_LABEL[row.category]}
+                  {ideaContentGroupLabel(row)}
                 </span>
               ),
             },
@@ -381,7 +461,33 @@ export function IdeasPage() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="idea-category">Danh mục</Label>
+            <Label htmlFor="idea-content-pillar">Nhóm nội dung (cho AI)</Label>
+            <Select id="idea-content-pillar" {...form.register('contentPillar')}>
+              <option value="">— Chưa gán —</option>
+              {CONTENT_PILLARS.map((p) => (
+                <option key={p} value={p}>
+                  {CONTENT_PILLAR_LABELS[p]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="idea-lab-episode">Số tập Lab (tuỳ chọn)</Label>
+            <Input id="idea-lab-episode" inputMode="numeric" placeholder="vd. 5" {...form.register('labEpisode')} />
+          </div>
+          <div>
+            <Label htmlFor="idea-content-goal">Mục tiêu video</Label>
+            <Select id="idea-content-goal" {...form.register('contentGoal')}>
+              <option value="">— Không đặt —</option>
+              {CONTENT_GOALS.map((g) => (
+                <option key={g} value={g}>
+                  {CONTENT_GOAL_LABELS[g]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="idea-category">Danh mục (dữ liệu cũ / thống kê)</Label>
             <Select id="idea-category" {...form.register('category')}>
               {IDEA_CATEGORIES.map((item) => (
                 <option key={item} value={item}>
@@ -389,6 +495,12 @@ export function IdeasPage() {
                 </option>
               ))}
             </Select>
+            {editing && editing !== 'new' && ideaStoredContentPillar(editing.notes) ? (
+              <p className="mt-1 text-xs text-muted">
+                Gemini dùng nhóm nội dung ở trên; danh mục «{IDEA_CATEGORY_LABEL[editing.category]}» có thể trùng giữa
+                các nhóm.
+              </p>
+            ) : null}
           </div>
           <div>
             <Label htmlFor="idea-priority">Ưu tiên</Label>
@@ -434,8 +546,8 @@ export function IdeasPage() {
           <Textarea id="idea-desc" {...form.register('description')} />
         </div>
         <div>
-          <Label htmlFor="idea-notes">Ghi chú</Label>
-          <Textarea id="idea-notes" {...form.register('notes')} />
+          <Label htmlFor="idea-notes">Ghi chú thêm (không gồm metadata pillar/tập/mục tiêu)</Label>
+          <Textarea id="idea-notes" {...form.register('notes')} rows={4} />
         </div>
       </FormDialog>
 
@@ -463,6 +575,9 @@ function emptyIdea(): IdeaFormValues {
     title: '',
     description: '',
     category: 'FISHING_TIPS',
+    contentPillar: '',
+    labEpisode: '',
+    contentGoal: '',
     targetAudience: '',
     contentAngle: '',
     priority: 'MEDIUM',
