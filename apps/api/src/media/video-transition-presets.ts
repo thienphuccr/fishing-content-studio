@@ -87,9 +87,9 @@ export function resolveSceneMotionPreset(
   jobSeed: string,
 ): Exclude<VideoTransitionPreset, 'random' | 'none'> {
   if (preset === 'random') {
-    const styles = ['gentle', 'dynamic', 'light_rotate'] as const
-    const hash = hashSeed(`${jobSeed}:motion:${sceneIndex}`)
-    return styles[hash % styles.length]
+    void sceneIndex
+    void jobSeed
+    return 'gentle'
   }
   if (preset === 'none') return 'gentle'
   return preset
@@ -148,14 +148,13 @@ function stillPortraitFilter(): string {
   return `scale=${PORTRAIT_W}:${PORTRAIT_H}:force_original_aspect_ratio=increase,crop=${PORTRAIT_W}:${PORTRAIT_H},fps=${SCRIPT_IMAGES_FPS},format=yuv420p`
 }
 
-function portraitBaseThenMotion(motion: string, width: number, height: number): string {
-  if (isExactPortraitCanvas(width, height)) {
-    return `${motion},format=yuv420p`
-  }
-  return `${portraitBlurPadFilterGraph('[canvas]')};[canvas]${motion},format=yuv420p`
+/** Ảnh đứng yên trong cảnh; khác biệt preset chỉ ở xfade giữa cảnh. */
+export function buildStaticInSceneVideoFilter(width: number, height: number): string {
+  if (isExactPortraitCanvas(width, height)) return stillPortraitFilter()
+  return `${portraitBlurPadFilterGraph('[v]')};[v]${stillPortraitFilter()}`
 }
 
-/** Ảnh đứng yên trong cảnh (giống none); xfade xử lý ở bước concat. */
+/** @deprecated alias — Gentle dùng buildStaticInSceneVideoFilter */
 export function buildGentleSceneMotionFilter(
   _frames: number,
   _fps: number,
@@ -163,8 +162,7 @@ export function buildGentleSceneMotionFilter(
   width: number,
   height: number,
 ): string {
-  if (isExactPortraitCanvas(width, height)) return stillPortraitFilter()
-  return `${portraitBlurPadFilterGraph('[v]')};[v]${stillPortraitFilter()}`
+  return buildStaticInSceneVideoFilter(width, height)
 }
 
 export function buildSceneSegmentVideoFilter(input: {
@@ -177,8 +175,8 @@ export function buildSceneSegmentVideoFilter(input: {
   fps?: number
   jobSeed?: string
 }): string {
-  const fps = input.fps ?? SCRIPT_IMAGES_FPS
-  const n = Math.max(1, input.frames)
+  void input.frames
+  void input.fps
   const motionPreset =
     input.preset === 'none'
       ? null
@@ -189,29 +187,16 @@ export function buildSceneSegmentVideoFilter(input: {
     return `${portraitBlurPadFilterGraph('[v]')};[v]${stillPortraitFilter()}`
   }
 
-  if (motionPreset === 'gentle') {
-    return buildGentleSceneMotionFilter(n, fps, input.sceneIndex, input.width, input.height)
-  }
-
-  if (motionPreset === 'dynamic') {
-    const zoomMax = 0.05
-    const motion = `zoompan=z='1+${zoomMax}*on/${n}':x='(iw-iw/zoom)/2+32*sin(2*PI*on/${n})':y='(ih-ih/zoom)/2':d=${n}:s=${PORTRAIT_W}x${PORTRAIT_H}:fps=${fps}`
-    return portraitBaseThenMotion(motion, input.width, input.height)
-  }
-
-  return buildLightRotateSceneMotionFilter(n, fps, input.sceneIndex, input.width, input.height)
+  return buildStaticInSceneVideoFilter(input.width, input.height)
 }
 
-/** Lắc nhẹ bằng zoompan (không filter rotate — rotate không hỗ trợ biến `on`, gây FFmpeg -22). */
+/** Giữ export — in-scene tĩnh; tên preset chỉ ảnh hưởng xfade. */
 export function buildLightRotateSceneMotionFilter(
-  frames: number,
-  fps: number,
-  sceneIndex: number,
+  _frames: number,
+  _fps: number,
+  _sceneIndex: number,
   width: number,
   height: number,
 ): string {
-  const n = Math.max(1, frames)
-  const sway = sceneIndex % 2 === 0 ? 1 : -1
-  const motion = `zoompan=z='1+0.03*sin(2*PI*on/${n})':x='(iw-iw/zoom)/2+${sway * 26}*sin(1.5*PI*on/${n})':y='(ih-ih/zoom)/2+18*sin(2*PI*on/${n})':d=${n}:s=${PORTRAIT_W}x${PORTRAIT_H}:fps=${fps}`
-  return portraitBaseThenMotion(motion, width, height)
+  return buildStaticInSceneVideoFilter(width, height)
 }

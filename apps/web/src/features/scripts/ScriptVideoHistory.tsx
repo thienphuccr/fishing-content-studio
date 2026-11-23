@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/Button'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { videoTransitionPresetLabel } from '@/features/scripts/video-transition-preset-labels'
 import { listVideoJobs, fetchVideoOutputBlob } from '@/features/video/api'
 import { formatDate } from '@/lib/format'
 import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
@@ -95,6 +96,9 @@ export function ScriptVideoHistory({ scriptId, scriptTitle }: Props) {
                 <StatusBadge value={job.status} label={VIDEO_JOB_STATUS_LABEL[job.status]} />
                 <span className="text-xs text-muted">{formatDate(job.createdAt)}</span>
                 {durationSec != null ? <span className="text-xs text-muted">{durationSec}s</span> : null}
+                <span className="text-xs text-muted" title="Preset hiệu ứng khi render">
+                  {videoTransitionPresetLabel(job.transitionPreset)}
+                </span>
                 {job.status === 'FAILED' && job.lastError ? (
                   <span className="text-xs text-red-800" title={job.lastError}>
                     Lỗi render
@@ -128,7 +132,15 @@ export function ScriptVideoHistory({ scriptId, scriptTitle }: Props) {
         </ul>
       )}
       {previewJobId && blobUrl ? (
-        <video key={previewJobId} className="mt-3 max-h-64 w-full rounded-md border border-line" src={blobUrl} controls />
+        <div className="mt-3 space-y-1">
+          <p className="text-xs text-muted">
+            Hiệu ứng đã dùng:{' '}
+            <span className="font-medium text-ink">
+              {videoTransitionPresetLabel(jobs.find((j) => j.id === previewJobId)?.transitionPreset)}
+            </span>
+          </p>
+          <video key={previewJobId} className="max-h-64 w-full rounded-md border border-line" src={blobUrl} controls />
+        </div>
       ) : null}
     </section>
   )

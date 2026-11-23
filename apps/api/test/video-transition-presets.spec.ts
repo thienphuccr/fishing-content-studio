@@ -36,6 +36,35 @@ describe('video transition presets', () => {
     expect(route).not.toContain('zoompan')
   })
 
+  it.each(['dynamic', 'light_rotate', 'random'] as const)(
+    'preset %s uses static in-scene video without zoompan',
+    (preset) => {
+      const filter = buildSceneSegmentVideoFilter({
+        preset,
+        sceneIndex: 1,
+        sceneCount: 3,
+        width: 1080,
+        height: 1920,
+        frames: 90,
+        jobSeed: 'job-static',
+      })
+      expect(filter).not.toContain('zoompan')
+      expect(filter).toContain('scale=1080:1920')
+    },
+  )
+
+  it('random xfade still varies between joins', () => {
+    const graph = buildXfadeFilterComplex(3, [2, 2, 2], 'random', 0.38, 'seed-abc')
+    expect(graph).toContain('xfade=transition=')
+    expect(graph).not.toContain('zoompan')
+  })
+
+  it('dynamic xfade uses slide transitions', () => {
+    const graph = buildXfadeFilterComplex(3, [2, 2, 2], 'dynamic', 0.42, 'dyn')
+    expect(graph).toContain('slideleft')
+    expect(graph).toContain('slideright')
+  })
+
   it('pads scene video so xfade keeps total duration', () => {
     const d0 = 3
     const d1 = 4

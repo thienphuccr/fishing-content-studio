@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDurationLabel } from '@/lib/format'
 import { ScriptPublishSummary } from '@/features/scripts/ScriptPublishSummary'
+import { videoTransitionPresetLabel } from '@/features/scripts/video-transition-preset-labels'
 import { VIDEO_JOB_STATUS_LABEL } from '@/lib/labels'
 import { useToast } from '@/components/ui/Toast'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -129,6 +130,9 @@ export function VideoDetailPage() {
             </div>
             <Info label="Thời lượng" value={durationLabel} />
             <Info label="Tạo lúc" value={formatDateTime(data.createdAt)} />
+            {data.renderKind === 'SCRIPT_IMAGES' ? (
+              <Info label="Hiệu ứng video" value={videoTransitionPresetLabel(data.transitionPreset)} />
+            ) : null}
             <Info label="Clip nguồn" value={sourceName} truncate />
             {data.script?.id ? (
               <ButtonRowLink label="Kịch bản nguồn" to={`/scripts/${data.script.id}`} text={data.script.title} />

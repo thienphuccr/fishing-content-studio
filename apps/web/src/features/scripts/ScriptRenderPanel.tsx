@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom'
 import {
   VIDEO_TRANSITION_PRESET_OPTIONS,
   renderScriptVideo,
+  videoTransitionPresetLabel,
   type VideoTransitionPresetChoice,
 } from './api'
 
@@ -173,6 +174,10 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
       ) : null}
       {job?.status === 'PREVIEW_READY' && blobUrl ? (
         <div className="mt-3 space-y-2">
+          <p className="text-xs text-muted">
+            Hiệu ứng đã dùng:{' '}
+            <span className="font-medium text-ink">{videoTransitionPresetLabel(job.transitionPreset)}</span>
+          </p>
           <video src={blobUrl} className="max-h-80 w-full rounded-md border border-line" controls playsInline />
           <a href={blobUrl} download={`script-${scriptId.slice(0, 8)}.mp4`} className="inline-flex">
             <Button type="button" variant="outline" size="sm" icon={<Download className="h-4 w-4" />}>

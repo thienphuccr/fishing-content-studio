@@ -6,7 +6,11 @@ import { spawn } from 'node:child_process'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createFakePng } from '../src/modules/image-generation/png-writer'
 import { PORTRAIT_H, PORTRAIT_W } from '../src/media/vertical-portrait-fit'
-import { buildXfadeFilterComplex, transitionOverlapSec } from '../src/media/video-transition-presets'
+import {
+  buildXfadeFilterComplex,
+  sceneVideoFileDurationSec,
+  transitionOverlapSec,
+} from '../src/media/video-transition-presets'
 import { FfmpegRunner } from '../src/modules/video-jobs/ffmpeg.runner'
 
 const ALL_PRESETS = ['none', 'gentle', 'dynamic', 'light_rotate', 'random'] as const
@@ -54,42 +58,21 @@ describe('gentle preset FFmpeg smoke', () => {
     }
   })
 
-  it('gentle segment stays visually stable mid-scene (no zoompan)', async ({ skip }) => {
-    if (!hasFfmpeg) skip()
-    const image = path.join(tmpDir, 'scene-a.png')
-    await writeFile(image, createFakePng(PORTRAIT_W, PORTRAIT_H, 'gentle-a'))
-    const seg = path.join(tmpDir, 'a.mp4')
+  it.each(ALL_PRESETS)('preset %s stays visually stable mid-scene (no zoompan)', async (preset) => {
+    if (!hasFfmpeg) return
+    const image = path.join(tmpDir, `stable-${preset}.png`)
+    await writeFile(image, createFakePng(PORTRAIT_W, PORTRAIT_H, `stable-${preset}`))
+    const seg = path.join(tmpDir, `stable-${preset}.mp4`)
     await runner.renderScriptSceneVideoSegment({
       imagePath: image,
       outputPath: seg,
       contentDurationSec: 2.5,
       sceneIndex: 0,
       sceneCount: 2,
-      preset: 'gentle',
-      jobSeed: 'gentle-smoke',
+      preset,
+      jobSeed: `stable-${preset}`,
     })
-    const a = await cropSignature(runner, seg, 0.4)
-    const b = await cropSignature(runner, seg, 1.8)
-    expect(a).toBe(b)
-  })
-
-  it('none segment stays visually stable mid-scene', async ({ skip }) => {
-    if (!hasFfmpeg) skip()
-    const image = path.join(tmpDir, 'still.png')
-    await writeFile(image, createFakePng(PORTRAIT_W, PORTRAIT_H, 'still-none'))
-    const seg = path.join(tmpDir, 'still.mp4')
-    await runner.renderScriptSceneVideoSegment({
-      imagePath: image,
-      outputPath: seg,
-      contentDurationSec: 2,
-      sceneIndex: 0,
-      sceneCount: 1,
-      preset: 'none',
-      jobSeed: 'still',
-    })
-    const a = await cropSignature(runner, seg, 0.5)
-    const b = await cropSignature(runner, seg, 1.5)
-    expect(a).toBe(b)
+    expect(await cropSignature(runner, seg, 0.4)).toBe(await cropSignature(runner, seg, 1.8))
   })
 
   it('two-scene gentle: static frames, smooth fade, 1080x1920@30', async ({ skip }) => {
@@ -153,6 +136,60 @@ describe('gentle preset FFmpeg smoke', () => {
     const blackish = await meanLuma(runner, out, 2)
     expect(blackish).toBeGreaterThan(8)
   })
+
+  it.each(['dynamic', 'light_rotate', 'random'] as const)(
+    'two-scene %s concat: static in-scene, xfade ok',
+    async (preset) => {
+      if (!hasFfmpeg) return
+      const durations = [2, 2]
+      const t = transitionOverlapSec(preset)
+      const aImg = path.join(tmpDir, `${preset}-a.png`)
+      const bImg = path.join(tmpDir, `${preset}-b.png`)
+      await writeFile(aImg, createFakePng(PORTRAIT_W, PORTRAIT_H, `${preset}-a`))
+      await writeFile(bImg, createFakePng(PORTRAIT_W, PORTRAIT_H, `${preset}-b`))
+      const segA = path.join(tmpDir, `${preset}-seg-a.mp4`)
+      const segB = path.join(tmpDir, `${preset}-seg-b.mp4`)
+      const jobSeed = `two-${preset}`
+      await runner.renderScriptSceneVideoSegment({
+        imagePath: aImg,
+        outputPath: segA,
+        contentDurationSec: durations[0]!,
+        sceneIndex: 0,
+        sceneCount: 2,
+        preset,
+        jobSeed,
+      })
+      await runner.renderScriptSceneVideoSegment({
+        imagePath: bImg,
+        outputPath: segB,
+        contentDurationSec: durations[1]!,
+        sceneIndex: 1,
+        sceneCount: 2,
+        preset,
+        jobSeed,
+      })
+      const out = path.join(tmpDir, `${preset}-merged.mp4`)
+      await runner.concatScriptSceneVideos({
+        segmentPaths: [segA, segB],
+        contentDurationsSec: durations,
+        preset,
+        jobSeed,
+        listPath: path.join(tmpDir, `${preset}-list.txt`),
+        outputPath: out,
+      })
+      const probe = await runner.probe(out)
+      expect(probe.width).toBe(PORTRAIT_W)
+      expect(probe.height).toBe(PORTRAIT_H)
+      expect(probe.frameRate).toBe(30)
+      const f0 = sceneVideoFileDurationSec(durations[0]!, preset, 0, 2)
+      const f1 = sceneVideoFileDurationSec(durations[1]!, preset, 1, 2)
+      const expectedMs = Math.round((f0 + f1 - t) * 1000)
+      expect(probe.durationMs).toBeGreaterThanOrEqual(expectedMs - 150)
+      expect(probe.durationMs).toBeLessThanOrEqual(expectedMs + 150)
+      const blackish = await meanLuma(runner, out, durations[0]! - t * 0.5)
+      expect(blackish).toBeGreaterThan(8)
+    },
+  )
 
   it('concatenates three gentle scenes without xfade EINVAL', async ({ skip }) => {
     if (!hasFfmpeg) skip()
