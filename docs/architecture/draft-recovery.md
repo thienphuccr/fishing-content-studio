@@ -49,3 +49,36 @@ Mọi truy vấn filter `userId` từ JWT.
 ## Migration
 
 `20261123150000_draft_recovery` — bảng `DraftRecovery`, enum `DraftRecoveryStatus`.
+
+## PostgreSQL integration (concurrency)
+
+Unit test `draft-recovery-apply.spec.ts` mock transaction; **không** chứng minh `FOR UPDATE` trên Postgres thật.
+
+File `draft-recovery-concurrency.integration.spec.ts`:
+
+| Guard | Hành vi |
+|-------|---------|
+| Thiếu `DATABASE_URL_TEST` | **Skip** toàn suite |
+| `DATABASE_URL_TEST` = `DATABASE_URL` | **Skip** (không chạy trên dev DB) |
+| Kết nối | Chỉ `datasources.db.url` = `DATABASE_URL_TEST` — không fallback |
+| Migration/reset | Test **không** gọi migrate/reset/prisma db push |
+| Dữ liệu | User email `fcs-recovery-pg-*@integration.test`, xóa sau suite |
+
+**Chuẩn bị DB test (một lần, ngoài harness):**
+
+1. Tạo database riêng, ví dụ `fishing_content_studio_test`.
+2. `DATABASE_URL=...test... npx prisma migrate deploy` (từ repo root).
+3. Set `DATABASE_URL_TEST` trỏ DB test — **khác** `DATABASE_URL` dev.
+
+**Chạy** (từ `apps/api`):
+
+```bash
+set DATABASE_URL_TEST=postgresql://USER:PASS@localhost:5432/fishing_content_studio_test?schema=public
+npx vitest run test/draft-recovery-concurrency.integration.spec.ts
+```
+
+**Assertion:** hai apply song song (một success, một `ConflictException`), đúng một Script, recovery `RECOVERED` + `appliedScriptId`; `FAKE_LLM_FAIL=persist` trong apply → rollback, recovery vẫn `PENDING`, không Script mồ côi.
+
+Khi không set `DATABASE_URL_TEST` hoặc trùng dev URL, `npm test` vẫn an toàn (skip).
+
+Mở rộng tương lai: apply vào `targetScriptId` khi script đã đổi → 409.
