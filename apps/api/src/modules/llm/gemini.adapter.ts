@@ -1,4 +1,4 @@
-import { resolveDraftPlan } from '@fcs/shared'
+import { resolveDraftPlan, type DraftPlan } from '@fcs/shared'
 import { resolveDraftSceneConstraints } from './llm-draft-plan'
 import { buildGeminiDraftResponseSchema } from './llm-gemini-draft-schema'
 import { GeminiJsonParseError, parseGeminiDraftJsonText, stripGeminiJsonFence } from './llm-gemini-json'
@@ -55,7 +55,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
     const durationMode = input.durationMode ?? 'manual'
     const sceneConstraints = resolveDraftSceneConstraints(plan, durationMode)
     const prompt = buildScriptDraftPrompt(input)
-    const text = await this.generateJsonText(prompt, { sceneConstraints })
+    const text = await this.generateJsonText(prompt, { sceneConstraints, draftPlan: plan })
     try {
       const parsed = parseGeminiDraftJsonText(text)
       return { ok: true, rawText: text, parsed }
@@ -69,7 +69,7 @@ export class GeminiLlmAdapter implements LlmAdapter {
 
   private async generateJsonText(
     prompt: string,
-    opts?: { suggest?: boolean; sceneConstraints?: DraftSceneConstraints },
+    opts?: { suggest?: boolean; sceneConstraints?: DraftSceneConstraints; draftPlan?: DraftPlan },
   ) {
     const key = process.env.GEMINI_API_KEY?.trim()
     if (!key) throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
@@ -92,6 +92,10 @@ export class GeminiLlmAdapter implements LlmAdapter {
                 responseSchema: buildGeminiDraftResponseSchema(
                   opts.sceneConstraints.minScenes,
                   opts.sceneConstraints.maxScenes,
+                  {
+                    draftPlan: opts.draftPlan,
+                    targetSceneCount: opts.draftPlan?.targetSceneCount,
+                  },
                 ),
               }
             : {}),

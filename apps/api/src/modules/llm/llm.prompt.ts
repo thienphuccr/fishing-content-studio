@@ -21,6 +21,12 @@ import {
 } from './llm-draft-prompt-blocks'
 import { draftStructuralVisualGuidance } from './llm-draft-structural-contract'
 import { resolveDraftSceneConstraints } from './llm-draft-plan'
+import {
+  draftContentFirstPlanningBlock,
+  draftDurationAwareSceneGuidance,
+  draftNarrationDurationPriorityBlock,
+} from './llm-draft-content-planning'
+import { draftNarrationBudgetBlock } from './llm-draft-narration-guidance'
 import { formatIdeaContextForPrompt } from './llm-idea-script-context'
 import type { LlmDraftInput, SuggestIdeasInput } from './llm.types'
 
@@ -48,6 +54,11 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
   const imageEnvPhrase = draftPillarImageEnvironmentPhrase(resolvedPillar)
   const voiceLine = draftPillarVoiceLine(resolvedPillar)
   const durationBackend = draftDurationBackendNote()
+  const sceneCountForBudget = sceneConstraints.targetSceneCount
+  const durationPriorityBlock = draftNarrationDurationPriorityBlock(plan, sceneCountForBudget)
+  const contentPlanningBlock = draftContentFirstPlanningBlock(plan, sceneCountForBudget, sceneConstraints)
+  const durationAwareScenes = draftDurationAwareSceneGuidance(plan, sceneConstraints)
+  const narrationBudgetBlock = draftNarrationBudgetBlock(plan, sceneCountForBudget)
   const durationBlock =
     durationMode === 'auto'
       ? `- Thời lượng TỰ ĐỘNG (15–60s): chọn độ phức tạp phù hợp chủ đề — ưu tiên ngắn gọn, đủ ý.`
@@ -60,6 +71,10 @@ ${category}
 ${pillarLine}
 ${ideaBlock}
 ${extra}
+
+${durationPriorityBlock}
+${durationAwareScenes}
+${contentPlanningBlock}
 
 Yêu cầu nội dung:
 - title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.
@@ -81,6 +96,7 @@ ${draftStructuralVisualGuidance()}
 Thời lượng & TTS:
 ${durationBlock}
 ${sceneCountBlock}
+${narrationBudgetBlock}
 ${durationBackend}
 - Nhịp đọc vi-VN tự nhiên ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây — đừng nhồi chữ; đừng thêm filler.
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}

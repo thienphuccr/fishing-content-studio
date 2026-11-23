@@ -31,7 +31,8 @@ const PILLAR_TECHNICAL: Record<ContentPillar, string> = {
 - Dấu hiệu mặt nước/cá nổi ≠ chẩn đoán chắc — mô tả điều kiện môi trường và bước kiểm tra.`,
   FISH_DISCOVERY: `- Trọng tâm pillar FISH_DISCOVERY — sinh vật biển, sinh học cá, thực vật thủy sinh, hệ sinh thái, thiên nhiên nước ngọt/mặn; giải trí có kiến thức.
 - KHÔNG dùng thuật ngữ đồ câu (mono, PE, swivel, máy đứng) nếu video không về kỹ thuật câu; không biển/sông thành “mẹo câu” khi chủ đề là loài/hành vi/sinh thái.
-- Không khẳng định hiếm/sốc; không bịa địa danh/kỷ lục; loài không chắc thì mô tả nhận dạng chung + gợi đối chiếu thực địa/ảnh chuẩn thay vì đặt tên latin bịa.`,
+- Không khẳng định hiếm/sốc; không bịa địa danh/kỷ lục; loài không chắc thì mô tả nhận dạng chung + gợi đối chiếu thực địa/ảnh chuẩn thay vì đặt tên latin bịa.
+- Cơ chế sinh học phức tạp: tránh “chắc chắn”, “luôn”, “duy nhất”, “100%” — ưu tiên “thường”, “một giải thích phổ biến”, “quan sát cho thấy có thể”; nêu điều kiện/phiên bản loài khi cần.`,
 }
 
 const PILLAR_IMAGE_ENV: Record<ContentPillar, string> = {
@@ -85,17 +86,18 @@ export function draftSceneCountConstraintBlock(constraints: DraftSceneConstraint
 - Chọn số cảnh trong dải ${range} theo độ phức tạp chủ đề; mỗi cảnh một ý mới.`
   }
   return `- BẮT BUỘC: mảng "scenes" trong JSON phải có từ ${minScenes} đến ${maxScenes} phần tử (video mục tiêu ~${targetDurationSec}s) — thiếu hoặc thừa sẽ bị từ chối.
-- Mục tiêu ~${targetSceneCount} cảnh khi chủ đề cần đủ bước; không được trả ${minScenes - 1} cảnh hay ít hơn.
-- Đếm lại scenes trước khi trả JSON — ràng buộc này ưu tiên cao hơn viết ngắn gọn.`
+- Mục tiêu ~${targetSceneCount} cảnh khi cần đủ beat tách biệt; không được trả ${minScenes - 1} cảnh hay ít hơn.
+- Số cảnh hợp lệ và ngân sách narration **cùng mức ưu tiên** — không kéo dài narration để lấp đủ số cảnh; mỗi cảnh một ý gọn.`
 }
 
 export function draftDurationBackendNote(): string {
   return `- durationSeconds: backend TỰ TÍNH từ độ dài narration (~11 ký tự/giây TTS) — có thể bỏ qua, để 0 hoặc gợi ý thô; KHÔNG chia thời lượng giả để khớp tổng giây mục tiêu.
-- Ưu tiên lời thoại đủ ý, nhịp đọc tự nhiên; không cắt chữ chỉ để “đủ X giây”; không nhồi filler để đạt số cảnh.`
+- Ưu tiên câu ngắn đủ ý trong ngân sách ký tự; nhịp đọc tự nhiên; không nhồi filler; không đoạn văn dài mỗi cảnh.
+- Validator backend KHÔNG bắt khớp từng giây theo ngân sách ký tự — chỉ giới hạn render (timeline tổng, tối đa/cảnh).`
 }
 
 export function draftHookNarrationGuidance(hookChars: number): string {
   return `- Hook (metadata) 2–3 giây đầu: ≤ ${hookChars} ký tự — viết CÂU NGẮN TRỌN VẸN ngay từ đầu (không cắt giữa chừng narration dài); tò mò, vào thẳng tình huống; không spoil hết câu trả lời.
-- narration cảnh 1 bám hook (cùng tình huống), có thể mở rộng ý; tránh mở đầu sáo rỗng (“trong video…”, “chào…”).
+- narration cảnh 1: cùng tình huống hook, **1 câu ngắn** trong ngân sách cảnh 1 — không mở đầu sáo rỗng (“trong video…”, “chào…”).
 - Mỗi cảnh MỘT mục đích và thông tin MỚI; không lặp ý narration.`
 }

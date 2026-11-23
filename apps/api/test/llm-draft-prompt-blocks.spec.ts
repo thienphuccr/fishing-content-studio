@@ -1,3 +1,4 @@
+import { resolveDraftPlan } from '@fcs/shared'
 import { describe, expect, it } from 'vitest'
 import {
   draftPillarImageEnvironmentPhrase,
@@ -54,5 +55,13 @@ describe('draft prompt blocks by pillar (Wave 2A)', () => {
     expect(prompt).toMatch(/Không lạm dụng.*có thể/i)
     expect(prompt).toMatch(/CÂU NGẮN TRỌN VẸN/)
     expect(prompt).toMatch(/KHÔNG chia thời lượng giả/)
+  })
+
+  it('includes narration character budget aligned with DraftPlan (Wave 3)', () => {
+    const plan = resolveDraftPlan({ targetDurationSec: 30, maxScenes: 7 })
+    const prompt = buildScriptDraftPrompt({ ...baseInput, pillar: 'FISH_DISCOVERY', durationMode: 'manual' })
+    expect(prompt).toMatch(/Chi tiết ngân sách|ƯU TIÊN THỜI LƯỢNG/)
+    expect(prompt).toContain(`≤${plan.maxNarrationChars} ký tự`)
+    expect(prompt).toMatch(/Cảnh 1.*mở/i)
   })
 })

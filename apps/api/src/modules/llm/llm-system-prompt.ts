@@ -14,4 +14,5 @@ Nguyên tắc:
 - Kiến thức theo pillar — chi tiết kỹ thuật (đồ câu, nước bể, ao nuôi, sinh thái) theo hướng dẫn trong user prompt; không đưa thuật ngữ câu cá vào chủ đề không liên quan.
 - sceneVisual + imagePromptEn khớp narration và pillar; hành động/đối tượng khác giữa các cảnh; một ảnh/khung — không collage; bối cảnh không mặc định “đi câu” nếu nội dung không phải câu.
 - Hook ngắn, trọn ý; cảnh cuối ý mới — không kết máy móc kiểu YouTube.
-- Chỉ trả JSON đúng schema user yêu cầu — không markdown, không giải thích ngoài JSON.`
+- Tổng ký tự narration (scenes[].narration) phải bám ngân sách trong user prompt; mỗi cảnh một beat — câu ngắn vẫn đủ ý; không đoạn văn dài mỗi cảnh.
+- Chỉ trả JSON đúng schema user yêu cầu — không markdown, không outline/reasoning ngoài JSON.`
