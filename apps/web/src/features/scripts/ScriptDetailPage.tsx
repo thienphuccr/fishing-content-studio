@@ -55,10 +55,11 @@ import { buttonFocusDanger, buttonFocusSlate } from '@/components/ui/button-toke
 import { cn } from '@/lib/cn'
 
 const sceneActionBtn =
-  'h-8 min-h-[30px] gap-1.5 rounded-[8px] px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45'
+  'h-[30px] min-h-[30px] gap-1.5 rounded-[7px] px-2 text-[13px] font-medium leading-none disabled:cursor-not-allowed disabled:opacity-45'
 const sceneReorderBtn =
-  'inline-flex h-8 min-h-[30px] w-8 min-w-[30px] shrink-0 items-center justify-center gap-0 rounded-[8px] border border-slate-200 bg-slate-100 p-0 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40'
-const sceneIconSm = 'h-4 w-4 shrink-0'
+  'inline-flex h-[30px] w-[30px] min-h-[30px] min-w-[30px] shrink-0 items-center justify-center gap-0 rounded-[7px] border border-slate-200 bg-slate-100 p-0 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40'
+const sceneIconSm = 'h-3.5 w-3.5 shrink-0'
+const sceneReorderIcon = 'h-4 w-4 shrink-0'
 
 const COVER_MANAGE_STATUSES: ScriptStatus[] = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED']
 const PUBLISH_STATUSES: ScriptStatus[] = ['APPROVED', 'PUBLISHED']
@@ -628,7 +629,7 @@ export function ScriptDetailPage() {
                           title="Đưa cảnh lên"
                           aria-label="Đưa cảnh lên"
                         >
-                          <ArrowUp className={sceneIconSm} strokeWidth={2.25} aria-hidden />
+                          <ArrowUp className={sceneReorderIcon} strokeWidth={2.25} aria-hidden />
                         </button>
                         <button
                           type="button"
@@ -638,7 +639,7 @@ export function ScriptDetailPage() {
                           title="Đưa cảnh xuống"
                           aria-label="Đưa cảnh xuống"
                         >
-                          <ArrowDown className={sceneIconSm} strokeWidth={2.25} aria-hidden />
+                          <ArrowDown className={sceneReorderIcon} strokeWidth={2.25} aria-hidden />
                         </button>
                         <Button
                           variant="soft"
