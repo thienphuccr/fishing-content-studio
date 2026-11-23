@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api'
 import { compactParams } from '@/lib/params'
+import type { VideoTransitionPresetChoice } from './video-transition-preset-labels'
 import type {
   ListQuery,
   Paginated,
