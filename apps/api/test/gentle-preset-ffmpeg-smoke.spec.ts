@@ -54,7 +54,7 @@ describe('gentle preset FFmpeg smoke', () => {
     }
   })
 
-  it('applies zoompan motion within a gentle segment', async ({ skip }) => {
+  it('gentle segment stays visually stable mid-scene (no zoompan)', async ({ skip }) => {
     if (!hasFfmpeg) skip()
     const image = path.join(tmpDir, 'scene-a.png')
     await writeFile(image, createFakePng(PORTRAIT_W, PORTRAIT_H, 'gentle-a'))
@@ -68,14 +68,31 @@ describe('gentle preset FFmpeg smoke', () => {
       preset: 'gentle',
       jobSeed: 'gentle-smoke',
     })
-    const early = path.join(tmpDir, 'early.raw')
-    const late = path.join(tmpDir, 'late.raw')
-    await extractRawFrame(runner, seg, 0.2, early)
-    await extractRawFrame(runner, seg, 2.1, late)
-    expect(hashFile(await readFile(early))).not.toBe(hashFile(await readFile(late)))
+    const a = await cropSignature(runner, seg, 0.4)
+    const b = await cropSignature(runner, seg, 1.8)
+    expect(a).toBe(b)
   })
 
-  it('xfade graph is used for two-scene gentle concat', async ({ skip }) => {
+  it('none segment stays visually stable mid-scene', async ({ skip }) => {
+    if (!hasFfmpeg) skip()
+    const image = path.join(tmpDir, 'still.png')
+    await writeFile(image, createFakePng(PORTRAIT_W, PORTRAIT_H, 'still-none'))
+    const seg = path.join(tmpDir, 'still.mp4')
+    await runner.renderScriptSceneVideoSegment({
+      imagePath: image,
+      outputPath: seg,
+      contentDurationSec: 2,
+      sceneIndex: 0,
+      sceneCount: 1,
+      preset: 'none',
+      jobSeed: 'still',
+    })
+    const a = await cropSignature(runner, seg, 0.5)
+    const b = await cropSignature(runner, seg, 1.5)
+    expect(a).toBe(b)
+  })
+
+  it('two-scene gentle: static frames, smooth fade, 1080x1920@30', async ({ skip }) => {
     if (!hasFfmpeg) skip()
     const durations = [2, 2]
     const t = transitionOverlapSec('gentle')
@@ -107,6 +124,11 @@ describe('gentle preset FFmpeg smoke', () => {
       preset: 'gentle',
       jobSeed: 'job-gentle',
     })
+    const segProbe = await runner.probe(segA)
+    expect(segProbe.width).toBe(PORTRAIT_W)
+    expect(segProbe.height).toBe(PORTRAIT_H)
+    expect(await cropSignature(runner, segA, 0.3)).toBe(await cropSignature(runner, segA, 1.5))
+
     const list = path.join(tmpDir, 'concat.txt')
     const out = path.join(tmpDir, 'merged.mp4')
     await runner.concatScriptSceneVideos({
@@ -118,6 +140,9 @@ describe('gentle preset FFmpeg smoke', () => {
       outputPath: out,
     })
     const probe = await runner.probe(out)
+    expect(probe.width).toBe(PORTRAIT_W)
+    expect(probe.height).toBe(PORTRAIT_H)
+    expect(probe.frameRate).toBe(30)
     expect(probe.durationMs).toBeGreaterThanOrEqual(3900)
     expect(probe.durationMs).toBeLessThanOrEqual(4100)
     const beforeJoin = path.join(tmpDir, 'before.raw')
@@ -125,6 +150,8 @@ describe('gentle preset FFmpeg smoke', () => {
     await extractRawFrame(runner, out, 1.7, beforeJoin)
     await extractRawFrame(runner, out, 2.1, inJoin)
     expect(hashFile(await readFile(beforeJoin))).not.toBe(hashFile(await readFile(inJoin)))
+    const blackish = await meanLuma(runner, out, 2)
+    expect(blackish).toBeGreaterThan(8)
   })
 
   it('concatenates three gentle scenes without xfade EINVAL', async ({ skip }) => {
@@ -164,6 +191,71 @@ describe('gentle preset FFmpeg smoke', () => {
 
 function hashFile(bytes: Buffer) {
   return createHash('sha256').update(bytes).digest('hex')
+}
+
+async function cropSignature(runner: FfmpegRunner, videoPath: string, atSec: number) {
+  const bin = runner.ffmpegBin()
+  return new Promise<string>((resolve, reject) => {
+    const chunks: Buffer[] = []
+    const args = [
+      '-ss',
+      atSec.toFixed(3),
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      '-vf',
+      'crop=200:200:440:860,scale=32:32',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'gray',
+      '-',
+    ]
+    const child = spawn(bin, args, { windowsHide: true })
+    child.stdout.on('data', (d: Buffer) => chunks.push(d))
+    child.on('error', reject)
+    child.on('close', (code) =>
+      code === 0 ? resolve(hashFile(Buffer.concat(chunks))) : reject(new Error(`crop sig ${code}`)),
+    )
+  })
+}
+
+async function meanLuma(runner: FfmpegRunner, videoPath: string, atSec: number): Promise<number> {
+  const bin = runner.ffmpegBin()
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    const child = spawn(bin, [
+      '-ss',
+      atSec.toFixed(3),
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      '-vf',
+      'scale=32:32,format=gray',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'gray',
+      '-',
+    ], { windowsHide: true })
+    child.stdout.on('data', (d: Buffer) => chunks.push(d))
+    child.on('error', reject)
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error(`meanLuma ${code}`))
+        return
+      }
+      const buf = Buffer.concat(chunks)
+      if (!buf.length) {
+        reject(new Error('empty luma'))
+        return
+      }
+      const sum = buf.reduce((a, b) => a + b, 0)
+      resolve(sum / buf.length)
+    })
+  })
 }
 
 async function extractRawFrame(runner: FfmpegRunner, videoPath: string, atSec: number, outPath: string) {

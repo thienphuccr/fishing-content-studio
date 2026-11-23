@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   GENTLE_XFADE_SEC,
-  GENTLE_ZOOM_DELTA,
   buildGentleSceneMotionFilter,
   buildSceneSegmentVideoFilter,
   buildXfadeFilterComplex,
@@ -18,13 +17,14 @@ describe('video transition presets', () => {
     expect(normalizeVideoTransitionPreset('soft')).toBe('gentle')
   })
 
-  it('gentle uses stronger ken burns and longer xfade than legacy 2%', () => {
+  it('gentle uses static in-scene video and longer xfade', () => {
     expect(transitionOverlapSec('gentle')).toBe(GENTLE_XFADE_SEC)
     expect(transitionOverlapSec('dynamic')).toBe(0.42)
-    const filter = buildGentleSceneMotionFilter(90, 30, 0, 1080, 1920)
-    expect(filter).toContain('zoompan=')
-    expect(filter).toContain(String(GENTLE_ZOOM_DELTA))
-    expect(filter).toContain('sin(PI*on/')
+    const filterIn = buildGentleSceneMotionFilter(90, 30, 0, 1080, 1920)
+    const filterOut = buildGentleSceneMotionFilter(90, 30, 1, 1080, 1920)
+    expect(filterIn).toBe(filterOut)
+    expect(filterIn).not.toContain('zoompan=')
+    expect(filterIn).toContain(`scale=${1080}:${1920}`)
     const route = buildSceneSegmentVideoFilter({
       preset: 'gentle',
       sceneIndex: 1,
@@ -33,7 +33,7 @@ describe('video transition presets', () => {
       height: 1920,
       frames: 60,
     })
-    expect(route).toContain('zoompan=')
+    expect(route).not.toContain('zoompan')
   })
 
   it('pads scene video so xfade keeps total duration', () => {
