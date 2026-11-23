@@ -560,12 +560,9 @@ export function ScriptDetailPage() {
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <Button
-                          variant="primary"
+                          variant="soft"
                           size="sm"
-                          className={cn(
-                            sceneActionBtn,
-                            'border-indigo-600/30 bg-indigo-600 shadow-none hover:bg-indigo-700',
-                          )}
+                          className={sceneActionBtn}
                           disabled={imageBusyId === scene.id || mutations.generateSceneImage.isPending}
                           onClick={() => void generateImage(scene)}
                           icon={
