@@ -10,6 +10,7 @@ import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { IdeasPage } from '@/features/ideas/IdeasPage'
 import { ProductsPage } from '@/features/products/ProductsPage'
+import { DraftRecoveryPage } from '@/features/scripts/DraftRecoveryPage'
 import { ScriptDetailPage } from '@/features/scripts/ScriptDetailPage'
 import { ScriptsPage } from '@/features/scripts/ScriptsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -44,6 +45,7 @@ export default function App() {
                   <Route path="/ideas" element={<IdeasPage />} />
                   <Route path="/topics" element={<Navigate to="/ideas" replace />} />
                   <Route path="/scripts" element={<ScriptsPage />} />
+                  <Route path="/scripts/draft-recoveries/:id" element={<DraftRecoveryPage />} />
                   <Route path="/scripts/:id" element={<ScriptDetailPage />} />
                   <Route path="/video" element={<VideoPage />} />
                   <Route path="/video/:id" element={<VideoDetailPage />} />

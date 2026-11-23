@@ -170,7 +170,15 @@ export function IdeasPage() {
       toast.success('Đã tạo bản nháp kịch bản')
       navigate(`/scripts/${script.id}`)
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : 'Không tạo được bản nháp')
+      const message = caught instanceof Error ? caught.message : 'Không tạo được bản nháp'
+      toast.error(message)
+      const recoveryId =
+        caught instanceof Error && 'recoveryId' in caught
+          ? (caught as Error & { recoveryId?: string }).recoveryId
+          : undefined
+      if (recoveryId) {
+        navigate(`/scripts/draft-recoveries/${recoveryId}`)
+      }
     } finally {
       setGeneratingIdeaId(null)
     }

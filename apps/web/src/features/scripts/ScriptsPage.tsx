@@ -33,6 +33,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import type { ApiErrorDetails } from '@/lib/api'
 import { useScriptMutations, useScripts } from './hooks'
 import { ScriptTableActions } from './ScriptTableActions'
 import { scriptFormSchema, type ScriptFormValues } from './schema'
@@ -67,6 +68,7 @@ export function ScriptsPage() {
     [aiDurationMode, aiMaxScenes, aiTargetDuration, aiVisualStyle],
   )
   const [aiDraftError, setAiDraftError] = useState('')
+  const [aiRecoveryId, setAiRecoveryId] = useState<string | null>(null)
   const [inputMode, setInputMode] = useState<ScriptProductionMode>('AI_GENERATED')
   const [footagePage, setFootagePage] = useState(1)
   const [footageSearch, setFootageSearch] = useState('')
@@ -442,6 +444,7 @@ export function ScriptsPage() {
         onClose={() => {
           setAiOpen(false)
           setAiDraftError('')
+          setAiRecoveryId(null)
         }}
         onSubmit={(event) => {
           event.preventDefault()
@@ -453,6 +456,7 @@ export function ScriptsPage() {
               return
             }
             setAiDraftError('')
+            setAiRecoveryId(null)
             void mutations.generateDraft
               .mutateAsync({
                 topic,
@@ -463,12 +467,18 @@ export function ScriptsPage() {
               .then((script) => {
                 toast.success('Đã tạo bản nháp kịch bản')
                 setAiDraftError('')
+                setAiRecoveryId(null)
                 setAiOpen(false)
                 navigate(`/scripts/${script.id}`, { state: { scriptsListReturn } })
               })
               .catch((caught: unknown) => {
                 const message = caught instanceof Error ? caught.message : 'Không tạo được bản nháp'
+                const recoveryId =
+                  caught instanceof Error && 'recoveryId' in caught
+                    ? (caught as Error & ApiErrorDetails).recoveryId
+                    : undefined
                 setAiDraftError(message)
+                setAiRecoveryId(recoveryId ?? null)
               })
             return
           }
@@ -526,7 +536,21 @@ export function ScriptsPage() {
             ) : null}
             {aiDraftError ? (
               <div className="rounded-[12px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">
-                {aiDraftError}
+                <p>{aiDraftError}</p>
+                {aiRecoveryId ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    onClick={() => {
+                      setAiOpen(false)
+                      navigate(`/scripts/draft-recoveries/${aiRecoveryId}`)
+                    }}
+                  >
+                    Mở bản nháp lỗi (Recovery)
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             <div className="grid gap-3 sm:grid-cols-3">

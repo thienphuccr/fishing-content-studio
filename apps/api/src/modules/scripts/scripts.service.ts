@@ -19,10 +19,14 @@ import {
   withImagePreviewUrl,
 } from '../image-generation/generated-image.service'
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto'
-import { buildDraftValidationFailureLog } from '../llm/llm-draft-validation'
+import {
+  buildDraftPipelineFailureLog,
+  buildDraftPipelineSuccessLog,
+} from '../llm/llm-draft-validation'
+import { runDraftPipelineFromOptions } from '../llm/llm-schema'
 import { buildLlmFailureLog, mapLlmErrorToHttpException } from '../llm/llm-error'
 import { buildIdeaContextFromRow } from '../llm/llm-idea-script-context'
-import { estimateDraftDurationSeconds, parseScriptDraft } from '../llm/llm-schema'
+import { estimateDraftDurationSeconds } from '../llm/llm-schema'
 import {
   DEFAULT_TARGET_DURATION_SEC,
   estimateDraftTimelineSeconds,
@@ -30,7 +34,11 @@ import {
   resolveDraftPlan,
   stripIdeaMetadataFromNotes,
 } from '@fcs/shared'
-import { formatVisualBibleBlock } from '../llm/llm-visual'
+import {
+  createScriptFromAiDraftInTx,
+  replaceScriptFromAiDraftInTx,
+  scriptDetailInclude,
+} from './script-ai-draft-persist'
 import { LLM_ADAPTER, type LlmAdapter, type LlmDraft } from '../llm/llm.types'
 import { DEFAULT_TTS_VOICE } from '../tts/tts.types'
 import { syncIdeaAfterMarkPublished, syncIdeaAfterScriptCreated } from '../ideas/idea-status-sync'
@@ -44,6 +52,10 @@ import { MarkScriptPublishedDto } from './dto/mark-script-published.dto'
 import { attachScriptPublishInfo, normalizeTiktokUrl, parsePublishedAt } from './script-publish'
 import { assertScriptReadyVideoForMarkPublished, scriptHasReadyVideoFile } from './script-publish-video'
 import { presentScriptTiktokCover } from './script-tiktok-cover'
+import { DraftRecoveryService } from './draft-recovery.service'
+import { readFailureFromError, throwDraftRecoveryHttpError } from './draft-recovery.errors'
+import { DraftPipelineError } from '../llm/llm-draft-pipeline'
+import type { DraftPlan } from '@fcs/shared'
 
 const footageEmbed = {
   select: {
@@ -62,11 +74,6 @@ const sceneInclude = {
   scenes: { orderBy: { sceneOrder: 'asc' as const }, include: sceneRowInclude },
 }
 
-const scriptDetailInclude = {
-  ...sceneInclude,
-  sourceFootage: footageEmbed,
-}
-const AI_DRAFT_NOTE = 'Bản nháp AI. Hãy kiểm tra lời thoại trước khi dựng video.'
 const COMPLETED_VIDEO_STATUS = VideoJobStatus.PREVIEW_READY
 
 @Injectable()
@@ -79,6 +86,7 @@ export class ScriptsService {
     private readonly footage: FootageService,
     private readonly generatedImages: GeneratedImageService,
     @Inject(LLM_ADAPTER) private readonly llm: LlmAdapter,
+    private readonly draftRecovery: DraftRecoveryService,
   ) {}
 
   async list(userId: string, query: QueryScriptDto) {
@@ -432,7 +440,7 @@ export class ScriptsService {
         .join('\n')
     }
 
-    const durationMode = dto.targetDurationSec != null ? 'manual' : 'auto'
+    const durationMode: 'auto' | 'manual' = dto.targetDurationSec != null ? 'manual' : 'auto'
     const plan = resolveDraftPlan({
       targetDurationSec: dto.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC,
       maxScenes: dto.maxScenes,
@@ -446,99 +454,155 @@ export class ScriptsService {
     }
     this.generating.add(userId)
     try {
-      let raw: unknown
+      const llmInput = {
+        topic,
+        category,
+        pillar,
+        extra: extra || undefined,
+        ideaContext,
+        targetDurationSec: plan.targetDurationSec,
+        maxScenes: plan.maxScenes,
+        visualStyle: plan.visualStyle,
+        targetSceneCount: plan.targetSceneCount,
+        durationMode,
+      }
+
       const llmStarted = Date.now()
+      let fetchResult: Awaited<ReturnType<LlmAdapter['fetchDraftPayload']>>
       try {
-        raw = await this.llm.generateDraft({
-          topic,
-          category,
-          pillar,
-          extra: extra || undefined,
-          ideaContext,
-          targetDurationSec: plan.targetDurationSec,
-          maxScenes: plan.maxScenes,
-          visualStyle: plan.visualStyle,
-          targetSceneCount: plan.targetSceneCount,
-          durationMode,
-        })
+        fetchResult = await this.llm.fetchDraftPayload(llmInput)
       } catch (error) {
         const log = buildLlmFailureLog(error, Date.now() - llmStarted, 'draft')
         this.logger.warn(JSON.stringify(log))
         throw mapLlmErrorToHttpException(error, 'draft')
       }
 
+      if (!fetchResult.ok) {
+        const failure = readFailureFromError(fetchResult.error)
+        let recoveryId = ''
+        try {
+          const recovery = await this.draftRecovery.create({
+            userId,
+            ideaId,
+            topic,
+            pillar,
+            category,
+            durationMode,
+            plan,
+            rawText: fetchResult.rawText,
+            failureStage: failure.stage,
+            failureErrorCode: failure.errorCode,
+            failureMessage: failure.message,
+          })
+          recoveryId = recovery.id
+        } catch (persistError) {
+          this.logger.warn(
+            `draft recovery persist after parse fail: ${
+              persistError instanceof Error ? persistError.message : String(persistError)
+            }`,
+          )
+        }
+        if (recoveryId) {
+          throwDraftRecoveryHttpError(fetchResult.error.message, recoveryId, failure.stage, failure.errorCode)
+        }
+        throw new BadRequestException(fetchResult.error.message)
+      }
+
+      const raw = fetchResult.parsed
       let draft: LlmDraft
+      const pipelineStarted = Date.now()
       try {
-        draft = parseScriptDraft(raw, { plan, durationMode })
+        const result = runDraftPipelineFromOptions(raw, { plan, durationMode })
+        draft = result.draft
+        const pipelineMs = Date.now() - pipelineStarted
+        if (result.autoFixes.length > 0) {
+          this.logger.log(
+            JSON.stringify(
+              buildDraftPipelineSuccessLog({
+                autoFixes: result.autoFixes,
+                durationMs: pipelineMs,
+                sceneCount: draft.scenes.length,
+                hookLen: draft.hook.trim().length,
+                captionLen: draft.caption.trim().length,
+              }),
+            ),
+          )
+        }
       } catch (error) {
-        this.logger.warn(JSON.stringify(buildDraftValidationFailureLog(error)))
+        this.logger.warn(
+          JSON.stringify(buildDraftPipelineFailureLog(error, Date.now() - pipelineStarted)),
+        )
+        const failure = readFailureFromError(error)
+        let recoveryId = ''
+        try {
+          const recovery = await this.draftRecovery.create({
+            userId,
+            ideaId,
+            topic,
+            pillar,
+            category,
+            durationMode,
+            plan,
+            rawText: fetchResult.rawText,
+            workingJson: raw,
+            failureStage: error instanceof DraftPipelineError ? error.stage : failure.stage,
+            failureErrorCode: error instanceof DraftPipelineError ? error.errorCode : failure.errorCode,
+            failureMessage: failure.message,
+          })
+          recoveryId = recovery.id
+        } catch (persistError) {
+          this.logger.warn(
+            `draft recovery persist after validation fail: ${
+              persistError instanceof Error ? persistError.message : String(persistError)
+            }`,
+          )
+        }
+        if (recoveryId) {
+          throwDraftRecoveryHttpError(failure.message, recoveryId, failure.stage, failure.errorCode)
+        }
         throw new BadRequestException(error instanceof Error ? error.message : 'Bản nháp AI không hợp lệ.')
       }
 
-      return await this.persistGeneratedDraft(userId, ideaId, draft, plan, durationMode)
+      return await this.persistValidatedAiDraft(userId, ideaId, draft, plan, durationMode)
     } finally {
       this.generating.delete(userId)
     }
+  }
+
+  async persistValidatedAiDraft(
+    userId: string,
+    ideaId: string | null,
+    draft: LlmDraft,
+    plan: DraftPlan,
+    durationMode: 'auto' | 'manual',
+  ) {
+    return this.persistGeneratedDraft(userId, ideaId, draft, plan, durationMode)
+  }
+
+  async replaceScriptFromAiDraft(
+    userId: string,
+    scriptId: string,
+    draft: LlmDraft,
+    plan: DraftPlan,
+    durationMode: 'auto' | 'manual',
+  ) {
+    const existing = await this.prisma.script.findFirst({ where: { id: scriptId, userId } })
+    if (!existing) throw new NotFoundException('Không tìm thấy kịch bản.')
+    return this.prisma.$transaction(async (tx) =>
+      replaceScriptFromAiDraftInTx(tx, scriptId, draft, plan, durationMode),
+    )
   }
 
   private async persistGeneratedDraft(
     userId: string,
     ideaId: string | null,
     draft: LlmDraft,
-    plan: ReturnType<typeof resolveDraftPlan>,
+    plan: DraftPlan,
     durationMode: 'auto' | 'manual',
   ) {
-    const timelineSec = Math.round(estimateDraftTimelineSeconds(draft.scenes))
-    const durationLabel =
-      durationMode === 'auto' ? `Thời lượng auto ~${timelineSec}s` : `Mục tiêu ~${plan.targetDurationSec}s`
-    const estimatedDuration = estimateDraftDurationSeconds(
-      draft,
-      durationMode === 'auto' ? timelineSec : plan.targetDurationSec,
+    return this.prisma.$transaction(async (tx) =>
+      createScriptFromAiDraftInTx(tx, userId, ideaId, draft, plan, durationMode),
     )
-    const sceneCount = draft.scenes.length
-    const hashtags = draft.hashtags.map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
-    return this.prisma.$transaction(async (tx) => {
-      const created = await tx.script.create({
-        data: {
-          userId,
-          ideaId,
-          title: draft.title,
-          hook: draft.hook,
-          introduction: draft.sharedVisualContext
-            ? `${AI_DRAFT_NOTE}\n\n${formatVisualBibleBlock(draft.sharedVisualContext)}\nPhong cách hình: ${plan.visualStyle} · ${durationLabel}, ${draft.scenes.length} cảnh.`
-            : `${AI_DRAFT_NOTE}\nPhong cách hình: ${plan.visualStyle} · ${durationLabel}.`,
-          mainContent: draft.scenes.map((scene) => scene.narration).join('\n\n'),
-          conclusion: draft.cta,
-          caption: draft.caption,
-          hashtags,
-          estimatedDuration,
-          voiceStyle: DEFAULT_TTS_VOICE,
-          status: ScriptStatus.DRAFT,
-          productionMode: ScriptProductionMode.AI_GENERATED,
-          sourceFootageId: null,
-          scenes: {
-            create: draft.scenes.map((scene, index) => ({
-              sceneOrder: index + 1,
-              duration: Math.max(
-                1,
-                scene.durationSeconds ?? Math.max(1, Math.round(estimatedDuration / sceneCount)),
-              ),
-              narration: scene.narration,
-              visualDescription: scene.visualDescription,
-              imagePromptEn: scene.imagePromptEn ?? '',
-              screenText: scene.screenText ?? '',
-              transition: '',
-            })),
-          },
-        },
-        include: scriptDetailInclude,
-      })
-      if (ideaId) await syncIdeaAfterScriptCreated(tx, userId, ideaId)
-      if (process.env.FAKE_LLM_FAIL === 'persist') {
-        throw new Error('forced persist failure')
-      }
-      return mapScriptRow(created)
-    })
   }
 
   private async resolveProductionFields(

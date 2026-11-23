@@ -54,6 +54,12 @@ enum ScriptProductionMode {
   FROM_FOOTAGE
 }
 
+enum DraftRecoveryStatus {
+  PENDING
+  RECOVERED
+  DISCARDED
+}
+
 enum PostPlatform {
   TIKTOK
   YOUTUBE_SHORTS
@@ -102,6 +108,7 @@ model User {
   footageAssets        FootageAsset[]
   videoJobs            VideoJob[]
   generatedImageAssets GeneratedImageAsset[]
+  draftRecoveries        DraftRecovery[]
 }
 
 model Idea {
@@ -120,6 +127,7 @@ model Idea {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   scripts        Script[]
+  draftRecoveries DraftRecovery[]
 
   @@index([userId])
   @@index([userId, status])
@@ -161,6 +169,36 @@ model Script {
   @@index([userId, status])
   @@index([ideaId])
   @@index([sourceFootageId])
+}
+
+model DraftRecovery {
+  id                        String              @id @default(uuid())
+  userId                    String
+  user                      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ideaId                    String?
+  idea                      Idea?               @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  status                    DraftRecoveryStatus @default(PENDING)
+  topic                     String
+  pillar                    String?
+  category                  String?
+  durationMode              String
+  planJson                  Json
+  pipelineVersion           Int                 @default(1)
+  rawGeminiText             String?             @db.Text
+  workingJson               Json?
+  failureStage              String
+  failureErrorCode          String
+  failureMessage            String
+  targetScriptId            String?
+  targetScriptUpdatedAt     DateTime?
+  appliedScriptId           String?
+  recoveredAt               DateTime?
+  createdAt                 DateTime            @default(now())
+  updatedAt                 DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([userId, status])
+  @@index([ideaId])
 }
 
 model ScriptScene {

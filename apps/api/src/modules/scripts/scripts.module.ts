@@ -6,10 +6,13 @@ import { VideoJobsModule } from '../video-jobs/video-jobs.module'
 import { ScriptsController } from './scripts.controller'
 import { ScriptsService } from './scripts.service'
 import { ScriptTikTokCoverService } from './script-tiktok-cover.service'
+import { DraftRecoveriesController } from './draft-recoveries.controller'
+import { DraftRecoveryService } from './draft-recovery.service'
 
 @Module({
   imports: [LlmModule, FootageModule, ImageGenerationModule, VideoJobsModule],
-  controllers: [ScriptsController],
-  providers: [ScriptsService, ScriptTikTokCoverService],
+  controllers: [ScriptsController, DraftRecoveriesController],
+  providers: [ScriptsService, ScriptTikTokCoverService, DraftRecoveryService],
+  exports: [ScriptsService, DraftRecoveryService],
 })
 export class ScriptsModule {}

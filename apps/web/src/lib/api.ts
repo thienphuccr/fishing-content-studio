@@ -70,7 +70,10 @@ apiClient.interceptors.response.use(
         }
       }
     }
-    throw new Error(readApiError(error))
+    const message = readApiError(error)
+    const err = new Error(message) as Error & ApiErrorDetails
+    Object.assign(err, readApiErrorDetails(error))
+    throw err
   },
 )
 
@@ -129,6 +132,23 @@ export function formatApiClientError(error: unknown) {
     if (fallback) return fallback
   }
   return error.message || 'Request failed'
+}
+
+export type ApiErrorDetails = {
+  recoveryId?: string
+  stage?: string
+  errorCode?: string
+}
+
+export function readApiErrorDetails(error: unknown): ApiErrorDetails {
+  if (!isAxiosError(error)) return {}
+  const data = error.response?.data as Record<string, unknown> | undefined
+  if (!data) return {}
+  return {
+    recoveryId: typeof data.recoveryId === 'string' ? data.recoveryId : undefined,
+    stage: typeof data.stage === 'string' ? data.stage : undefined,
+    errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+  }
 }
 
 function readApiError(error: unknown) {
