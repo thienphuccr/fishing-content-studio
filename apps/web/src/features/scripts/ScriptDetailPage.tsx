@@ -55,8 +55,10 @@ import { buttonFocusDanger, buttonFocusSlate } from '@/components/ui/button-toke
 import { cn } from '@/lib/cn'
 
 const sceneActionBtn =
-  'h-8 gap-1 rounded-lg px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50'
-const sceneActionIconBtn = 'h-8 w-8 shrink-0 gap-0 rounded-lg p-0 text-xs'
+  'h-8 min-h-[30px] gap-1.5 rounded-[8px] px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45'
+const sceneReorderBtn =
+  'inline-flex h-8 min-h-[30px] w-8 min-w-[30px] shrink-0 items-center justify-center gap-0 rounded-[8px] border border-slate-200 bg-slate-100 p-0 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40'
+const sceneIconSm = 'h-4 w-4 shrink-0'
 
 const COVER_MANAGE_STATUSES: ScriptStatus[] = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED']
 const PUBLISH_STATUSES: ScriptStatus[] = ['APPROVED', 'PUBLISHED']
@@ -499,12 +501,12 @@ export function ScriptDetailPage() {
                   onDrop={() => void onDrop(scene.id)}
                   className="ui-surface p-2.5"
                 >
-                  <div className="flex items-start gap-2">
-                    <div className="flex shrink-0 items-center gap-0.5 pt-0.5 text-muted">
-                      <GripVertical className="h-4 w-4 cursor-grab" aria-hidden />
-                      <span className="text-xs font-semibold text-ink tabular-nums">{index + 1}</span>
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex w-4 shrink-0 flex-col items-center gap-0.5 pt-0.5">
+                      <GripVertical className="h-3.5 w-3.5 cursor-grab text-slate-400" aria-hidden />
+                      <span className="text-[11px] font-semibold text-ink tabular-nums leading-none">{index + 1}</span>
                     </div>
-                    <div className="h-[4.5rem] w-[3.25rem] shrink-0 overflow-hidden rounded-lg border border-line bg-canvas">
+                    <div className="aspect-[9/16] w-[2.75rem] shrink-0 overflow-hidden rounded-[8px] border border-line bg-canvas">
                       {scene.generatedImage ? (
                         <SceneGeneratedImagePreview
                           imageId={scene.generatedImage.id}
@@ -512,7 +514,7 @@ export function ScriptDetailPage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <span className="flex h-full items-center justify-center px-1 text-center text-[10px] leading-tight text-muted">
+                        <span className="flex h-full items-center justify-center px-0.5 text-center text-[9px] leading-tight text-muted">
                           Chưa có ảnh
                         </span>
                       )}
@@ -550,108 +552,118 @@ export function ScriptDetailPage() {
                   </div>
 
                   <div
-                    className="mt-2 flex max-w-full flex-wrap items-center gap-1.5 border-t border-line/70 pt-2"
+                    className="mt-2 border-t border-slate-200/80 pt-2"
                     role="toolbar"
                     aria-label={`Thao tác cảnh ${index + 1}`}
                   >
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className={sceneActionBtn}
-                      disabled={imageBusyId === scene.id || mutations.generateSceneImage.isPending}
-                      onClick={() => void generateImage(scene)}
-                      icon={
-                        scene.generatedImage ? (
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        ) : (
-                          <ImagePlus className="h-3.5 w-3.5" />
-                        )
-                      }
-                    >
-                      {imageBusyId === scene.id
-                        ? 'Đang tạo...'
-                        : scene.generatedImage
-                          ? 'Tạo lại'
-                          : 'Tạo ảnh'}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      type="button"
-                      className={cn(sceneActionBtn, 'border-slate-200 bg-white text-slate-700')}
-                      disabled={imageBusyId === scene.id}
-                      icon={<Upload className="h-3.5 w-3.5" />}
-                    >
-                      <label className="cursor-pointer">
-                        Upload ảnh
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="sr-only"
-                          disabled={imageBusyId === scene.id || mutations.uploadSceneImage.isPending}
-                          onChange={(event) => {
-                            const file = event.target.files?.[0]
-                            if (file) void uploadImage(scene, file)
-                            event.target.value = ''
-                          }}
-                        />
-                      </label>
-                    </Button>
-                    <span className="hidden h-5 w-px shrink-0 bg-line sm:inline" aria-hidden />
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className={cn(
-                        sceneActionBtn,
-                        'border border-blue-200 bg-blue-50 text-blue-800 hover:border-blue-300 hover:bg-blue-100',
-                      )}
-                      onClick={() => setFootageScene(scene)}
-                      icon={<Film className="h-3.5 w-3.5" />}
-                    >
-                      Clip
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={cn(sceneActionIconBtn, 'border border-slate-200 text-muted hover:bg-slate-50', buttonFocusSlate)}
-                      onClick={() => void move(index, -1)}
-                      disabled={index === 0}
-                      title="Đưa cảnh lên"
-                      aria-label="Đưa cảnh lên"
-                      icon={<ArrowUp className="h-3.5 w-3.5" />}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={cn(sceneActionIconBtn, 'border border-slate-200 text-muted hover:bg-slate-50', buttonFocusSlate)}
-                      onClick={() => void move(index, 1)}
-                      disabled={index === scenes.length - 1}
-                      title="Đưa cảnh xuống"
-                      aria-label="Đưa cảnh xuống"
-                      icon={<ArrowDown className="h-3.5 w-3.5" />}
-                    />
-                    <Button
-                      variant="soft"
-                      size="sm"
-                      className={sceneActionBtn}
-                      onClick={() => openEdit(scene)}
-                      icon={<Pencil className="h-3.5 w-3.5" />}
-                    >
-                      Sửa
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={cn(
-                        sceneActionBtn,
-                        'border border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100',
-                        buttonFocusDanger,
-                      )}
-                      onClick={() => setPendingDelete(scene)}
-                      icon={<Trash2 className="h-3.5 w-3.5" />}
-                    >
-                      Xóa
-                    </Button>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          className={cn(
+                            sceneActionBtn,
+                            'border-indigo-600/30 bg-indigo-600 shadow-none hover:bg-indigo-700',
+                          )}
+                          disabled={imageBusyId === scene.id || mutations.generateSceneImage.isPending}
+                          onClick={() => void generateImage(scene)}
+                          icon={
+                            scene.generatedImage ? (
+                              <RefreshCw className={sceneIconSm} strokeWidth={2} />
+                            ) : (
+                              <ImagePlus className={sceneIconSm} strokeWidth={2} />
+                            )
+                          }
+                        >
+                          {imageBusyId === scene.id
+                            ? 'Đang tạo...'
+                            : scene.generatedImage
+                              ? 'Tạo lại'
+                              : 'Tạo ảnh'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          type="button"
+                          className={cn(sceneActionBtn, 'border-slate-200 bg-white text-slate-700 shadow-none')}
+                          disabled={imageBusyId === scene.id}
+                          icon={<Upload className={sceneIconSm} strokeWidth={2} />}
+                        >
+                          <label className="inline-flex cursor-pointer items-center gap-1.5">
+                            Upload ảnh
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="sr-only"
+                              disabled={imageBusyId === scene.id || mutations.uploadSceneImage.isPending}
+                              onChange={(event) => {
+                                const file = event.target.files?.[0]
+                                if (file) void uploadImage(scene, file)
+                                event.target.value = ''
+                              }}
+                            />
+                          </label>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={cn(
+                            sceneActionBtn,
+                            'border border-blue-200/80 bg-blue-50/90 text-blue-700 shadow-none hover:border-blue-300 hover:bg-blue-100',
+                            buttonFocusSlate,
+                          )}
+                          onClick={() => setFootageScene(scene)}
+                          icon={<Film className={sceneIconSm} strokeWidth={2} />}
+                        >
+                          Clip
+                        </Button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-start gap-1.5 sm:justify-end">
+                        <button
+                          type="button"
+                          className={cn(sceneReorderBtn, buttonFocusSlate)}
+                          onClick={() => void move(index, -1)}
+                          disabled={index === 0}
+                          title="Đưa cảnh lên"
+                          aria-label="Đưa cảnh lên"
+                        >
+                          <ArrowUp className={sceneIconSm} strokeWidth={2.25} aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className={cn(sceneReorderBtn, buttonFocusSlate)}
+                          onClick={() => void move(index, 1)}
+                          disabled={index === scenes.length - 1}
+                          title="Đưa cảnh xuống"
+                          aria-label="Đưa cảnh xuống"
+                        >
+                          <ArrowDown className={sceneIconSm} strokeWidth={2.25} aria-hidden />
+                        </button>
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          className={sceneActionBtn}
+                          onClick={() => openEdit(scene)}
+                          icon={<Pencil className={sceneIconSm} strokeWidth={2} />}
+                        >
+                          Sửa
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={cn(
+                            sceneActionBtn,
+                            'border border-red-200 bg-red-50 text-red-700 shadow-none hover:border-red-300 hover:bg-red-100',
+                            buttonFocusDanger,
+                          )}
+                          onClick={() => setPendingDelete(scene)}
+                          icon={<Trash2 className={sceneIconSm} strokeWidth={2} />}
+                        >
+                          Xóa
+                        </Button>
+                      </div>
+                    </div>
                   </div>
 
                   {id ? (
