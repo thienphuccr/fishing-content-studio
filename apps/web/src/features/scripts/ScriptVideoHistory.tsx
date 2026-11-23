@@ -73,15 +73,17 @@ export function ScriptVideoHistory({ scriptId, scriptTitle }: Props) {
   if (jobsQuery.isLoading) return <LoadingState label="Đang tải lịch sử video..." />
 
   return (
-    <section className="ui-surface p-4 sm:p-5">
+    <section className="ui-surface p-3 sm:p-4">
       <h3 className="text-sm font-semibold text-ink">Video đã dựng</h3>
-      <p className="mt-1 text-xs text-muted">
+      <p className="mt-0.5 text-xs text-muted">
         Mỗi lần render tạo một VideoJob riêng — MP4 lưu theo job ID, không ghi đè bản cũ.
       </p>
       {jobs.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">Chưa có video nào cho kịch bản này.</p>
+        <p className="mt-2 rounded-md border border-dashed border-line px-3 py-2 text-sm text-muted">
+          Chưa có video — dùng «Dựng video từ ảnh» ở sidebar.
+        </p>
       ) : (
-        <ul className="mt-3 max-h-64 divide-y divide-line overflow-y-auto">
+        <ul className="mt-2 max-h-64 divide-y divide-line overflow-y-auto">
           {jobs.map((job) => {
             const version = versionByJobId.get(job.id) ?? 1
             const durationSec =
