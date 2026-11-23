@@ -89,17 +89,34 @@ const COLLAGE_IMAGE_PATTERNS: RegExp[] = [
   /\bcontact\s+sheet\b/i,
   /\bsplit[- ]screen\b/i,
   /\bmulti[- ]panel\b/i,
+  /\bmultiple\s+panels\b/i,
   /\b(grid|montage)\s+of\s+(images|photos|pictures)\b/i,
+  /\bphoto\s+montage\b/i,
+  /\bimage\s+montage\b/i,
+  /\b\d+[- ]panel\b/i,
   /\btriptych\b/i,
   /\bstoryboard\s+(grid|panel)\b/i,
 ]
 
-/** Bỏ cảnh báo phủ định (Gemini hay ghi "no collage") — chỉ bắt yêu cầu/ghép ảnh thật. */
+const NEGATIVE_COMPOSITION_SCRUB: RegExp[] = [
+  /\b(no|not|without)\s+(a\s+)?(collage|multi[-\s]?panels?|contact\s+sheets?|split[-\s]?screens?|montages?|triptychs?)\b/gi,
+  /\bnot\s+a\s+(collage|montage|multi[-\s]?panel)\b/gi,
+  /\bavoid\s*(:\s*)?(collage|multi[-\s]?panels?|contact\s+sheets?|split[-\s]?screens?)\b/gi,
+  /\b(collage|multi[-\s]?panel)\s*:\s*no\b/gi,
+  /\b(single\s+(?:photo(?:graph)?|image|frame))\s*[,;]?\s*(?:no|not|without)\s+/gi,
+]
+
+/** Bỏ cảnh báo phủ định (Gemini hay ghi "no collage", "no multi-panel") — chỉ bắt yêu cầu ghép ảnh thật. */
+export function scrubNegativeImageCompositionTerms(imagePromptEn: string): string {
+  let t = imagePromptEn
+  for (const re of NEGATIVE_COMPOSITION_SCRUB) {
+    t = t.replace(re, ' ')
+  }
+  return t.replace(/\s+/g, ' ').trim()
+}
+
 function scrubCollageNegatives(imagePromptEn: string): string {
-  return imagePromptEn
-    .replace(/\b(no|not a|not|without)\s+collage\b/gi, ' ')
-    .replace(/\bavoid\s*:\s*collage\b/gi, ' ')
-    .replace(/\bcollage\s*:\s*no\b/gi, ' ')
+  return scrubNegativeImageCompositionTerms(imagePromptEn)
 }
 
 export function collageImagePromptError(imagePromptEn: string, sceneIndex: number): string | null {

@@ -56,6 +56,12 @@ describe('llm narration voice', () => {
     expect(collageImagePromptError('Documentary montage of photos at Vietnamese lake shore.', 0)).toMatch(
       /collage/,
     )
+    expect(
+      collageImagePromptError(
+        'Photorealistic close up, vertical 9:16 format, no text, no watermark, no multi-panel.',
+        1,
+      ),
+    ).toBeNull()
     const raw = buildFakeDraft({ topic: 'câu đáy', targetDurationSec: 30 })
     raw.scenes[2]!.imagePromptEn = longCollage
     expect(() => parseScriptDraft(raw, plan)).toThrow(/collage/)
