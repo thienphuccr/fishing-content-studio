@@ -1,6 +1,14 @@
 import { fitNarrationToCharBudget, HOOK_MAX_CHARS } from '@fcs/shared'
 import { ApiError } from '@google/genai'
-import type { IdeaSuggestionDto, LlmAdapter, LlmDraft, LlmDraftInput, SuggestIdeasInput } from './llm.types'
+import { GeminiJsonParseError } from './llm-gemini-json'
+import type {
+  IdeaSuggestionDto,
+  LlmAdapter,
+  LlmDraft,
+  LlmDraftFetchResult,
+  LlmDraftInput,
+  SuggestIdeasInput,
+} from './llm.types'
 import { buildScenesForTopic, buildSuggestions, resolvePillar } from './fake-llm.templates'
 import { formatVisualBibleBlock } from './llm-visual'
 
@@ -84,6 +92,21 @@ export class FakeLlmAdapter implements LlmAdapter {
     }
     await new Promise((resolve) => setTimeout(resolve, 40))
     return buildFakeDraft(input)
+  }
+
+  async fetchDraftPayload(input: LlmDraftInput): Promise<LlmDraftFetchResult> {
+    try {
+      const parsed = await this.generateDraft(input)
+      const rawText = typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2)
+      if (typeof parsed === 'string') {
+        const err = new GeminiJsonParseError('fake non-json', rawText)
+        return { ok: false, kind: 'parse_failed', rawText, error: err }
+      }
+      return { ok: true, rawText, parsed }
+    } catch (error) {
+      if (error instanceof Error) throw error
+      throw new Error(String(error))
+    }
   }
 }
 

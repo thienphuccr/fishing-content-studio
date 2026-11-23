@@ -71,14 +71,12 @@ describe('script hook validation (5.8.13)', () => {
     expect(draft.hook.length).toBe(48)
   })
 
-  it('rejects hook 55 chars at narration-duration with field hook (not Zod 48)', () => {
+  it('normalizes hook 55 chars during parse to HOOK_MAX_CHARS', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
     const raw = buildFakeDraft({ topic: 'câu đêm ven hồ', targetDurationSec: 30 })
     alignScene1(raw, alignedHook(55))
-    expect(() => parseScriptDraft(raw, plan)).toThrow(/Hook metadata/)
-    const err = describeDraftValidationError(new Error(`Hook 55 ký tự — tối đa 48 (hook ≤ cảnh 1`))
-    expect(err.stage).toBe('narration-duration')
-    expect(err.field).toBe('hook')
+    const draft = parseScriptDraft(raw, plan)
+    expect(draft.hook.length).toBeLessThanOrEqual(48)
   })
 
   it('schema error names field when metadata hook exceeds 160', () => {

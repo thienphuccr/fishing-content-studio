@@ -119,7 +119,7 @@ describe('narration duration validation (5.8.8)', () => {
     expect(parsed.scenes[1]!.durationSeconds).toBeGreaterThan(4)
   })
 
-  it('rejects hook metadata over HOOK_MAX_CHARS', () => {
+  it('normalizes hook metadata over HOOK_MAX_CHARS during parse', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
     const hook = (`Trôi chì khi dòng mạnh? ${'chi tiết '.repeat(12)}`).slice(0, 55)
     expect(hook.length).toBeGreaterThan(48)
@@ -129,7 +129,8 @@ describe('narration duration validation (5.8.8)', () => {
         i === 0 ? { ...s, narration: hook.slice(0, 40), durationSeconds: 5 } : s,
       ),
     })
-    expect(() => parseScriptDraft(draft, plan)).toThrow(/Hook metadata/)
+    const parsed = parseScriptDraft(draft, plan)
+    expect(parsed.hook.length).toBeLessThanOrEqual(48)
   })
 
   it('rejects awkward engagement CTA', () => {
@@ -168,7 +169,7 @@ describe('narration duration validation (5.8.8)', () => {
     ).not.toThrow()
   })
 
-  it('rejects hook metadata over 48 chars even if schema allows 160', () => {
+  it('normalizes hook metadata over 48 chars during reconcile', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30 })
     const hook = `Trôi chì khi dòng mạnh? ${'X'.repeat(30)}`
     expect(hook.length).toBeGreaterThan(48)
@@ -178,6 +179,7 @@ describe('narration duration validation (5.8.8)', () => {
         i === 0 ? { ...s, durationSeconds: 5, narration: 'Trôi chì khi dòng mạnh? Quan sát thêm.' } : s,
       ),
     })
-    expect(() => parseScriptDraft(draft, plan)).toThrow(/Hook metadata/)
+    const parsed = parseScriptDraft(draft, plan)
+    expect(parsed.hook.length).toBeLessThanOrEqual(48)
   })
 })

@@ -9,6 +9,18 @@ import {
   resolveDraftPlan,
   VIETNAMESE_NARRATION_CHARS_PER_SEC,
 } from '@fcs/shared'
+import {
+  draftDurationBackendNote,
+  draftHookNarrationGuidance,
+  draftPillarImageEnvironmentPhrase,
+  draftPillarTechnicalGuidance,
+  draftPillarVoiceLine,
+  draftSceneCountConstraintBlock,
+  DRAFT_EPISTEMIC_GUIDANCE,
+  resolveDraftPromptPillar,
+} from './llm-draft-prompt-blocks'
+import { draftStructuralVisualGuidance } from './llm-draft-structural-contract'
+import { resolveDraftSceneConstraints } from './llm-draft-plan'
 import { formatIdeaContextForPrompt } from './llm-idea-script-context'
 import type { LlmDraftInput, SuggestIdeasInput } from './llm.types'
 
@@ -27,18 +39,21 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
     pillar: input.pillar,
     category: input.category,
   })
-  const sceneTarget = input.targetSceneCount ?? plan.targetSceneCount
   const durationMode = input.durationMode ?? 'manual'
+  const sceneConstraints = resolveDraftSceneConstraints(plan, durationMode)
+  const sceneCountBlock = draftSceneCountConstraintBlock(sceneConstraints)
   const hookChars = HOOK_MAX_CHARS
+  const resolvedPillar = resolveDraftPromptPillar(input)
+  const pillarTechnical = draftPillarTechnicalGuidance(resolvedPillar)
+  const imageEnvPhrase = draftPillarImageEnvironmentPhrase(resolvedPillar)
+  const voiceLine = draftPillarVoiceLine(resolvedPillar)
+  const durationBackend = draftDurationBackendNote()
   const durationBlock =
     durationMode === 'auto'
-      ? `- Thời lượng TỰ ĐỘNG (15–60s): bạn chọn tổng thời lượng TikTok phù hợp độ phức tạp chủ đề — ưu tiên ngắn gọn, đủ ý, không kéo dài.
-- Tự chia ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh theo nội dung; mỗi cảnh một ý, narration tự nhiên (không đếm ký tự).
-- durationSeconds chỉ gợi ý; hệ thống đồng bộ theo độ dài lời thoại và TTS.`
-      : `- Thời lượng MỤC TIÊU ~${plan.targetDurationSec}s (linh hoạt ± vài giây — ưu tiên nội dung, không cắt chữ để khớp số).
-- Gợi ý ${plan.sceneMin}–${Math.min(plan.maxScenes, plan.sceneMax)} cảnh (~${sceneTarget}); mỗi cảnh narration đủ ý, độ dài cảnh có thể khác nhau.`
+      ? `- Thời lượng TỰ ĐỘNG (15–60s): chọn độ phức tạp phù hợp chủ đề — ưu tiên ngắn gọn, đủ ý.`
+      : `- Mục tiêu độ dài video ~${plan.targetDurationSec}s (linh hoạt — backend không ép khớp từng giây theo durationSeconds).`
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
-  return `Viết kịch bản TikTok dọc 9:16 — người xem chỉ cần duyệt và dựng video. Giọng người có kinh nghiệm đang nói bên bờ ao/sông/bể — ngắn gọn, có nhịp, KHÔNG văn thuyết minh AI.
+  return `Viết kịch bản TikTok dọc 9:16 — người xem chỉ cần duyệt và dựng video. ${voiceLine}
 
 Chủ đề / một vấn đề cụ thể cho toàn video: ${input.topic.trim()}
 ${category}
@@ -48,39 +63,35 @@ ${extra}
 
 Yêu cầu nội dung:
 - title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.
-- Một video = một vấn đề; xây diễn biến theo chủ đề (không ép công thức cố định cho mọi video). Ví dụ có thể: dấu hiệu/tình huống → gợi ý nguyên nhân thận trọng → kiểm tra/quan sát thực tế → hướng xử lý/giải thích → kết khuyến nghị — bỏ bước không phù hợp.
-- Hook (metadata) 2–3 giây đầu: ≤ ${hookChars} ký tự — tò mò, vào thẳng tình huống; không spoil hết câu trả lời; không “Chào…”, “Trong video này…”.
-- narration cảnh 1 bám hook, 2–4 giây nghe; có thể câu hỏi ngắn hoặc hình ảnh hiện trường.
-- Mỗi cảnh MỘT mục đích và thông tin MỚI; không lặp ý narration; mỗi câu phải có giá trị (quan sát, hành động, so sánh, lưu ý) — tránh câu dẫn rỗng.
-- Đa dạng cách mở câu giữa các cảnh (hỏi / kể việc vừa làm / so sánh / đưa lưu ý) — không lặp cùng mẫu “Có thể…”, “Nên…”, “Hãy…” mọi cảnh.
+- Một video = một vấn đề; xây diễn biến theo chủ đề (không ép công thức cố định). Ví dụ: dấu hiệu/tình huống → gợi ý thận trọng → kiểm tra → hướng xử lý — bỏ bước không phù hợp.
+${draftHookNarrationGuidance(hookChars)}
+- Đa dạng cách mở câu giữa các cảnh — không lặp cùng mẫu “Có thể…”, “Nên…”, “Hãy…” mọi cảnh.
 - “Anh em” tối đa 1–2 lần cả video khi tự nhiên; không gọi “các bạn” kiểu YouTube.
 - Cảnh cuối: ý mới (theo dõi, an toàn, thử tuần sau) — không tóm lại toàn clip, không chúc mừng chung chung.
 - narration không chứa nhãn kỹ thuật ảnh (Subject, sceneVisual, imagePromptEn…).
-- Kiến thức kỹ thuật (ưu tiên đúng hơn hay): mỗi cảnh tách rõ quan sát / khả năng / cơ chế / điều kiện áp dụng / cách kiểm tra / hướng xử lý. Không suy nhân quả chỉ vì hai việc xảy ra cùng lúc (vd. rotor quay khi thu ≠ tự động “gây xoắn”).
-- Dây & máy: mono / fluoro / PE; line twist, memory, wind knot, rối do dây chùng; máy đứng vs máy ngang; swivel (khóa xoay) ≠ snap (khóa móc); không dùng “khóa linh hoạt”; mẹo xả xoắn phải nói giới hạn (thả dây cỏ không đảm bảo hết twist).
-- Câu/nuôi/chăm: dấu hiệu ≠ chẩn đoán bệnh; không bịa thông số/kết quả thử; bảo dưỡng đúng bộ phận, an toàn.
-- Không bịa kỷ lục, sự kiện; không chẩn đoán bệnh chắc chắn.
+${DRAFT_EPISTEMIC_GUIDANCE}
+${pillarTechnical}
 - screenText: chữ ngắn trên ảnh — bám ý cảnh đó (khác narration dài).
 - Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”); không kết kiểu “cảm ơn đã xem/hẹn gặp lại”.
 - CTA: hành động gợi ý gắn chủ đề; có thể là câu hỏi mở khi tự nhiên; không ép follow/like; không mẫu “anh em thấy thế nào”.
 - Bối cảnh hồ/ao/sông/biển nhất quán; thuật ngữ đúng (ví dụ không gọi biển là ao).
 - sceneVisual/imagePromptEn: mô tả hình cụ thể, khớp narration; tránh hoạt hình trẻ con.
+${draftStructuralVisualGuidance()}
 
 Thời lượng & TTS:
 ${durationBlock}
+${sceneCountBlock}
+${durationBackend}
 - Nhịp đọc vi-VN tự nhiên ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây — đừng nhồi chữ; đừng thêm filler.
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}
-- Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual HOẶC visualDescription:
-  Subject / Action / Location / Time/lighting / Camera / Equipment / Avoid (tiếng Việt, khớp narration cảnh đó).
-  sceneVisual.location bắt buộc; nếu trùng bối cảnh chung thì copy sharedVisualContext.setting.
-- Mỗi cảnh BẮT BUỘC có imagePromptEn: prompt tiếng Anh ngắn (80–1200 ký tự) chỉ để Flux Schnell tạo ảnh.
-  Thứ tự ưu tiên: subject → action → location → time/lighting → camera → equipment.
-  Photorealistic, documentary photography, realistic Vietnamese fishing environment, vertical 9:16.
-  Mỗi cảnh = MỘT khung ảnh độc lập (single photograph) — KHÔNG collage, contact sheet, multi-panel, storyboard ghép.
-  Mỗi cảnh: Action/Subject khác rõ so với cảnh trước — minh họa đúng narration cảnh đó; không lặp cùng hành động chỉ đổi góc máy.
-  KHÔNG đưa narration, screenText, caption, hashtag hoặc chữ overlay vào imagePromptEn.
-  KHÔNG yêu cầu model vẽ chữ, logo, số hoặc watermark.
-- sharedVisualContext: bối cảnh chung (không hardcode một địa danh cố định).
+- Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual (ưu tiên — đủ 7 trường như JSON mẫu).
+- Mỗi cảnh BẮT BUỘC có imagePromptEn: prompt tiếng Anh (80–1200 ký tự) cho Flux Schnell.
+  Thứ tự: subject → action → location → time/lighting → camera → equipment.
+  Photorealistic, documentary photography, ${imageEnvPhrase}, vertical 9:16.
+  Mỗi cảnh = MỘT ảnh độc lập — KHÔNG collage, contact sheet, multi-panel.
+  Mỗi cảnh: hành động, góc máy và bố cục khác rõ so với cảnh trước — minh họa đúng narration; sharedVisualContext giữ nhất quán nhân vật/thiết bị/bối cảnh khi video cùng một chủ đề.
+  KHÔNG đưa narration, screenText, caption, hashtag hoặc chữ overlay vào imagePromptEn; không yêu cầu vẽ chữ, logo, watermark.
+- sharedVisualContext: bắt buộc — bối cảnh chung cho toàn video (không hardcode một địa danh cố định).
 
 TikTok đăng tay (cùng JSON này):
 - caption: 1–2 câu, ≤220 ký tự, bám nội dung video; không sao chép nguyên title/hook; không “Video này sẽ giúp bạn…”; không emoji spam; không hứa 100%.

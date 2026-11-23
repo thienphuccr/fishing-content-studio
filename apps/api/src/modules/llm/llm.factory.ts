@@ -21,4 +21,8 @@ export class ConfigLlmAdapter implements LlmAdapter {
   suggestIdeas(input: import('./llm.types').SuggestIdeasInput) {
     return this.adapter().suggestIdeas(input)
   }
+
+  fetchDraftPayload(input: LlmDraftInput) {
+    return this.adapter().fetchDraftPayload(input)
+  }
 }

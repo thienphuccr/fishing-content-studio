@@ -100,9 +100,19 @@ export type IdeaSuggestionDto = {
   suggestedCategory: string
 }
 
+export type LlmDraftFetchSuccess = { ok: true; rawText: string; parsed: unknown }
+export type LlmDraftFetchParseFailed = {
+  ok: false
+  kind: 'parse_failed'
+  rawText: string
+  error: Error
+}
+export type LlmDraftFetchResult = LlmDraftFetchSuccess | LlmDraftFetchParseFailed
+
 export interface LlmAdapter {
   generateDraft(input: LlmDraftInput): Promise<unknown>
   suggestIdeas(input: SuggestIdeasInput): Promise<unknown>
+  fetchDraftPayload(input: LlmDraftInput): Promise<LlmDraftFetchResult>
 }
 
 export function llmProvider() {

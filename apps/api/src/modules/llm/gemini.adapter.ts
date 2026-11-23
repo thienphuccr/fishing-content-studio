@@ -1,7 +1,19 @@
-import { geminiModel, llmTimeoutMs, type LlmAdapter, type LlmDraftInput, type SuggestIdeasInput } from './llm.types'
+import { resolveDraftPlan } from '@fcs/shared'
+import { resolveDraftSceneConstraints } from './llm-draft-plan'
+import { buildGeminiDraftResponseSchema } from './llm-gemini-draft-schema'
+import { GeminiJsonParseError, parseGeminiDraftJsonText, stripGeminiJsonFence } from './llm-gemini-json'
+import {
+  geminiModel,
+  llmTimeoutMs,
+  type LlmAdapter,
+  type LlmDraftFetchResult,
+  type LlmDraftInput,
+  type SuggestIdeasInput,
+} from './llm.types'
 import { buildScriptDraftPrompt, buildSuggestIdeasPrompt } from './llm.prompt'
 import { LLM_QUALITY_SYSTEM_PROMPT } from './llm-system-prompt'
 import { parseIdeaSuggestions } from './llm-schema'
+import type { DraftSceneConstraints } from './llm-draft-plan'
 
 export class GeminiLlmAdapter implements LlmAdapter {
   async suggestIdeas(input: SuggestIdeasInput): Promise<unknown> {
@@ -20,6 +32,12 @@ export class GeminiLlmAdapter implements LlmAdapter {
   }
 
   async generateDraft(input: LlmDraftInput): Promise<unknown> {
+    const result = await this.fetchDraftPayload(input)
+    if (!result.ok) throw result.error
+    return result.parsed
+  }
+
+  async fetchDraftPayload(input: LlmDraftInput): Promise<LlmDraftFetchResult> {
     const key = process.env.GEMINI_API_KEY?.trim()
     if (!key) {
       throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
@@ -27,16 +45,32 @@ export class GeminiLlmAdapter implements LlmAdapter {
     if (process.env.VITEST && process.env.LLM_ALLOW_GEMINI !== '1') {
       throw new Error('Không gọi Gemini trong automated tests.')
     }
+    const plan = resolveDraftPlan({
+      targetDurationSec: input.targetDurationSec,
+      maxScenes: input.maxScenes,
+      visualStyle: input.visualStyle,
+      pillar: input.pillar,
+      category: input.category,
+    })
+    const durationMode = input.durationMode ?? 'manual'
+    const sceneConstraints = resolveDraftSceneConstraints(plan, durationMode)
     const prompt = buildScriptDraftPrompt(input)
-    const text = await this.generateJsonText(prompt)
+    const text = await this.generateJsonText(prompt, { sceneConstraints })
     try {
-      return JSON.parse(stripFence(text)) as unknown
-    } catch {
-      throw new Error('Gemini trả JSON không hợp lệ.')
+      const parsed = parseGeminiDraftJsonText(text)
+      return { ok: true, rawText: text, parsed }
+    } catch (error) {
+      if (error instanceof GeminiJsonParseError) {
+        return { ok: false, kind: 'parse_failed', rawText: text, error }
+      }
+      throw error
     }
   }
 
-  private async generateJsonText(prompt: string, opts?: { suggest?: boolean }) {
+  private async generateJsonText(
+    prompt: string,
+    opts?: { suggest?: boolean; sceneConstraints?: DraftSceneConstraints },
+  ) {
     const key = process.env.GEMINI_API_KEY?.trim()
     if (!key) throw new Error('Thiếu GEMINI_API_KEY. Không gọi Gemini.')
     const model = geminiModel()
@@ -53,6 +87,14 @@ export class GeminiLlmAdapter implements LlmAdapter {
         config: {
           temperature: opts?.suggest ? 0.68 : 0.55,
           responseMimeType: 'application/json',
+          ...(opts?.sceneConstraints
+            ? {
+                responseSchema: buildGeminiDraftResponseSchema(
+                  opts.sceneConstraints.minScenes,
+                  opts.sceneConstraints.maxScenes,
+                ),
+              }
+            : {}),
           systemInstruction: LLM_QUALITY_SYSTEM_PROMPT,
         },
       }),
@@ -67,7 +109,5 @@ export class GeminiLlmAdapter implements LlmAdapter {
 }
 
 function stripFence(text: string) {
-  const trimmed = text.trim()
-  if (!trimmed.startsWith('```')) return trimmed
-  return trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  return stripGeminiJsonFence(text)
 }

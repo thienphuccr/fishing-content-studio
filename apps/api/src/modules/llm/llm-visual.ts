@@ -1,5 +1,6 @@
 import type { ContentPillar } from '@fcs/shared'
 import { isContentPillar } from '@fcs/shared'
+import { DRAFT_SCENE_VISUAL_MIN } from './llm-draft-structural-contract'
 import type { LlmSceneVisualFields, LlmSharedVisualContext } from './llm.types'
 
 export type PartialSceneVisualFields = Partial<Record<keyof LlmSceneVisualFields, string | undefined | null>>
@@ -35,21 +36,21 @@ export function resolveSceneVisualFields(
     avoid,
   }
 
-  const minLens: Array<{ key: keyof LlmSceneVisualFields; min: number; hint?: string }> = [
-    { key: 'subject', min: 4 },
-    { key: 'action', min: 4 },
-    {
-      key: 'location',
-      min: 4,
-      hint: shared?.setting
-        ? 'Ghi location hoặc dùng sharedVisualContext.setting làm bối cảnh.'
-        : undefined,
-    },
-    { key: 'timeLighting', min: 4, hint: shared?.timeLighting ? 'Có thể lấy từ sharedVisualContext.timeLighting.' : undefined },
-    { key: 'camera', min: 4 },
-    { key: 'equipment', min: 2, hint: shared?.equipment ? 'Có thể lấy từ sharedVisualContext.equipment.' : undefined },
-    { key: 'avoid', min: 4 },
-  ]
+  const locationHint = shared?.setting
+    ? 'Ghi location hoặc dùng sharedVisualContext.setting làm bối cảnh.'
+    : undefined
+  const timeHint = shared?.timeLighting ? 'Có thể lấy từ sharedVisualContext.timeLighting.' : undefined
+  const equipHint = shared?.equipment ? 'Có thể lấy từ sharedVisualContext.equipment.' : undefined
+  const hints: Partial<Record<keyof LlmSceneVisualFields, string>> = {
+    location: locationHint,
+    timeLighting: timeHint,
+    equipment: equipHint,
+  }
+  const minLens = (Object.keys(DRAFT_SCENE_VISUAL_MIN) as (keyof LlmSceneVisualFields)[]).map((key) => ({
+    key,
+    min: DRAFT_SCENE_VISUAL_MIN[key],
+    hint: hints[key],
+  }))
 
   for (const { key, min, hint } of minLens) {
     if (fields[key].length < min) {

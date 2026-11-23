@@ -1,16 +1,16 @@
 import { z } from 'zod'
 import {
-  absoluteMaxDraftTimelineSec,
-  clampDuration,
-  DEFAULT_TARGET_DURATION_SEC,
   estimateDraftTimelineSeconds,
-  sceneCountBounds,
-  type DraftDurationMode,
   type DraftPlan,
-  resolveDraftPlan,
   VIETNAMESE_NARRATION_CHARS_PER_SEC,
 } from '@fcs/shared'
-import { formatDraftSchemaZodError, SCRIPT_HOOK_METADATA_MAX_CHARS } from './llm-draft-validation'
+import {
+  formatDraftSchemaZodError,
+  SCRIPT_HOOK_METADATA_MAX_CHARS,
+  unwrapDraftPipelineError,
+} from './llm-draft-validation'
+import { DraftPipelineError, runDraftPipelineOnDraft } from './llm-draft-pipeline'
+import { resolveParseContext, type ParseScriptDraftOptions } from './llm-draft-plan'
 import { isContentPillar } from '@fcs/shared'
 import {
   MAX_DRAFT_SCENES,
@@ -19,17 +19,7 @@ import {
   TARGET_DRAFT_DURATION_MIN,
   type LlmDraft,
 } from './llm.types'
-import { applyContentDrivenSceneDurations } from './llm-content-duration'
-import { validateDraftSceneDistinctness } from './llm-draft-scene-quality'
-import { validateDraftTechnicalPlausibility } from './llm-technical-plausibility'
-import { validateDraftNarrationDuration } from './llm-narration-duration'
-import { validateDraftNarrationQuality } from './llm-narration-quality'
-import { validateDraftNarrationVoice } from './llm-narration-voice'
-import {
-  validateCaptionNotNarrationDump,
-  validateDraftNarrationContent,
-} from './llm-content-guards'
-import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
+export type { ParseScriptDraftOptions } from './llm-draft-plan'
 import {
   formatSceneVisualDescription,
   hasStructuredVisual,
@@ -119,7 +109,12 @@ function materializeDraftScenes(draft: LlmDraftGeminiIn): LlmDraft {
         draft.sharedVisualContext,
       )
       if (!resolved.ok) {
-        throw new Error(`Cảnh ${index + 1} sceneVisual.${resolved.field}: ${resolved.message}`)
+        throw new DraftPipelineError(
+          `Cảnh ${index + 1} sceneVisual.${resolved.field}: ${resolved.message}`,
+          'structural_parse',
+          'scene_visual_invalid',
+          'INVALID',
+        )
       }
       return {
         narration: scene.narration,
@@ -129,7 +124,12 @@ function materializeDraftScenes(draft: LlmDraftGeminiIn): LlmDraft {
         imagePromptEn,
       }
     }
-    throw new Error(`Cảnh ${index + 1}: thiếu visualDescription hoặc sceneVisual.`)
+    throw new DraftPipelineError(
+      `Cảnh ${index + 1}: thiếu visualDescription hoặc sceneVisual.`,
+      'structural_parse',
+      'scene_visual_missing',
+      'INVALID',
+    )
   })
   return {
     title: draft.title,
@@ -145,7 +145,8 @@ function materializeDraftScenes(draft: LlmDraftGeminiIn): LlmDraft {
 const llmDraftGeminiSchema = z
   .object({
     title: z.string().trim().min(1).max(80),
-    hook: z.string().trim().min(1).max(SCRIPT_HOOK_METADATA_MAX_CHARS),
+    /** Cho phép hook rỗng ở raw — safe normalize / post-normalize sinh từ cảnh 1. */
+    hook: z.string().trim().max(SCRIPT_HOOK_METADATA_MAX_CHARS),
     cta: z.string().trim().min(1).max(160),
     caption: z.string().trim().min(1).max(2000),
     hashtags: z.array(z.string().trim().min(1).max(40)).min(MIN_TIKTOK_HASHTAGS).max(MAX_TIKTOK_HASHTAGS),
@@ -218,66 +219,42 @@ export const ideaSuggestionsSchema = z.object({
   suggestions: z.array(ideaSuggestionSchema).min(1).max(12),
 })
 
-export type ParseScriptDraftOptions = {
-  plan: DraftPlan
-  durationMode?: DraftDurationMode
-}
-
-function resolveParseContext(planOrOptions?: DraftPlan | ParseScriptDraftOptions) {
-  if (planOrOptions && 'plan' in planOrOptions) {
-    return {
-      plan: planOrOptions.plan,
-      durationMode: planOrOptions.durationMode ?? ('manual' satisfies DraftDurationMode),
+export function runDraftPipelineFromOptions(
+  raw: unknown,
+  planOrOptions?: DraftPlan | ParseScriptDraftOptions,
+) {
+  const { plan, durationMode } = resolveParseContext(planOrOptions)
+  try {
+    const data = llmDraftSchema.parse(raw)
+    return runDraftPipelineOnDraft(data, plan, durationMode)
+  } catch (error) {
+    const pipelineErr = unwrapDraftPipelineError(error)
+    if (pipelineErr) throw pipelineErr
+    if (error instanceof z.ZodError) {
+      throw new DraftPipelineError(
+        formatDraftSchemaZodError(error),
+        'structural_parse',
+        'schema_invalid',
+        'INVALID',
+      )
     }
-  }
-  const plan = planOrOptions ?? resolveDraftPlan({ targetDurationSec: DEFAULT_TARGET_DURATION_SEC })
-  return { plan, durationMode: 'manual' as DraftDurationMode }
-}
-
-function validateDraftAgainstPlan(draft: LlmDraft, plan: DraftPlan, durationMode: DraftDurationMode) {
-  const timeline = estimateDraftTimelineSeconds(draft.scenes)
-  if (timeline > absoluteMaxDraftTimelineSec()) {
-    throw new Error(
-      `Tổng thời lượng ước tính ~${timeline.toFixed(1)}s vượt giới hạn render ${absoluteMaxDraftTimelineSec()}s.`,
-    )
-  }
-
-  if (durationMode === 'auto') {
-    if (draft.scenes.length < MIN_DRAFT_SCENES || draft.scenes.length > MAX_DRAFT_SCENES) {
-      throw new Error(`Số cảnh (${draft.scenes.length}) phải trong ${MIN_DRAFT_SCENES}–${MAX_DRAFT_SCENES}.`)
-    }
-    return
-  }
-
-  const boundsTarget = clampDuration(plan.targetDurationSec)
-  const { min, max } = sceneCountBounds(boundsTarget)
-  const maxAllowed = Math.min(plan.maxScenes, max)
-  if (draft.scenes.length < min || draft.scenes.length > maxAllowed) {
-    throw new Error(
-      `Số cảnh (${draft.scenes.length}) phải trong ${min}–${maxAllowed} (gợi ý cho ~${boundsTarget}s).`,
-    )
+    const message = error instanceof Error ? error.message : String(error)
+    throw new DraftPipelineError(message, 'structural_parse', 'schema_invalid', 'INVALID')
   }
 }
 
 export function parseScriptDraft(raw: unknown, planOrOptions?: DraftPlan | ParseScriptDraftOptions): LlmDraft {
-  const parsed = llmDraftSchema.safeParse(raw)
-  if (!parsed.success) {
-    throw new Error(formatDraftSchemaZodError(parsed.error))
+  try {
+    return runDraftPipelineFromOptions(raw, planOrOptions).draft
+  } catch (error) {
+    if (error instanceof DraftPipelineError) {
+      throw new Error(error.message)
+    }
+    throw error
   }
-  const { plan, durationMode } = resolveParseContext(planOrOptions)
-  applyContentDrivenSceneDurations(parsed.data)
-  validateDraftAgainstPlan(parsed.data, plan, durationMode)
-  validateDraftNarrationQuality(parsed.data)
-  validateDraftNarrationVoice(parsed.data)
-  validateDraftNarrationContent(parsed.data)
-  validateDraftNarrationDuration(parsed.data, plan)
-  validateDraftSceneDistinctness(parsed.data)
-  validateDraftTechnicalPlausibility(parsed.data)
-  validateDraftSeriesGuard(parsed.data)
-  validateDraftTikTokMetadata(parsed.data)
-  validateCaptionNotNarrationDump(parsed.data.caption, parsed.data.scenes)
-  return parsed.data
 }
+
+export { runDraftPipelineOnDraft } from './llm-draft-pipeline'
 
 export function parseIdeaSuggestions(raw: unknown) {
   const data = Array.isArray(raw) ? { suggestions: raw } : raw

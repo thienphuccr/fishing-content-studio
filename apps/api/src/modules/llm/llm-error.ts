@@ -7,6 +7,8 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { ApiError } from '@google/genai'
+import { DraftPipelineError } from './llm-draft-pipeline'
+import { GeminiJsonParseError } from './llm-gemini-json'
 import { geminiModel, llmProvider } from './llm.types'
 
 const CONFIG_MISSING_KEY_PATTERN = /thiếu gemini_api_key/i
@@ -15,13 +17,30 @@ const VITEST_GEMINI_BLOCK_PATTERN = /automated tests/i
 
 export type LlmOperation = 'suggest' | 'draft'
 
+export type LlmFailurePhase = 'gemini_request' | 'gemini_json_parse' | 'draft_validation' | 'unknown'
+
 export type LlmFailureLog = {
   event: 'llm.suggest.failed' | 'llm.generate_draft.failed'
   provider: string
   model: string
   durationMs: number
+  failurePhase: LlmFailurePhase
+  errorCode?: string
+  pipelineStage?: string
   providerStatus?: number
   message: string
+}
+
+export function readLlmFailurePhase(error: unknown): LlmFailurePhase {
+  if (error instanceof GeminiJsonParseError) return 'gemini_json_parse'
+  if (error instanceof DraftPipelineError) return 'draft_validation'
+  if (error instanceof ApiError) return 'gemini_request'
+  const message = error instanceof Error ? error.message : String(error)
+  if (/Gemini trả JSON không hợp lệ/i.test(message)) return 'gemini_json_parse'
+  if (LLM_TIMEOUT_PATTERN.test(message) || CONFIG_MISSING_KEY_PATTERN.test(message)) {
+    return 'gemini_request'
+  }
+  return 'unknown'
 }
 
 function fallbackMessage(operation: LlmOperation) {
@@ -64,11 +83,18 @@ export function buildLlmFailureLog(
   const model = provider === 'gemini' ? geminiModel() : 'fake'
   const providerStatus = readLlmProviderStatus(error)
   const rawMessage = error instanceof Error ? error.message : String(error)
+  const failurePhase = readLlmFailurePhase(error)
+  const pipelineMeta =
+    error instanceof DraftPipelineError
+      ? { errorCode: error.errorCode, pipelineStage: error.stage }
+      : {}
   return {
     event: operation === 'suggest' ? 'llm.suggest.failed' : 'llm.generate_draft.failed',
     provider,
     model,
     durationMs,
+    failurePhase,
+    ...pipelineMeta,
     ...(providerStatus !== undefined ? { providerStatus } : {}),
     message: scrubForLog(rawMessage).slice(0, 500),
   }

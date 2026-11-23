@@ -1,12 +1,15 @@
 import { HttpStatus, type HttpException } from '@nestjs/common'
 import { ApiError } from '@google/genai'
 import { describe, expect, it } from 'vitest'
+import { GeminiJsonParseError } from '../src/modules/llm/llm-gemini-json'
 import {
   buildLlmFailureLog,
   mapLlmErrorToHttpException,
+  readLlmFailurePhase,
   readLlmProviderStatus,
   scrubForLog,
 } from '../src/modules/llm/llm-error'
+import { DraftPipelineError } from '../src/modules/llm/llm-draft-pipeline'
 
 function readExceptionMessage(exception: HttpException) {
   const payload = exception.getResponse()
@@ -75,8 +78,20 @@ describe('llm-error', () => {
       event: 'llm.generate_draft.failed',
       providerStatus: 503,
       durationMs: 1200,
+      failurePhase: 'gemini_request',
     })
     expect(log.message).toContain('high demand')
+  })
+
+  it('maps DraftPipelineError to draft_validation failurePhase', () => {
+    const err = new DraftPipelineError('Cảnh 1 sceneVisual.avoid: thiếu', 'structural_parse', 'scene_visual_invalid', 'INVALID')
+    expect(readLlmFailurePhase(err)).toBe('draft_validation')
+  })
+
+  it('classifies JSON parse vs API errors in failurePhase', () => {
+    expect(readLlmFailurePhase(new GeminiJsonParseError('Unexpected token'))).toBe('gemini_json_parse')
+    const log = buildLlmFailureLog(new GeminiJsonParseError('Expected property name'), 50)
+    expect(log.failurePhase).toBe('gemini_json_parse')
   })
 
   it('reads provider status from ApiError', () => {
