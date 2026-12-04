@@ -13,6 +13,8 @@ import { syncIdeaAfterScriptCreated } from '../ideas/idea-status-sync'
 import { generatedImageEmbed } from '../image-generation/generated-image.service'
 import { presentScriptTiktokCover } from './script-tiktok-cover'
 import { withImagePreviewUrl } from '../image-generation/generated-image.service'
+import { readEnvironmentPlan } from '@fcs/shared'
+import { safeAutoApplyEnvironmentPlan } from './environment-plan-apply'
 
 export const AI_DRAFT_NOTE = 'Bản nháp AI. Hãy kiểm tra lời thoại trước khi dựng video.'
 
@@ -117,10 +119,31 @@ export async function createScriptFromAiDraftInTx(
     include: scriptDetailInclude,
   })
   if (ideaId) await syncIdeaAfterScriptCreated(tx, userId, ideaId)
+  await safeAutoApplyEnvironmentPlan(
+    tx,
+    {
+      id: created.id,
+      title: created.title,
+      hook: created.hook,
+      introduction: created.introduction,
+      scenes: created.scenes.map((scene) => ({
+        id: scene.id,
+        sceneOrder: scene.sceneOrder,
+        narration: scene.narration,
+        visualDescription: scene.visualDescription,
+        imagePromptEn: scene.imagePromptEn,
+      })),
+    },
+    [],
+  )
+  const refreshed = await tx.script.findFirst({
+    where: { id: created.id },
+    include: scriptDetailInclude,
+  })
   if (process.env.FAKE_LLM_FAIL === 'persist') {
     throw new Error('forced persist failure')
   }
-  return mapScriptRowFromPrisma(created)
+  return mapScriptRowFromPrisma(refreshed ?? created)
 }
 
 export async function replaceScriptFromAiDraftInTx(
@@ -130,6 +153,8 @@ export async function replaceScriptFromAiDraftInTx(
   plan: DraftPlan,
   durationMode: 'auto' | 'manual',
 ) {
+  const prior = await tx.script.findFirst({ where: { id: scriptId }, select: { introduction: true } })
+  const keepManualPlan = readEnvironmentPlan(prior?.introduction ?? '')?.environmentMode === 'MANUAL'
   const { estimatedDuration, sceneCount, hashtags, introduction } = draftPersistFields(draft, plan, durationMode)
   await tx.scriptScene.deleteMany({ where: { scriptId } })
   const updated = await tx.script.update({
@@ -162,5 +187,28 @@ export async function replaceScriptFromAiDraftInTx(
     },
     include: scriptDetailInclude,
   })
-  return mapScriptRowFromPrisma(updated)
+  if (!keepManualPlan) {
+    await safeAutoApplyEnvironmentPlan(
+      tx,
+      {
+        id: updated.id,
+        title: updated.title,
+        hook: updated.hook,
+        introduction: updated.introduction,
+        scenes: updated.scenes.map((scene) => ({
+          id: scene.id,
+          sceneOrder: scene.sceneOrder,
+          narration: scene.narration,
+          visualDescription: scene.visualDescription,
+          imagePromptEn: scene.imagePromptEn,
+        })),
+      },
+      [],
+    )
+  }
+  const refreshed = await tx.script.findFirst({
+    where: { id: scriptId },
+    include: scriptDetailInclude,
+  })
+  return mapScriptRowFromPrisma(refreshed ?? updated)
 }

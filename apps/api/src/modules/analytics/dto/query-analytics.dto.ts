@@ -1,4 +1,5 @@
-import { IsDateString, IsIn, IsOptional, IsUUID } from 'class-validator'
+import { PostPlatform } from '@prisma/client'
+import { IsDateString, IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator'
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto'
 
 export const ANALYTICS_SORT_FIELDS = [
@@ -31,4 +32,8 @@ export class QueryAnalyticsDto extends PaginationQueryDto {
   @IsOptional()
   @IsDateString()
   to?: string
+
+  @IsOptional()
+  @IsEnum(PostPlatform)
+  platform?: PostPlatform
 }

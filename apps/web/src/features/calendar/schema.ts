@@ -9,6 +9,9 @@ export const postFormSchema = z.object({
   publishedAt: z.string().optional(),
   status: z.enum(POST_STATUSES),
   externalPostId: z.string().max(200).optional(),
+  caption: z.string().max(5000).optional(),
+  hashtags: z.string().max(2000).optional(),
+  postUrl: z.string().max(2048).optional(),
   notes: z.string().max(5000).optional(),
 })
 

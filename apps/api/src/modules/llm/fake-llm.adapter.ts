@@ -1,4 +1,9 @@
-import { fitNarrationToCharBudget, HOOK_MAX_CHARS } from '@fcs/shared'
+import {
+  buildSafeTikTokCaptionFallback,
+  fitNarrationToCharBudget,
+  HOOK_MAX_CHARS,
+  type TikTokCaptionScriptContext,
+} from '@fcs/shared'
 import { ApiError } from '@google/genai'
 import { GeminiJsonParseError } from './llm-gemini-json'
 import type {
@@ -8,7 +13,9 @@ import type {
   LlmDraftFetchResult,
   LlmDraftInput,
   SuggestIdeasInput,
+  TikTokCaptionLlmResult,
 } from './llm.types'
+import { buildFakeQuickIdeaClassify } from './llm-quick-idea-classify'
 import { buildScenesForTopic, buildSuggestions, resolvePillar } from './fake-llm.templates'
 import { formatVisualBibleBlock } from './llm-visual'
 
@@ -41,6 +48,11 @@ function throwFakeUpstreamLlmFailIfSet() {
 }
 
 export class FakeLlmAdapter implements LlmAdapter {
+  async classifyQuickIdeaTitle(title: string) {
+    throwFakeUpstreamLlmFailIfSet()
+    return buildFakeQuickIdeaClassify(title)
+  }
+
   async suggestIdeas(input: SuggestIdeasInput): Promise<unknown> {
     throwFakeUpstreamLlmFailIfSet()
     const fail = process.env.FAKE_LLM_FAIL
@@ -94,6 +106,25 @@ export class FakeLlmAdapter implements LlmAdapter {
     return buildFakeDraft(input)
   }
 
+  async generateTikTokCaption(
+    _prompt: string,
+    script: TikTokCaptionScriptContext,
+  ): Promise<TikTokCaptionLlmResult> {
+    throwFakeUpstreamLlmFailIfSet()
+    if (process.env.FAKE_LLM_FAIL === 'caption_invalid_json') {
+      throw new Error('fake invalid caption json')
+    }
+    const failCaption = process.env.FAKE_LLM_FAIL === 'caption_weak'
+    if (failCaption) {
+      return {
+        caption:
+          '🎣 So sánh PE 4 và 8 — bạn hay chọn loại nào? PE 8 sợi mượt và dễ ném xa hơn khi ra hồ câu. Anh em setup sao?',
+        hashtags: ['#cauca', '#docau', '#fishingvietnam', '#fishinglab'],
+      }
+    }
+    return buildSafeTikTokCaptionFallback(script)
+  }
+
   async fetchDraftPayload(input: LlmDraftInput): Promise<LlmDraftFetchResult> {
     try {
       const parsed = await this.generateDraft(input)
@@ -132,7 +163,7 @@ export function buildFakeDraft(topicOrInput: string | LlmDraftInput): LlmDraft {
 function buildFakeCaption(topic: string, pillar: ReturnType<typeof resolvePillar>): string {
   const label = pillar.replace(/_/g, ' ').toLowerCase()
   const slice = topic.trim().slice(0, 72)
-  return `Góc ${label}: ${slice} — kinh nghiệm thực tế, xem và so với chỗ bạn câu.`
+  return `🎣 ${slice} — bạn đang chọn hướng nào?\n\nGóc ${label} thực tế, không lý thuyết suông. Anh em hay áp dụng thế nào ở hồ bạn?`
 }
 
 function trimTitle(title: string) {

@@ -22,6 +22,12 @@ export class UpdateScriptDto {
   @MaxLength(5000)
   introduction?: string
 
+  /** Phần Mở đầu do user chỉnh — server ghép lại metadata nhúng (ENVIRONMENT_PLAN, PRODUCTION_LOCK, …). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  introductionBody?: string
+
   @IsOptional()
   @IsString()
   @MaxLength(10000)

@@ -5,6 +5,7 @@ import {
   buildCloudflarePromptFromVisual,
   buildCloudflarePromptLegacy55D,
   buildSceneImagePrompt,
+  buildSceneImagePromptForGemini,
   parseStructuredVisualFields,
   previewCloudflarePromptsForScript,
   resolveScriptSharedContext,
@@ -167,6 +168,43 @@ Avoid: logo`
     )
     expect(prompt).toContain(en)
     expect(prompt).not.toContain('Không đưa vào prompt')
+  })
+
+  it('buildSceneImagePromptForGemini appends character lock from VISUAL_BIBLE', () => {
+    const intro = `VISUAL_BIBLE (giữ nhất quán giữa các cảnh):
+Chủ thể: Cần thủ nữ Việt Nam 22–28 tuổi, Sport Fishing
+Nhất quán: Cùng khuôn mặt và trang phục`
+    const scene = {
+      visualDescription: 'Subject: Cần thủ nữ · Location: bờ hồ',
+      imagePromptEn:
+        'Photorealistic documentary photography. Vietnamese woman angler mid-20s in sport fishing outfit at freshwater lake bank, late morning light, vertical 9:16, sharp detail, no text, no watermark, no collage.',
+      narration: 'x',
+      screenText: '',
+      sceneOrder: 1,
+    }
+    const prompt = buildSceneImagePromptForGemini(scene, {
+      introduction: intro,
+      allScenes: [scene],
+    })
+    expect(prompt).toMatch(/woman|female/i)
+    expect(prompt).toMatch(/Character consistency lock/i)
+    expect(prompt).toMatch(/do not depict a man/i)
+  })
+
+  it('buildSceneImagePromptForGemini skips lock suffix on no-human scene', () => {
+    const intro = `VISUAL_BIBLE (giữ nhất quán):
+Chủ thể: Cần thủ nữ 22–28 Sport Fishing
+Nhất quán: cùng khuôn mặt`
+    const scene = {
+      visualDescription: 'Subject: Địa hình đáy · Location: Dưới nước · Equipment: Không có người',
+      imagePromptEn:
+        'Photorealistic documentary underwater photography. Freshwater lake bottom contour and ledges, gentle surface light rays, vertical 9:16, clear water, no anglers, no people, no text, no watermark, no collage.',
+      narration: 'x',
+      screenText: '',
+      sceneOrder: 2,
+    }
+    const prompt = buildSceneImagePromptForGemini(scene, { introduction: intro, allScenes: [scene] })
+    expect(prompt).not.toMatch(/Character consistency lock/)
   })
 
   it('keeps fake provider using combined scene fields', () => {

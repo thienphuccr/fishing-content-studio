@@ -8,7 +8,7 @@ import {
 import { Prisma, ScriptStatus, VideoJobRenderKind, VideoJobStatus } from '@prisma/client'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { resolveVideoTitleSnapshot } from '@fcs/shared'
+import { detectProductionLockDrift, readProductionLock, resolveVideoTitleSnapshot } from '@fcs/shared'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
 import type { UploadedClip } from '../footage/clip-upload'
@@ -18,13 +18,15 @@ import {
   MAX_NARRATION_CHARS,
   TTS_ADAPTER,
   hasNarration,
-  ttsMaxRetries,
+  edgeTtsMaxRetries,
   ttsTimeoutMs,
   type TtsAdapter,
 } from '../tts/tts.types'
 import { paceEdgeAfterSceneTts } from '../tts/tts-pacing'
-import { withTtsRetry } from '../tts/tts-retry'
+import { formatEdgeTtsQuotaError, withTtsRetry } from '../tts/tts-retry'
+import { loadValidSceneTtsCache, persistSceneTtsCache } from '../tts/tts-scene-cache'
 import { ASS_MARGIN_V_WITH_SCENE_OVERLAY, buildAssDocument, buildCues } from './ass-subtitles'
+import { resolveScriptBackgroundMusicPath, scriptBackgroundMusicEnabled } from '../../media/script-background-music'
 import { FfmpegRunner, MAX_NARRATION_DURATION_SEC } from './ffmpeg.runner'
 import { videoTransitionPresetFromDb, videoTransitionPresetToDb } from './video-transition-preset.db'
 import { VIDEO_JOB_SORT_FIELDS, QueryVideoJobDto } from './dto/query-video-job.dto'
@@ -41,10 +43,17 @@ import {
   jobSubtitlesFile,
   jobVoiceFile,
 } from './storage-paths'
+
+const jobMixedAudioFile = (userId: string, jobId: string) =>
+  path.join(jobDir(userId, jobId), 'mixed-audio.wav')
+const jobSourceAudioFile = (userId: string, jobId: string) =>
+  path.join(jobDir(userId, jobId), 'source-audio.wav')
 import {
   durationDriftToleranceMs,
   MAX_SCRIPT_RENDER_DURATION_SEC,
+  sceneUsesVideoForRender,
   validateScenesForImageRender,
+  validateScenesForScriptRender,
 } from './script-render'
 import {
   buildGlobalCuesFromSceneTts,
@@ -167,13 +176,46 @@ export class VideoJobsService {
         idea: { select: { title: true } },
         scenes: {
           orderBy: { sceneOrder: 'asc' },
-          include: { generatedImage: { select: { id: true, userId: true } } },
+          include: {
+            generatedImage: { select: { id: true, userId: true } },
+            footage: {
+          select: {
+            id: true,
+            storedName: true,
+            durationMs: true,
+            width: true,
+            height: true,
+            hasAudioStream: true,
+          },
+        },
+          },
         },
       },
     })
     if (!script) throw new NotFoundException('Không tìm thấy kịch bản.')
 
-    const check = validateScenesForImageRender(script.scenes)
+    const lock = readProductionLock(script.introduction ?? '')
+    if (lock) {
+      const drift = detectProductionLockDrift(
+        lock,
+        script.scenes.map((s) => ({
+          sceneOrder: s.sceneOrder,
+          narration: s.narration,
+          screenText: s.screenText,
+          visualDescription: s.visualDescription,
+          imagePromptEn: s.imagePromptEn,
+          duration: s.duration,
+        })),
+      )
+      if (drift.length > 0) {
+        const detail = drift.map((d) => `cảnh ${d.sceneOrder}:${d.field}`).join(', ')
+        throw new BadRequestException(
+          `Snapshot Production Lock v${lock.version} không đồng bộ (${detail}). Khóa lại sau khi sửa — không render tự động.`,
+        )
+      }
+    }
+
+    const check = validateScenesForScriptRender(script.scenes)
     if (!check.ok) throw new BadRequestException(check.message)
 
     for (const scene of check.scenes) {
@@ -352,15 +394,20 @@ export class VideoJobsService {
       assertInsideStorage(output)
 
       const spoken = job.narration.trim()
-      const tts = await withTtsRetry(
-        () =>
-          this.tts.synthesize({
-            text: spoken,
-            voiceName: job.voiceName || DEFAULT_TTS_VOICE,
-            outputPath: voicePath,
-          }),
-        { retries: ttsMaxRetries(), timeoutMs: ttsTimeoutMs() },
-      )
+      const voiceName = job.voiceName || DEFAULT_TTS_VOICE
+      let tts = await loadValidSceneTtsCache(voicePath, spoken, voiceName)
+      if (!tts) {
+        tts = await withTtsRetry(
+          () =>
+            this.tts.synthesize({
+              text: spoken,
+              voiceName,
+              outputPath: voicePath,
+            }),
+          { retries: edgeTtsMaxRetries(), timeoutMs: ttsTimeoutMs() },
+        )
+        await persistSceneTtsCache(voicePath, spoken, voiceName, tts)
+      }
       if (tts.durationMs > MAX_NARRATION_DURATION_SEC * 1000) {
         throw new Error(`Audio TTS vượt ${MAX_NARRATION_DURATION_SEC} giây.`)
       }
@@ -452,12 +499,24 @@ export class VideoJobsService {
     const scenes = await this.prisma.scriptScene.findMany({
       where: { scriptId: job.scriptId, script: { userId: job.userId } },
       orderBy: { sceneOrder: 'asc' },
-      include: { generatedImage: true },
+      include: {
+        generatedImage: true,
+        footage: {
+          select: {
+            id: true,
+            storedName: true,
+            durationMs: true,
+            width: true,
+            height: true,
+            hasAudioStream: true,
+          },
+        },
+      },
     })
-    const check = validateScenesForImageRender(scenes)
+    const check = validateScenesForScriptRender(scenes)
     if (!check.ok) throw new Error(check.message)
     for (const scene of scenes) {
-      if (scene.generatedImage && scene.generatedImage.userId !== job.userId) {
+      if (!sceneUsesVideoForRender(scene) && scene.generatedImage && scene.generatedImage.userId !== job.userId) {
         throw new Error(`Ảnh cảnh ${scene.sceneOrder} không thuộc user job.`)
       }
     }
@@ -494,20 +553,26 @@ export class VideoJobsService {
           }
           const voicePath = jobSceneVoiceFile(job.userId, job.id, scene.sceneOrder)
           assertInsideStorage(voicePath)
+          const voiceName = job.voiceName || DEFAULT_TTS_VOICE
           let tts
           try {
-            tts = await withTtsRetry(
-              () =>
-                this.tts.synthesize({
-                  text: narration,
-                  voiceName: job.voiceName || DEFAULT_TTS_VOICE,
-                  outputPath: voicePath,
-                }),
-              { retries: ttsMaxRetries(), timeoutMs: ttsTimeoutMs() },
-            )
+            const cached = await loadValidSceneTtsCache(voicePath, narration, voiceName)
+            if (cached) {
+              tts = cached
+            } else {
+              tts = await withTtsRetry(
+                () =>
+                  this.tts.synthesize({
+                    text: narration,
+                    voiceName,
+                    outputPath: voicePath,
+                  }),
+                { retries: edgeTtsMaxRetries(), timeoutMs: ttsTimeoutMs() },
+              )
+              await persistSceneTtsCache(voicePath, narration, voiceName, tts)
+            }
           } catch (error) {
-            const message = error instanceof Error ? error.message : 'TTS thất bại.'
-            throw new Error(`Cảnh ${scene.sceneOrder} TTS lỗi: ${message}`)
+            throw formatEdgeTtsQuotaError(error, `Cảnh ${scene.sceneOrder} TTS lỗi:`)
           }
           if (!tts.words.length) {
             throw new Error(`Cảnh ${scene.sceneOrder}: TTS không trả WordBoundary.`)
@@ -575,9 +640,13 @@ export class VideoJobsService {
     const timingPath = jobScriptTimingFile(job.userId, job.id)
     const videoSegments: string[] = []
     const audioSegments: string[] = []
+    const sourceAudioSegments: string[] = []
     const videoList = path.join(workDir, 'concat-video.txt')
     const audioList = path.join(workDir, 'concat-audio.txt')
-    const tempPaths: string[] = [videoList, audioList, concatVideo]
+    const sourceAudioList = path.join(workDir, 'concat-source-audio.txt')
+    const mixedAudio = jobMixedAudioFile(job.userId, job.id)
+    const sourceAudioFull = jobSourceAudioFile(job.userId, job.id)
+    const tempPaths: string[] = [videoList, audioList, sourceAudioList, concatVideo, mixedAudio, sourceAudioFull]
 
     try {
       const scenes = await this.loadOwnedScriptScenes(job)
@@ -598,30 +667,55 @@ export class VideoJobsService {
       const contentDurations = timing.scenes
         .sort((a, b) => a.sceneOrder - b.sceneOrder)
         .map((row) => row.durationSec)
+      const anySourceAudio = scenes.some(
+        (s) =>
+          sceneUsesVideoForRender(s) &&
+          s.keepFootageAudio &&
+          s.footage?.id &&
+          s.footage.hasAudioStream !== false,
+      )
+      const musicPath = scriptBackgroundMusicEnabled() ? resolveScriptBackgroundMusicPath() : null
 
       for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex++) {
         const scene = scenes[sceneIndex]!
         const entry = timing.scenes.find((row) => row.sceneOrder === scene.sceneOrder)
         if (!entry) throw new Error(`Thiếu timing cảnh ${scene.sceneOrder}.`)
-        const image = scene.generatedImage!
-        const imagePath = generatedImageFile(job.userId, image.id, image.storedName)
-        assertInsideStorage(imagePath)
-        await fs.access(imagePath)
-
         const segmentPath = path.join(workDir, `scene-${scene.sceneOrder}.mp4`)
         const audioPath = path.join(workDir, `scene-${scene.sceneOrder}-audio.wav`)
         assertInsideStorage(segmentPath)
         assertInsideStorage(audioPath)
 
-        await this.ffmpeg.renderScriptSceneVideoSegment({
-          imagePath,
-          outputPath: segmentPath,
-          contentDurationSec: entry.durationSec,
-          sceneIndex,
-          sceneCount: scenes.length,
-          preset,
-          jobSeed: job.id,
-        })
+        if (sceneUsesVideoForRender(scene)) {
+          const foot = scene.footage!
+          const videoPath = footageFile(job.userId, foot.id, foot.storedName)
+          assertInsideStorage(videoPath)
+          await fs.access(videoPath)
+          const sourceDurationSec = Math.max(0.05, (foot.durationMs ?? 0) / 1000)
+          await this.ffmpeg.renderScriptSceneFootageSegment({
+            videoPath,
+            outputPath: segmentPath,
+            contentDurationSec: entry.durationSec,
+            sourceDurationSec,
+            sceneIndex,
+            sceneCount: scenes.length,
+            preset,
+            jobSeed: job.id,
+          })
+        } else {
+          const image = scene.generatedImage!
+          const imagePath = generatedImageFile(job.userId, image.id, image.storedName)
+          assertInsideStorage(imagePath)
+          await fs.access(imagePath)
+          await this.ffmpeg.renderScriptSceneVideoSegment({
+            imagePath,
+            outputPath: segmentPath,
+            contentDurationSec: entry.durationSec,
+            sceneIndex,
+            sceneCount: scenes.length,
+            preset,
+            jobSeed: job.id,
+          })
+        }
         videoSegments.push(segmentPath)
         tempPaths.push(segmentPath)
 
@@ -639,6 +733,36 @@ export class VideoJobsService {
         })
         audioSegments.push(audioPath)
         tempPaths.push(audioPath)
+
+        if (anySourceAudio) {
+          const sourceAudioPath = path.join(workDir, `scene-${scene.sceneOrder}-source-audio.wav`)
+          assertInsideStorage(sourceAudioPath)
+          const useSourceAudio =
+            sceneUsesVideoForRender(scene) &&
+            scene.keepFootageAudio &&
+            scene.footage?.id &&
+            scene.footage.hasAudioStream !== false
+          if (useSourceAudio) {
+            const foot = scene.footage!
+            const videoPath = footageFile(job.userId, foot.id, foot.storedName)
+            assertInsideStorage(videoPath)
+            const sourceDurationSec = Math.max(0.05, (foot.durationMs ?? 0) / 1000)
+            await this.ffmpeg.renderFootageSceneSourceAudioSegment({
+              videoPath,
+              durationSec: entry.durationSec,
+              sourceDurationSec,
+              volumePercent: scene.footageAudioVolumePercent ?? 20,
+              outputPath: sourceAudioPath,
+            })
+          } else {
+            await this.ffmpeg.renderSceneAudioSegment({
+              durationSec: entry.durationSec,
+              outputPath: sourceAudioPath,
+            })
+          }
+          sourceAudioSegments.push(sourceAudioPath)
+          tempPaths.push(sourceAudioPath)
+        }
       }
 
       await this.ffmpeg.concatScriptSceneVideos({
@@ -650,9 +774,26 @@ export class VideoJobsService {
         outputPath: concatVideo,
       })
       await this.ffmpeg.concatAudioWav(audioSegments, audioList, voiceFull)
+
+      const totalDurationSec = timing.totalDurationMs / 1000
+      let muxVoicePath = voiceFull
+      if (musicPath || anySourceAudio) {
+        if (anySourceAudio) {
+          await this.ffmpeg.concatAudioWav(sourceAudioSegments, sourceAudioList, sourceAudioFull)
+        }
+        await this.ffmpeg.mixScriptRenderAudioWav({
+          voicePath: voiceFull,
+          musicPath,
+          sourceMixPath: anySourceAudio ? sourceAudioFull : null,
+          durationSec: totalDurationSec,
+          outputPath: mixedAudio,
+        })
+        muxVoicePath = mixedAudio
+      }
+
       await this.ffmpeg.muxScriptImagesNarrationMp4({
         videoPath: concatVideo,
-        voicePath: voiceFull,
+        voicePath: muxVoicePath,
         assPath,
         outputPath: output,
         durationMs: timing.totalDurationMs,

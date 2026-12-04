@@ -1,5 +1,5 @@
 import { PostPlatform, PostStatus } from '@prisma/client'
-import { IsDateString, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
+import { IsArray, IsDateString, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 
 export class UpdatePostDto {
   @IsOptional()
@@ -37,4 +37,19 @@ export class UpdatePostDto {
   @IsString()
   @MaxLength(5000)
   notes?: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  caption?: string
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  hashtags?: string[]
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  postUrl?: string
 }

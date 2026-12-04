@@ -40,7 +40,7 @@ export function AppSidebar({
         <img src="/logo.png" alt="Fishing Lab" className="h-9 w-9 rounded-full object-cover ring-1 ring-chrome-border" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink">Fishing Content Studio</p>
-          <p className="text-xs text-muted">TikTok production</p>
+          <p className="text-xs text-muted">Multi-platform production</p>
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 p-3">

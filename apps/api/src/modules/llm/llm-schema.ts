@@ -27,6 +27,7 @@ import {
   type PartialSceneVisualFields,
 } from './llm-visual'
 import { assertImagePromptEn, IMAGE_PROMPT_EN_MIN } from './llm-image-prompt-en'
+import { normalizeGeminiDraftRawBeforeSchema } from './llm-draft-gemini-preparse'
 
 const MIN_TIKTOK_HASHTAGS = 3
 const MAX_TIKTOK_HASHTAGS = 5
@@ -225,7 +226,7 @@ export function runDraftPipelineFromOptions(
 ) {
   const { plan, durationMode } = resolveParseContext(planOrOptions)
   try {
-    const data = llmDraftSchema.parse(raw)
+    const data = llmDraftSchema.parse(normalizeGeminiDraftRawBeforeSchema(raw))
     return runDraftPipelineOnDraft(data, plan, durationMode)
   } catch (error) {
     const pipelineErr = unwrapDraftPipelineError(error)

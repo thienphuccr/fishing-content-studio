@@ -28,6 +28,15 @@ export async function listIdeas(query: IdeaQuery) {
   return data
 }
 
+export type IdeaPillarCountsResponse = {
+  counts: Record<ContentPillar, number>
+}
+
+export async function getIdeaPillarCounts() {
+  const { data } = await apiClient.get<IdeaPillarCountsResponse>('/ideas/pillar-counts')
+  return data
+}
+
 export async function getIdea(id: string) {
   const { data } = await apiClient.get<Idea>(`/ideas/${id}`)
   return data
@@ -35,6 +44,27 @@ export async function getIdea(id: string) {
 
 export async function createIdea(payload: IdeaPayload) {
   const { data } = await apiClient.post<Idea>('/ideas', payload)
+  return data
+}
+
+export type QuickIdeaMeta = {
+  enrichedBy: 'gemini' | null
+  classifyReason?: string
+  classifyDetail?: string
+  userMessage?: string
+}
+
+export type QuickCreateIdeaResult = Idea & {
+  meta?: QuickIdeaMeta
+}
+
+export async function createQuickIdea(payload: { title: string }) {
+  const { data } = await apiClient.post<QuickCreateIdeaResult>('/ideas/quick', payload, { timeout: 60_000 })
+  return data
+}
+
+export async function enrichIdeaMetadata(id: string) {
+  const { data } = await apiClient.post<QuickCreateIdeaResult>(`/ideas/${id}/enrich-metadata`, {}, { timeout: 60_000 })
   return data
 }
 
@@ -77,5 +107,22 @@ export async function suggestIdeas(payload: { count: number; pillars?: string[] 
 
 export async function createIdeaFromSuggestion(suggestion: IdeaSuggestion) {
   const { data } = await apiClient.post<Idea>('/ideas/from-suggestion', suggestion)
+  return data
+}
+
+export type NextLabEpisodesResponse = {
+  max: number
+  episodes: number[]
+}
+
+export async function getNextLabEpisodes(count = 1) {
+  const { data } = await apiClient.get<NextLabEpisodesResponse>('/ideas/next-lab-episode', {
+    params: { count },
+  })
+  return data
+}
+
+export async function createIdeasFromSuggestions(items: IdeaSuggestion[]) {
+  const { data } = await apiClient.post<Idea[]>('/ideas/from-suggestions', { items })
   return data
 }

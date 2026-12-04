@@ -7,7 +7,7 @@ import { ANALYTICS_SORT_FIELDS, QueryAnalyticsDto } from './dto/query-analytics.
 import { QueryAnalyticsSummaryDto } from './dto/query-analytics-summary.dto'
 import { UpdateAnalyticsDto } from './dto/update-analytics.dto'
 
-type AnalyticsFilterQuery = Pick<QueryAnalyticsDto, 'search' | 'from' | 'to' | 'contentPostId'>
+type AnalyticsFilterQuery = Pick<QueryAnalyticsDto, 'search' | 'from' | 'to' | 'contentPostId' | 'platform'>
 
 type ViewsByDayRow = { date: string | Date; views: number | bigint | string | null }
 
@@ -92,14 +92,14 @@ export class AnalyticsService {
       data: {
         contentPostId,
         recordedAt: dto.recordedAt ? new Date(dto.recordedAt) : new Date(),
-        views: dto.views ?? 0,
-        likes: dto.likes ?? 0,
-        comments: dto.comments ?? 0,
-        shares: dto.shares ?? 0,
-        saves: dto.saves ?? 0,
-        clicks: dto.clicks ?? 0,
-        orders: dto.orders ?? 0,
-        revenue: dto.revenue ?? 0,
+        views: dto.views !== undefined ? dto.views : null,
+        likes: dto.likes !== undefined ? dto.likes : null,
+        comments: dto.comments !== undefined ? dto.comments : null,
+        shares: dto.shares !== undefined ? dto.shares : null,
+        saves: dto.saves !== undefined ? dto.saves : null,
+        clicks: dto.clicks !== undefined ? dto.clicks : null,
+        orders: dto.orders !== undefined ? dto.orders : null,
+        revenue: dto.revenue !== undefined ? dto.revenue : null,
         notes: dto.notes ?? '',
       },
     })
@@ -111,14 +111,14 @@ export class AnalyticsService {
       where: { id },
       data: {
         ...(dto.recordedAt !== undefined ? { recordedAt: new Date(dto.recordedAt) } : {}),
-        ...(dto.views != null ? { views: dto.views } : {}),
-        ...(dto.likes != null ? { likes: dto.likes } : {}),
-        ...(dto.comments != null ? { comments: dto.comments } : {}),
-        ...(dto.shares != null ? { shares: dto.shares } : {}),
-        ...(dto.saves != null ? { saves: dto.saves } : {}),
-        ...(dto.clicks != null ? { clicks: dto.clicks } : {}),
-        ...(dto.orders != null ? { orders: dto.orders } : {}),
-        ...(dto.revenue != null ? { revenue: dto.revenue } : {}),
+        ...(dto.views !== undefined ? { views: dto.views } : {}),
+        ...(dto.likes !== undefined ? { likes: dto.likes } : {}),
+        ...(dto.comments !== undefined ? { comments: dto.comments } : {}),
+        ...(dto.shares !== undefined ? { shares: dto.shares } : {}),
+        ...(dto.saves !== undefined ? { saves: dto.saves } : {}),
+        ...(dto.clicks !== undefined ? { clicks: dto.clicks } : {}),
+        ...(dto.orders !== undefined ? { orders: dto.orders } : {}),
+        ...(dto.revenue !== undefined ? { revenue: dto.revenue } : {}),
         ...(dto.notes != null ? { notes: dto.notes } : {}),
       },
     })
@@ -139,7 +139,10 @@ export class AnalyticsService {
           }
         : undefined
     return {
-      contentPost: { userId },
+      contentPost: {
+        userId,
+        ...(query.platform ? { platform: query.platform } : {}),
+      },
       ...(query.contentPostId ? { contentPostId: query.contentPostId } : {}),
       ...(recordedAt ? { recordedAt } : {}),
       ...(query.search ? { notes: { contains: query.search, mode: 'insensitive' } } : {}),
@@ -150,6 +153,9 @@ export class AnalyticsService {
     const parts: Prisma.Sql[] = [Prisma.sql`cp."userId" = ${userId}`]
     if (query.contentPostId) {
       parts.push(Prisma.sql`pa."contentPostId" = ${query.contentPostId}`)
+    }
+    if (query.platform) {
+      parts.push(Prisma.sql`cp.platform = ${query.platform}::"PostPlatform"`)
     }
     if (query.from) {
       parts.push(Prisma.sql`pa."recordedAt" >= ${new Date(query.from)}`)

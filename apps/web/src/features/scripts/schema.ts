@@ -5,7 +5,7 @@ export const scriptFormSchema = z.object({
   title: z.string().min(1, 'Nhập tiêu đề').max(200),
   ideaId: z.string().optional(),
   hook: z.string().max(2000).optional(),
-  introduction: z.string().max(5000).optional(),
+  introduction: z.string().max(5000, 'Mở đầu tối đa 5000 ký tự.').optional(),
   mainContent: z.string().max(10000).optional(),
   conclusion: z.string().max(5000).optional(),
   caption: z.string().max(2000).optional(),

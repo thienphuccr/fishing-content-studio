@@ -80,7 +80,7 @@ export function ScriptVideoHistory({ scriptId, scriptTitle }: Props) {
       </p>
       {jobs.length === 0 ? (
         <p className="mt-2 rounded-md border border-dashed border-line px-3 py-2 text-sm text-muted">
-          Chưa có video — dùng «Dựng video từ ảnh» ở sidebar.
+          Chưa có video — dùng «Dựng video» ở sidebar.
         </p>
       ) : (
         <ul className="mt-2 max-h-64 divide-y divide-line overflow-y-auto">

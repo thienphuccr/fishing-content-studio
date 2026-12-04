@@ -1,27 +1,30 @@
 import { apiClient } from '@/lib/api'
 import { compactParams } from '@/lib/params'
-import type { AnalyticsSummary, ListQuery, Paginated, PostAnalytics } from '@/types/api'
+import type { AnalyticsSummary, ListQuery, Paginated, PostAnalytics, PostPlatform } from '@/types/api'
 
 export interface AnalyticsFilterQuery {
   search?: string
   from?: string
   to?: string
   contentPostId?: string
+  platform?: PostPlatform
 }
 
 export interface AnalyticsQuery extends ListQuery, AnalyticsFilterQuery {}
 
+export type AnalyticsMetricValue = number | null
+
 export type AnalyticsPayload = {
   contentPostId: string
   recordedAt?: string
-  views?: number
-  likes?: number
-  comments?: number
-  shares?: number
-  saves?: number
-  clicks?: number
-  orders?: number
-  revenue?: number
+  views?: AnalyticsMetricValue
+  likes?: AnalyticsMetricValue
+  comments?: AnalyticsMetricValue
+  shares?: AnalyticsMetricValue
+  saves?: AnalyticsMetricValue
+  clicks?: AnalyticsMetricValue
+  orders?: AnalyticsMetricValue
+  revenue?: AnalyticsMetricValue
   notes?: string
 }
 

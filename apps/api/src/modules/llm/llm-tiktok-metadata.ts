@@ -1,8 +1,18 @@
+import {
+  buildSafeTikTokCaptionFallback,
+  normalizeHashtagDisplay,
+  normalizeHashtagKey,
+  TIKTOK_CAPTION_V2_MAX_CHARS,
+  TIKTOK_CAPTION_V2_MIN_CHARS,
+  validateTikTokCaptionAndHashtagsV2,
+} from '@fcs/shared'
 import { clickbaitError } from './llm-content-guards'
 import type { LlmDraft } from './llm.types'
 
-export const TIKTOK_CAPTION_MAX_CHARS = 220
-export const TIKTOK_CAPTION_MIN_CHARS = 12
+export const TIKTOK_CAPTION_MAX_CHARS = TIKTOK_CAPTION_V2_MAX_CHARS
+export const TIKTOK_CAPTION_MIN_CHARS = TIKTOK_CAPTION_V2_MIN_CHARS
+
+export { normalizeHashtagDisplay, normalizeHashtagKey }
 
 const CAPTION_GENERIC_PATTERNS: RegExp[] = [
   /^video này sẽ giúp bạn/i,
@@ -18,20 +28,7 @@ const CAPTION_OVERASSERT: RegExp[] = [
 
 const SERIES_PATTERNS = [/\b(phần|tập|part)\s*[2-9]\b/i, /\bseries\b/i]
 
-const BANNED_HASHTAGS = new Set(['fyp', 'viral', 'xuhuong', 'trending', 'foryou', 'foryoupage'])
-
 const HASHTAG_TOKEN = /^#?[\p{L}\p{N}_]{2,39}$/u
-
-export function normalizeHashtagKey(tag: string): string {
-  const t = tag.trim().replace(/^#+/, '').toLowerCase()
-  return t.replace(/\s+/g, '')
-}
-
-export function normalizeHashtagDisplay(tag: string): string {
-  const key = normalizeHashtagKey(tag)
-  if (!key) return ''
-  return `#${key}`
-}
 
 function normText(s: string) {
   return s.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -92,18 +89,35 @@ export function validateDraftTikTokMetadata(draft: LlmDraft): void {
     }
     const key = normalizeHashtagKey(display)
     if (seen.has(key)) throw new Error(`Hashtag trùng: #${key}`)
-    if (BANNED_HASHTAGS.has(key)) {
-      throw new Error(`Hashtag #${key} spam/generic — không dùng fyp/viral/xuhuong trừ khi chủ đề thật sự liên quan.`)
-    }
     seen.add(key)
     normalized.push(display)
   }
 
-  if (normalized.length < 3 || normalized.length > 5) {
-    throw new Error(`Cần 3–5 hashtag TikTok (hiện ${normalized.length}).`)
+  draft.hashtags.splice(0, draft.hashtags.length, ...normalized)
+
+  const scriptCtx = {
+    title: draft.title,
+    hook: draft.hook,
+    narrations: draft.scenes.map((s) => s.narration),
+  }
+  const v2 = validateTikTokCaptionAndHashtagsV2(caption, draft.hashtags, scriptCtx)
+  if (!v2) return
+
+  if (/hook mở đầu|hỏi tương tác|mở đầu quá chung/i.test(v2)) {
+    const repaired = buildSafeTikTokCaptionFallback(scriptCtx)
+    const repairedErr = validateTikTokCaptionAndHashtagsV2(
+      repaired.caption,
+      repaired.hashtags,
+      scriptCtx,
+    )
+    if (!repairedErr) {
+      draft.caption = repaired.caption
+      draft.hashtags.splice(0, draft.hashtags.length, ...repaired.hashtags)
+      return
+    }
   }
 
-  draft.hashtags.splice(0, draft.hashtags.length, ...normalized)
+  throw new Error(v2)
 }
 
 /** Chặn series khi có ngữ cảnh Idea — không đánh giá semantic drift title. */

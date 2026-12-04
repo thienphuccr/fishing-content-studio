@@ -1,0 +1,1 @@
+ALTER TABLE "ScriptScene" ADD COLUMN "footageAudioVolumePercent" INTEGER NOT NULL DEFAULT 20;

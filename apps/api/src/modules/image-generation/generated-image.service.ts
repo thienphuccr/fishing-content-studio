@@ -235,7 +235,25 @@ export class GeneratedImageService {
   ) {
     const scene = await this.prisma.scriptScene.findFirst({
       where: { id: sceneId, scriptId, script: { userId } },
-      include: { generatedImage: true, script: { select: { title: true } } },
+      include: {
+        generatedImage: true,
+        script: {
+          select: {
+            title: true,
+            introduction: true,
+            scenes: {
+              orderBy: { sceneOrder: 'asc' },
+              select: {
+                sceneOrder: true,
+                visualDescription: true,
+                imagePromptEn: true,
+                narration: true,
+                screenText: true,
+              },
+            },
+          },
+        },
+      },
     })
     if (!scene) throw new NotFoundException('Không tìm thấy cảnh.')
 
@@ -259,7 +277,18 @@ export class GeneratedImageService {
 
     await this.assertImageQuota(userId, scriptId, sceneId)
 
-    const promptContext = { scriptTitle: scene.script.title, sceneOrder: scene.sceneOrder }
+    const promptContext = {
+      scriptTitle: scene.script.title,
+      sceneOrder: scene.sceneOrder,
+      introduction: scene.script.introduction,
+      allScenes: scene.script.scenes.map((s) => ({
+        visualDescription: s.visualDescription,
+        imagePromptEn: s.imagePromptEn,
+        narration: s.narration,
+        screenText: s.screenText,
+        sceneOrder: s.sceneOrder,
+      })),
+    }
     let prompt: string
     try {
       if (provider === 'gemini') {

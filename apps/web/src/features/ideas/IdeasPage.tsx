@@ -49,13 +49,22 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Lightbulb, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
-import type { IdeaPayload } from './api'
-import { ideaFormSchema, type IdeaFormValues } from './schema'
+import { getNextLabEpisodes, type IdeaPayload } from './api'
+import { ideaFormSchema, ideaQuickFormSchema, type IdeaFormValues } from './schema'
 import { IdeaSuggestPanel } from './IdeaSuggestPanel'
+import { ScriptListPlatformBadges } from '@/features/scripts/ScriptListPlatformBadges'
+import {
+  DEFAULT_LIST_SORT_PRESET,
+  LIST_SORT_PRESET_IDS,
+  LIST_SORT_PRESET_LABEL,
+  listSortFromPreset,
+  type ListSortPresetId,
+} from '@/lib/list-sort-presets'
 import { ideaPublishedScriptLabel, ideaScriptViewPath } from './idea-script-link'
 import { IdeaTableActions } from './IdeaTableActions'
+import { IdeaContentPillarSelect } from './IdeaContentPillarSelect'
 import { useIdeaMutations, useIdeas } from './hooks'
 
 export function IdeasPage() {
@@ -68,12 +77,12 @@ export function IdeasPage() {
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
   const [source, setSource] = useState('')
-  const [sortPreset, setSortPreset] = useState<'newest' | 'oldest'>('newest')
-  const sort = 'createdAt' as const
-  const order: 'asc' | 'desc' = sortPreset === 'newest' ? 'desc' : 'asc'
+  const [sortPreset, setSortPreset] = useState<ListSortPresetId>(DEFAULT_LIST_SORT_PRESET)
+  const { sort, order } = listSortFromPreset(sortPreset)
   const [editing, setEditing] = useState<Idea | null | 'new'>(null)
   const [pendingDelete, setPendingDelete] = useState<Idea | null>(null)
   const [generatingIdeaId, setGeneratingIdeaId] = useState<string | null>(null)
+  const [createAdvancedOpen, setCreateAdvancedOpen] = useState(false)
 
   const query = {
     page,
@@ -96,12 +105,29 @@ export function IdeasPage() {
     defaultValues: emptyIdea(),
   })
 
+  const prefillLabEpisodeIfMissing = async () => {
+    const current = form.getValues('labEpisode')?.trim()
+    if (current) return
+    try {
+      const { episodes } = await getNextLabEpisodes(1)
+      if (episodes[0] != null) form.setValue('labEpisode', String(episodes[0]))
+    } catch {
+      // gợi ý optional — lỗi mạng không chặn form
+    }
+  }
+
   const openCreate = () => {
     form.reset(emptyIdea())
+    setCreateAdvancedOpen(false)
     setEditing('new')
   }
 
-  const openEdit = (idea: Idea) => {
+  const openCreateAdvanced = () => {
+    setCreateAdvancedOpen(true)
+    void prefillLabEpisodeIfMissing()
+  }
+
+  const applyIdeaToForm = (idea: Idea) => {
     form.reset({
       title: idea.title,
       description: idea.description,
@@ -119,8 +145,64 @@ export function IdeasPage() {
       source: idea.source,
       notes: parseFreeformNotesBody(idea.notes ?? ''),
     })
-    setEditing(idea)
   }
+
+  const openEdit = (idea: Idea) => {
+    setCreateAdvancedOpen(true)
+    applyIdeaToForm(idea)
+    setEditing(idea)
+    void prefillLabEpisodeIfMissing()
+  }
+
+  const enrichEditingIdea = async () => {
+    if (!editing || editing === 'new' || mutations.enrichMetadata.isPending) return
+    try {
+      const updated = await mutations.enrichMetadata.mutateAsync(editing.id)
+      if (updated.meta?.enrichedBy === 'gemini') {
+        const next: Idea = { ...editing, ...updated }
+        setEditing(next)
+        applyIdeaToForm(next)
+        toast.success('AI đã bổ sung metadata cho ý tưởng này')
+        return
+      }
+      const msg =
+        updated.meta?.userMessage ||
+        (updated.meta?.classifyDetail === 'http_503'
+          ? 'Dịch vụ AI tạm thời không khả dụng. Vui lòng thử lại sau.'
+          : 'Không bổ sung được metadata AI. Vui lòng thử lại sau.')
+      toast.error(msg)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không gọi được AI')
+    }
+  }
+
+  const editingIdea = editing !== null && editing !== 'new' ? editing : null
+  const showAiEnrich =
+    Boolean(
+      editingIdea &&
+        !parseContentPillarFromNotes(editingIdea.notes ?? '') &&
+        !editingIdea.description.trim(),
+    )
+
+  const isQuickCreate = editing === 'new' && !createAdvancedOpen
+
+  const onQuickSubmit = form.handleSubmit(async (values) => {
+    const parsed = ideaQuickFormSchema.safeParse(values)
+    if (!parsed.success) return
+    try {
+      const created = await mutations.createQuick.mutateAsync({ title: parsed.data.title })
+      if (created.meta?.enrichedBy === 'gemini') {
+        toast.success('Đã tạo ý tưởng — AI đã gợi ý metadata')
+      } else if (created.meta?.userMessage) {
+        toast.error(created.meta.userMessage)
+      } else {
+        toast.success('Đã tạo ý tưởng — bổ sung metadata sau nếu cần')
+      }
+      setEditing(null)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không tạo được ý tưởng')
+    }
+  })
 
   const onSubmit = form.handleSubmit(async (values) => {
     const { contentPillar, labEpisode, contentGoal, ...rest } = values
@@ -304,12 +386,15 @@ export function IdeasPage() {
               label="Sắp xếp"
               value={sortPreset}
               onChange={(event) => {
-                setSortPreset(event.target.value as 'newest' | 'oldest')
+                setSortPreset(event.target.value as ListSortPresetId)
                 setPage(1)
               }}
             >
-              <option value="newest">Mới nhất</option>
-              <option value="oldest">Cũ nhất</option>
+              {LIST_SORT_PRESET_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {LIST_SORT_PRESET_LABEL[id]}
+                </option>
+              ))}
             </FilterSelect>
           </FilterBar>
         </CardToolbar>
@@ -376,14 +461,22 @@ export function IdeasPage() {
               render: (row) => formatDate(row.createdAt),
             },
             {
-              key: 'publishedScripts',
-              header: 'Đăng TikTok',
+              key: 'platformPublishing',
+              header: 'Xuất bản đa nền tảng',
               render: (row) => {
                 const scriptCount = row.scriptCount ?? 0
                 const publishedScriptCount = row.publishedScriptCount ?? 0
                 const publishedLabel = ideaPublishedScriptLabel(scriptCount, publishedScriptCount)
-                if (!publishedLabel) return <span className="text-xs text-muted">—</span>
-                return <span className="text-xs font-medium text-[#16A34A]">{publishedLabel}</span>
+                const badges = row.platformPublishing?.length ? row.platformPublishing : undefined
+                if (!publishedLabel && !badges) return <span className="text-xs text-muted">—</span>
+                return (
+                  <div className="flex min-w-0 flex-col gap-0.5" onClick={(event) => event.stopPropagation()}>
+                    {publishedLabel ? (
+                      <span className="text-xs font-medium text-[#16A34A]">{publishedLabel}</span>
+                    ) : null}
+                    <ScriptListPlatformBadges rows={badges} />
+                  </div>
+                )
               },
             },
             {
@@ -422,29 +515,67 @@ export function IdeasPage() {
         open={editing !== null}
         title={editing === 'new' ? 'Thêm ý tưởng' : 'Sửa ý tưởng'}
         onClose={() => setEditing(null)}
-        onSubmit={onSubmit}
-        submitting={mutations.create.isPending || mutations.update.isPending}
+        onSubmit={isQuickCreate ? onQuickSubmit : onSubmit}
+        submitLabel={isQuickCreate ? 'Tạo ý tưởng' : 'Lưu'}
+        submittingLabel={isQuickCreate ? 'Đang tạo...' : 'Đang lưu...'}
+        submitting={
+          isQuickCreate
+            ? mutations.createQuick.isPending
+            : mutations.create.isPending || mutations.update.isPending
+        }
         wide
       >
         <div>
           <Label htmlFor="idea-title">Tiêu đề</Label>
-          <Input id="idea-title" {...form.register('title')} />
+          <Input id="idea-title" {...form.register('title')} autoFocus />
           <FieldError message={form.formState.errors.title?.message} />
         </div>
+        {showAiEnrich ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            <p>Ý tưởng này chưa có metadata AI (có thể do lỗi phân loại trước đó).</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2"
+              disabled={mutations.enrichMetadata.isPending}
+              onClick={() => void enrichEditingIdea()}
+            >
+              {mutations.enrichMetadata.isPending ? 'Đang gọi AI...' : 'Thử lại bổ sung metadata AI'}
+            </Button>
+          </div>
+        ) : null}
+        {isQuickCreate ? (
+          <p className="text-sm text-muted">
+            Chỉ cần tiêu đề — hệ thống gợi ý nhóm nội dung và metadata khi có thể.{' '}
+            <button
+              type="button"
+              className="font-medium text-indigo-600 underline-offset-2 hover:underline"
+              onClick={openCreateAdvanced}
+            >
+              Tùy chỉnh nâng cao
+            </button>
+          </p>
+        ) : (
+          <>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="idea-content-pillar">Nhóm nội dung (cho AI)</Label>
-            <Select id="idea-content-pillar" {...form.register('contentPillar')}>
-              <option value="">— Chưa gán —</option>
-              {CONTENT_PILLARS.map((p) => (
-                <option key={p} value={p}>
-                  {CONTENT_PILLAR_LABELS[p]}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={form.control}
+              name="contentPillar"
+              render={({ field }) => (
+                <IdeaContentPillarSelect
+                  id="idea-content-pillar"
+                  name={field.name}
+                  value={field.value ?? ''}
+                  onBlur={field.onBlur}
+                  onChange={field.onChange}
+                />
+              )}
+            />
           </div>
           <div>
-            <Label htmlFor="idea-lab-episode">Số tập Lab (tuỳ chọn)</Label>
+            <Label htmlFor="idea-lab-episode">Số tập FT</Label>
             <Input id="idea-lab-episode" inputMode="numeric" placeholder="vd. 5" {...form.register('labEpisode')} />
           </div>
           <div>
@@ -521,6 +652,19 @@ export function IdeasPage() {
           <Label htmlFor="idea-notes">Ghi chú thêm (không gồm metadata pillar/tập/mục tiêu)</Label>
           <Textarea id="idea-notes" {...form.register('notes')} rows={4} />
         </div>
+        {editing === 'new' ? (
+          <p className="text-xs text-muted">
+            <button
+              type="button"
+              className="font-medium text-indigo-600 underline-offset-2 hover:underline"
+              onClick={() => setCreateAdvancedOpen(false)}
+            >
+              Quay lại tạo nhanh
+            </button>
+          </p>
+        ) : null}
+          </>
+        )}
       </FormDialog>
 
       <ConfirmDialog

@@ -2,8 +2,8 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatDateTimeVn } from '@/lib/format'
 import { SCRIPT_STATUS_LABEL } from '@/lib/labels'
 import type { ScriptPublishInfo, ScriptStatus } from '@/types/api'
-import { ExternalLink } from 'lucide-react'
 import { SCRIPT_PUBLISH_TIME_TOOLTIP, ScriptTimestampLine } from './script-timestamps'
+import { TikTokUrlLink } from './TikTokUrlLink'
 
 type ScriptPublishSummaryProps = {
   status: ScriptStatus
@@ -33,18 +33,7 @@ export function ScriptPublishSummary({ status, publishInfo, variant = 'compact' 
       ) : (
         <span className="text-xs text-muted">Đã xác nhận (chưa có giờ)</span>
       )}
-      {publishInfo?.tiktokUrl ? (
-        <a
-          href={publishInfo.tiktokUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:text-indigo-800 hover:underline"
-          onClick={(event) => event.stopPropagation()}
-        >
-          TikTok
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      ) : null}
+      <TikTokUrlLink url={publishInfo?.tiktokUrl} />
     </div>
   )
 }

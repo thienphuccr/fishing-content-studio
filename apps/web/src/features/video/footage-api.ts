@@ -25,3 +25,8 @@ export async function deleteFootage(id: string) {
   const { data } = await apiClient.delete<{ ok: boolean }>(`/footage/${id}`)
   return data
 }
+
+export async function fetchFootageFileBlob(id: string) {
+  const { data } = await apiClient.get<Blob>(`/footage/${id}/file`, { responseType: 'blob' })
+  return data
+}

@@ -4,30 +4,26 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { StatusBadge } from '@/components/ui/StatusBadge'
-import { ColumnChart, LineChart } from '@/components/ui/SimpleChart'
+import { BarChart, ColumnChart, LineChart } from '@/components/ui/SimpleChart'
 import { StatCard } from '@/components/ui/StatCard'
-import {
-  IDEA_CATEGORY_LABEL,
-  IDEA_STATUS_LABEL,
-  POST_PLATFORM_LABEL,
-  POST_STATUS_LABEL,
-  PRODUCT_STATUS_LABEL,
-  SCRIPT_STATUS_LABEL,
-} from '@/lib/labels'
+import { CalendarPlatformChip } from '@/features/calendar/CalendarPlatformChip'
+import { IDEA_STATUS_LABEL, POST_PLATFORM_LABEL, POST_STATUS_LABEL } from '@/lib/labels'
+import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS } from '@fcs/shared'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { cn } from '@/lib/cn'
 import type {
-  IdeaCategory,
+  AnalyticsDay,
+  ContentPost,
+  DashboardPublishingRow,
   IdeaStatus,
   PostPlatform,
-  PostStatus,
-  ProductStatus,
-  ScriptStatus,
 } from '@/types/api'
 import { BarChart3, CalendarDays, FileText, Lightbulb, Package } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDashboard } from './hooks'
 
-const DOT_COLORS = ['#4778F5', '#111936', '#16A34A', '#D97706', '#7C3AED', '#0284C7', '#DC2626']
+type PlatformFilter = 'ALL' | PostPlatform
 
 function entries<T extends string>(record: Partial<Record<T, number>> | undefined, labels: Record<T, string>) {
   return Object.entries(record ?? {})
@@ -38,48 +34,85 @@ function entries<T extends string>(record: Partial<Record<T, number>> | undefine
     .filter((item) => item.value > 0)
 }
 
-function sum(items: { value: number }[]) {
-  return items.reduce((total, item) => total + item.value, 0)
-}
-
 export function DashboardPage() {
   const { data, isLoading, isError, error, refetch } = useDashboard()
+  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('ALL')
+
+  const enabledPlatforms = useMemo(
+    () => data?.enabledPlatforms ?? (['TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'] as PostPlatform[]),
+    [data?.enabledPlatforms],
+  )
+
+  const chartSeries = useMemo(() => {
+    if (!data) return [] as AnalyticsDay[]
+    if (platformFilter === 'ALL') return data.analyticsByDay
+    return data.analyticsByDayByPlatform?.[platformFilter] ?? data.analyticsByDay
+  }, [data, platformFilter])
+
+  const chartItems = useMemo(
+    () =>
+      chartSeries.map((row) => ({
+        date: row.date,
+        value: row.hasData === false || row.views === null ? null : row.views,
+      })),
+    [chartSeries],
+  )
+
+  const windowViews = useMemo(
+    () =>
+      chartSeries.reduce(
+        (total, row) => (row.hasData === false || row.views === null ? total : total + (row.views ?? 0)),
+        0,
+      ),
+    [chartSeries],
+  )
+
+  const hasAnyChartData = chartSeries.some((row) => row.hasData !== false && row.views !== null)
 
   if (isLoading) return <LoadingState />
   if (isError || !data) {
-    return <ErrorState message={error instanceof Error ? error.message : 'Không tải được tổng quan'} onRetry={() => void refetch()} />
+    return (
+      <ErrorState
+        message={error instanceof Error ? error.message : 'Không tải được tổng quan'}
+        onRetry={() => void refetch()}
+      />
+    )
   }
 
   const totalPosts = Object.values(data.postsByStatus).reduce((total, value) => total + (value ?? 0), 0)
-  const windowViews = data.analyticsByDay.reduce((total, row) => total + row.views, 0)
   const ideaStatus = entries<IdeaStatus>(data.ideasByStatus, IDEA_STATUS_LABEL)
-  const ideaCategories = entries<IdeaCategory>(data.ideasByCategory, IDEA_CATEGORY_LABEL)
-  const scriptStatus = entries<ScriptStatus>(data.scriptsByStatus, SCRIPT_STATUS_LABEL)
-  const postStatus = entries<PostStatus>(data.postsByStatus, POST_STATUS_LABEL)
-  const platforms = entries<PostPlatform>(data.postsByPlatform, POST_PLATFORM_LABEL)
-  const productStatus = entries<ProductStatus>(data.productsByStatus, PRODUCT_STATUS_LABEL)
-  const publishGroups = [
-    { title: 'Trạng thái bài đăng', items: postStatus, total: sum(postStatus) },
-    { title: 'Nền tảng', items: platforms, total: sum(platforms) },
-    { title: 'Kịch bản', items: scriptStatus, total: sum(scriptStatus) },
-    { title: 'Sản phẩm', items: productStatus, total: sum(productStatus) },
-  ].filter((group) => group.items.length > 0)
+  const ideaContentGroups = [
+    ...CONTENT_PILLARS.map((pillar) => ({
+      label: CONTENT_PILLAR_LABELS[pillar],
+      value: data.ideasByContentPillar?.[pillar] ?? 0,
+    })),
+    ...((data.ideasUnassignedContentPillar ?? 0) > 0
+      ? [{ label: 'Chưa gán nhóm nội dung', value: data.ideasUnassignedContentPillar! }]
+      : []),
+  ]
+  const publishingRows = data.publishingByPlatform ?? buildPublishingRowsFallback(data)
+  const platformFilters: { id: PlatformFilter; label: string }[] = [
+    { id: 'ALL', label: 'Tất cả' },
+    ...enabledPlatforms.map((platform) => ({ id: platform, label: POST_PLATFORM_LABEL[platform] })),
+  ]
 
   return (
     <div>
-      <PageHeader
-        size="lg"
-        title="Tổng quan"
-        description="Số liệu của tài khoản đang đăng nhập."
-      />
+      <PageHeader size="lg" title="Tổng quan" description="Số liệu của tài khoản đang đăng nhập." />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard size="lg" label="Ý tưởng" value={data.totalIdeas} icon={<Lightbulb className="h-7 w-7 text-white" strokeWidth={2.25} />} tone="amber" />
+        <StatCard
+          size="lg"
+          label="Ý tưởng"
+          value={data.totalIdeas}
+          icon={<Lightbulb className="h-7 w-7 text-white" strokeWidth={2.25} />}
+          tone="amber"
+        />
         <StatCard
           size="lg"
           label="Kịch bản"
           value={data.totalScripts}
-          hint={`${data.publishedScripts} đã đăng TikTok (thủ công)`}
+          hint={`${data.publishedScripts} kịch bản đã xuất bản (mỗi video đếm một lần)`}
           icon={<FileText className="h-7 w-7 text-white" strokeWidth={2.25} />}
           tone="indigo"
         />
@@ -87,38 +120,61 @@ export function DashboardPage() {
           size="lg"
           label="Bài đăng"
           value={totalPosts}
-          hint={`${data.plannedPosts} lên lịch · ${data.publishedPosts} đã đăng`}
+          hint={`${data.plannedPosts} lên lịch · ${data.publishedPosts} đã đăng (theo nền tảng)`}
           icon={<CalendarDays className="h-7 w-7 text-white" strokeWidth={2.25} />}
           tone="green"
         />
-        <StatCard size="lg" label="Sản phẩm" value={data.totalProducts} icon={<Package className="h-7 w-7 text-white" strokeWidth={2.25} />} tone="orange" />
+        <StatCard
+          size="lg"
+          label="Sản phẩm"
+          value={data.totalProducts}
+          icon={<Package className="h-7 w-7 text-white" strokeWidth={2.25} />}
+          tone="orange"
+        />
       </div>
 
       <div className="mt-6 grid items-start gap-4 xl:grid-cols-12">
         <ChartCard
-          className="xl:col-span-7"
+          className="xl:col-span-8"
           title="Lượt xem theo ngày"
           description="14 ngày gần đây"
+          action={
+            platformFilters.length > 1 ? (
+              <div className="flex flex-wrap justify-end gap-1">
+                {platformFilters.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                      platformFilter === item.id
+                        ? 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-200'
+                        : 'text-muted hover:bg-canvas hover:text-ink',
+                    )}
+                    onClick={() => setPlatformFilter(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ) : null
+          }
         >
-          {windowViews > 0 ? (
+          {hasAnyChartData ? (
             <>
               {data.totalViews > windowViews ? (
                 <p className="mb-3 text-xs text-muted">Tổng mọi thời điểm: {formatNumber(data.totalViews)}</p>
               ) : null}
-              <LineChart
-                items={data.analyticsByDay.map((row) => ({ date: row.date, value: row.views }))}
-                showAxes
-                showTooltip
-              />
+              <LineChart items={chartItems} showAxes showTooltip wide />
             </>
           ) : (
             <EmptyState
               compact
               icon={<BarChart3 className="h-5 w-5" />}
-              title="Chưa có lượt xem trong 14 ngày"
+              title="Chưa có dữ liệu lượt xem trong 14 ngày"
               description={
                 data.totalViews > 0
-                  ? `Tổng mọi thời điểm: ${formatNumber(data.totalViews)} lượt xem. Thêm số liệu mới ở Phân tích.`
+                  ? `Tổng mọi thời điểm: ${formatNumber(data.totalViews)} lượt xem. Thêm snapshot mới ở Phân tích.`
                   : 'Thêm số liệu bài đăng ở trang Phân tích khi có dữ liệu thật.'
               }
               action={
@@ -130,7 +186,7 @@ export function DashboardPage() {
           )}
         </ChartCard>
 
-        <ChartCard className="xl:col-span-5" title="Phân bố ý tưởng" description="Theo trạng thái">
+        <ChartCard className="xl:col-span-4" title="Phân bố ý tưởng" description="Theo trạng thái">
           {ideaStatus.length > 0 ? (
             <ColumnChart items={ideaStatus} valueLabel="ý tưởng" />
           ) : (
@@ -150,32 +206,24 @@ export function DashboardPage() {
       </div>
 
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
-        <ChartCard title="Danh mục ý tưởng">
-          {ideaCategories.length > 0 ? (
-            <ColumnChart items={ideaCategories} valueLabel="ý tưởng" />
-          ) : (
-            <EmptyState
-              compact
-              icon={<Lightbulb className="h-5 w-5" />}
-              title="Chưa có danh mục"
-              description="Khi có ý tưởng, phân bố danh mục sẽ hiện ở đây."
-            />
-          )}
+        <ChartCard title="Nhóm nội dung" description="Cùng nhóm và thứ tự như trang Chủ đề — kể cả nhóm chưa có ý tưởng">
+          <BarChart items={ideaContentGroups} />
         </ChartCard>
 
-        <ChartCard title="Xuất bản">
-          {publishGroups.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2">
-              {publishGroups.map((group) => (
-                <CountGroup key={group.title} title={group.title} items={group.items} total={group.total} />
-              ))}
-            </div>
+        <ChartCard title="Xuất bản" description="Theo nền tảng đang bật trong Cài đặt">
+          {publishingRows.length > 0 ? (
+            <PublishingTable rows={publishingRows} />
           ) : (
             <EmptyState
               compact
               icon={<CalendarDays className="h-5 w-5" />}
-              title="Chưa có dữ liệu xuất bản"
-              description="Kịch bản, bài đăng và nền tảng sẽ hiện khi bạn tạo nội dung."
+              title="Chưa bật nền tảng xuất bản"
+              description="Bật TikTok, Facebook hoặc YouTube trong Cài đặt kênh."
+              action={
+                <Link to="/settings" className="text-sm font-medium text-indigo-700 hover:text-indigo-800">
+                  Mở cài đặt
+                </Link>
+              }
             />
           )}
         </ChartCard>
@@ -189,39 +237,59 @@ export function DashboardPage() {
   )
 }
 
-function CountGroup({
-  title,
-  items,
-  total,
-}: {
-  title: string
-  items: { label: string; value: number }[]
-  total: number
-}) {
+function buildPublishingRowsFallback(data: {
+  publishedPostsByPlatform?: Partial<Record<PostPlatform, number>>
+  readyNotPublishedByPlatform?: Partial<Record<PostPlatform, number>>
+}): DashboardPublishingRow[] {
+  const platforms: PostPlatform[] = ['TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS']
+  return platforms.map((platform) => ({
+    platform,
+    published: data.publishedPostsByPlatform?.[platform] ?? 0,
+    scheduled: 0,
+    readyNotPublished: data.readyNotPublishedByPlatform?.[platform] ?? 0,
+  }))
+}
+
+function PublishingTable({ rows }: { rows: DashboardPublishingRow[] }) {
   return (
-    <div>
-      <h3 className="mb-3 text-[13px] font-semibold text-ink">{title}</h3>
-      <ul className="space-y-2.5">
-        {items.map((item, index) => (
-          <li key={item.label} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ background: DOT_COLORS[index % DOT_COLORS.length] }}
-              />
-              <span className="truncate text-sm text-ink">{item.label}</span>
-            </span>
-            <span className="flex shrink-0 items-baseline gap-1.5">
-              <span className="text-sm font-semibold text-ink">{formatNumber(item.value)}</span>
-              {total > 0 ? (
-                <span className="text-xs text-muted">{Math.round((item.value / total) * 100)}%</span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[280px] text-left text-sm">
+        <thead>
+          <tr className="border-b border-line text-xs text-muted">
+            <th className="py-2 pr-3 font-medium">Nền tảng</th>
+            <th className="px-2 py-2 text-right font-medium">Đã đăng</th>
+            <th className="px-2 py-2 text-right font-medium">Lên lịch</th>
+            <th className="py-2 pl-2 text-right font-medium">Chưa đăng</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.platform} className="border-b border-line last:border-0">
+              <td className="py-2.5 pr-3">
+                <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                  <CalendarPlatformChip platform={row.platform} />
+                  {POST_PLATFORM_LABEL[row.platform]}
+                </span>
+              </td>
+              <td className="px-2 py-2.5 text-right font-semibold text-ink">{formatNumber(row.published)}</td>
+              <td className="px-2 py-2.5 text-right font-semibold text-ink">{formatNumber(row.scheduled)}</td>
+              <td className="py-2.5 pl-2 text-right font-semibold text-ink">{formatNumber(row.readyNotPublished)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[11px] leading-snug text-muted">
+        Chưa đăng: video render sẵn sàng, chưa publish và chưa có lịch trên nền tảng.
+      </p>
     </div>
   )
+}
+
+function postDisplayWhen(post: ContentPost): string {
+  if (post.status === 'PUBLISHED' && post.publishedAt) return formatDateTime(post.publishedAt)
+  if (post.scheduledAt) return formatDateTime(post.scheduledAt)
+  if (post.status === 'PUBLISHED') return 'Đã đăng'
+  return 'Chưa có ngày'
 }
 
 function PostList({
@@ -230,7 +298,7 @@ function PostList({
   empty,
 }: {
   title: string
-  posts: { id: string; title: string; status: PostStatus; scheduledAt: string | null }[]
+  posts: ContentPost[]
   empty: string
 }) {
   return (
@@ -243,16 +311,24 @@ function PostList({
       }
     >
       {posts.length === 0 ? (
-        <EmptyState compact icon={<CalendarDays className="h-5 w-5" />} title={empty} description="Tạo bài đăng trên lịch để theo dõi tại đây." />
+        <EmptyState
+          compact
+          icon={<CalendarDays className="h-5 w-5" />}
+          title={empty}
+          description="Tạo bài đăng trên lịch để theo dõi tại đây."
+        />
       ) : (
         <ul className="divide-y divide-line">
           {posts.map((post) => (
             <li key={post.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
+                <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
+                  <CalendarPlatformChip platform={post.platform} />
+                  <StatusBadge value={post.status} label={POST_STATUS_LABEL[post.status]} />
+                </div>
                 <p className="truncate text-sm font-medium text-ink">{post.title}</p>
-                <p className="text-xs text-muted">{post.scheduledAt ? formatDateTime(post.scheduledAt) : 'Chưa lên lịch'}</p>
+                <p className="text-xs text-muted">{postDisplayWhen(post)}</p>
               </div>
-              <StatusBadge value={post.status} label={POST_STATUS_LABEL[post.status]} />
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 import { formatDateTimeVn } from '@/lib/format'
 import type { ScriptPublishInfo, ScriptStatus } from '@/types/api'
+import { TikTokUrlLink } from './TikTokUrlLink'
 
 /** Giải thích trên UI: publishedAt lấy từ ContentPost khi mark-published thủ công. */
 export const SCRIPT_PUBLISH_TIME_TOOLTIP =
@@ -48,11 +49,16 @@ export function ScriptListTikTokPublishedCell({
   const when = formatDateTimeVn(publishInfo?.publishedAt)
   if (!when) {
     return (
-      <span
-        className="text-xs font-normal text-amber-800"
-        title="Kịch bản đã PUBLISHED nhưng chưa có publishedAt trên bài TikTok"
-      >
-        Đã xác nhận (chưa có giờ)
+      <span className="block min-w-0 leading-tight">
+        <span
+          className="text-xs font-normal text-amber-800"
+          title="Kịch bản đã PUBLISHED nhưng chưa có publishedAt trên bài TikTok"
+        >
+          Đã xác nhận (chưa có giờ)
+        </span>
+        <span className="mt-0.5 block">
+          <TikTokUrlLink url={publishInfo?.tiktokUrl} />
+        </span>
       </span>
     )
   }
@@ -62,6 +68,9 @@ export function ScriptListTikTokPublishedCell({
         {when}
       </time>
       <span className="mt-0.5 block text-[10px] leading-none text-slate-400">Xác nhận đã đăng</span>
+      <span className="mt-0.5 block">
+        <TikTokUrlLink url={publishInfo?.tiktokUrl} />
+      </span>
     </span>
   )
 }

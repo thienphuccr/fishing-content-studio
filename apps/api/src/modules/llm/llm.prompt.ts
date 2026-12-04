@@ -8,6 +8,9 @@ import {
   HOOK_MAX_CHARS,
   resolveDraftPlan,
   VIETNAMESE_NARRATION_CHARS_PER_SEC,
+  resolveContentBrand,
+  parseEpisodeNumberFromTitle,
+  FT_EPISODE_START,
 } from '@fcs/shared'
 import {
   draftDurationBackendNote,
@@ -17,9 +20,12 @@ import {
   draftPillarVoiceLine,
   draftSceneCountConstraintBlock,
   DRAFT_EPISTEMIC_GUIDANCE,
+  DRAFT_FINAL_JSON_SELF_CHECK,
   resolveDraftPromptPillar,
 } from './llm-draft-prompt-blocks'
 import { draftStructuralVisualGuidance } from './llm-draft-structural-contract'
+import { draftScriptQualityGuardV1Guidance, draftVisualConsistencyV2Guidance, planVisualEnvironment } from '@fcs/shared'
+import { draftTikTokCaptionGuidance } from './llm-tiktok-caption.prompt'
 import { resolveDraftSceneConstraints } from './llm-draft-plan'
 import {
   draftContentFirstPlanningBlock,
@@ -64,7 +70,24 @@ export function buildScriptDraftPrompt(input: LlmDraftInput) {
       ? `- Thời lượng TỰ ĐỘNG (15–60s): chọn độ phức tạp phù hợp chủ đề — ưu tiên ngắn gọn, đủ ý.`
       : `- Mục tiêu độ dài video ~${plan.targetDurationSec}s (linh hoạt — backend không ép khớp từng giây theo durationSeconds).`
   const styleHint = VISUAL_STYLE_PROMPT[plan.visualStyle]
-  return `Viết kịch bản TikTok dọc 9:16 — người xem chỉ cần duyệt và dựng video. ${voiceLine}
+  const envPlan = planVisualEnvironment({
+    title: input.topic,
+    topicHint: pillarRaw,
+    narrations: [input.extra ?? '', input.ideaContext?.title ?? ''].filter(Boolean),
+  })
+  const episodeNumber =
+    input.labEpisode ?? parseEpisodeNumberFromTitle(input.topic) ?? undefined
+  const brand = resolveContentBrand(episodeNumber)
+  const titleRule =
+    episodeNumber != null && episodeNumber >= FT_EPISODE_START
+      ? `- title (BẮT BUỘC): tiêu đề TikTok hấp dẫn, chính xác — KHÔNG ghi tiền tố "FT #${episodeNumber}" hay "Fishing Lab #" (episode nội bộ; chữ ảnh bìa = title không tiền tố số); khác hook; không giật tít.`
+      : `- title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.`
+  const envGuidance = `Environment Planner (AUTO — không mặc định mọi video là hồ):
+- primaryEnvironment: ${envPlan.primaryEnvironment}
+- ${envPlan.environmentDescription}
+- sharedVisualContext.setting bám primaryEnvironment trừ khi chủ đề nêu rõ địa hình khác.
+- Không chuyển hồ ↔ biển trong cùng video. Cảnh macro/bàn được phép nếu cùng ánh sáng và thiết bị.`
+  return `Viết kịch bản TikTok dọc 9:16 cho kênh ${brand.channelName} — người xem chỉ cần duyệt và dựng video. ${voiceLine}
 
 Chủ đề / một vấn đề cụ thể cho toàn video: ${input.topic.trim()}
 ${category}
@@ -77,7 +100,7 @@ ${durationAwareScenes}
 ${contentPlanningBlock}
 
 Yêu cầu nội dung:
-- title (BẮT BUỘC): tiêu đề video TikTok hấp dẫn, chính xác — user không tự đặt; khác hook; không giật tít; không format “3 mẹo/5 sai lầm” trừ khi đúng một chủ đề đã là danh sách cụ thể.
+${titleRule}
 - Một video = một vấn đề; xây diễn biến theo chủ đề (không ép công thức cố định). Ví dụ: dấu hiệu/tình huống → gợi ý thận trọng → kiểm tra → hướng xử lý — bỏ bước không phù hợp.
 ${draftHookNarrationGuidance(hookChars)}
 - Đa dạng cách mở câu giữa các cảnh — không lặp cùng mẫu “Có thể…”, “Nên…”, “Hãy…” mọi cảnh.
@@ -89,9 +112,14 @@ ${pillarTechnical}
 - screenText: chữ ngắn trên ảnh — bám ý cảnh đó (khác narration dài).
 - Không filler (“giữ nhịp thở”, “góc N”, “bổ sung nhịp”); không kết kiểu “cảm ơn đã xem/hẹn gặp lại”.
 - CTA: hành động gợi ý gắn chủ đề; có thể là câu hỏi mở khi tự nhiên; không ép follow/like; không mẫu “anh em thấy thế nào”.
-- Bối cảnh hồ/ao/sông/biển nhất quán; thuật ngữ đúng (ví dụ không gọi biển là ao).
-- sceneVisual/imagePromptEn: mô tả hình cụ thể, khớp narration; tránh hoạt hình trẻ con.
+- Bối cảnh nhất quán theo Environment Planner; thuật ngữ đúng (ví dụ không gọi biển là ao, không mặc định hồ nếu chủ đề là bàn thiết bị hoặc biển).
+${envGuidance}
+- sceneVisual/imagePromptEn: mô tả hình cụ thể, khớp narration; tránh hoạt hình trẻ em.
+- sceneVisual Equipment = đồ trong cảnh (cần, máy, phao, sục khí…); Camera = góc máy/shooting style — không ghi máy quay, ống kính, flycam, drone vào Equipment.
 ${draftStructuralVisualGuidance()}
+${draftVisualConsistencyV2Guidance(episodeNumber)}
+${draftScriptQualityGuardV1Guidance()}
+${DRAFT_FINAL_JSON_SELF_CHECK}
 
 Thời lượng & TTS:
 ${durationBlock}
@@ -101,6 +129,7 @@ ${durationBackend}
 - Nhịp đọc vi-VN tự nhiên ~${VIETNAMESE_NARRATION_CHARS_PER_SEC} ký tự/giây — đừng nhồi chữ; đừng thêm filler.
 - Phong cách hình: ${plan.visualStyle} — ${styleHint}
 - Mỗi cảnh: narration, screenText, durationSeconds (tuỳ chọn), sceneVisual (ưu tiên — đủ 7 trường như JSON mẫu).
+- durationSeconds must be a positive integer, never a decimal (e.g. 5 not 5.5).
 - Mỗi cảnh BẮT BUỘC có imagePromptEn: prompt tiếng Anh (80–1200 ký tự) cho Flux Schnell.
   Thứ tự: subject → action → location → time/lighting → camera → equipment.
   Photorealistic, documentary photography, ${imageEnvPhrase}, vertical 9:16.
@@ -109,9 +138,7 @@ ${durationBackend}
   KHÔNG đưa narration, screenText, caption, hashtag hoặc chữ overlay vào imagePromptEn; không yêu cầu vẽ chữ, logo, watermark.
 - sharedVisualContext: bắt buộc — bối cảnh chung cho toàn video (không hardcode một địa danh cố định).
 
-TikTok đăng tay (cùng JSON này):
-- caption: 1–2 câu, ≤220 ký tự, bám nội dung video; không sao chép nguyên title/hook; không “Video này sẽ giúp bạn…”; không emoji spam; không hứa 100%.
-- hashtags: đúng 3–5; chữ/số tiếng Việt (có/không dấu), không khoảng trắng trong tag; không trùng sau chuẩn hóa; không #fyp/#viral/#xuhuong/generic; kết hợp ngách + rộng phù hợp chủ đề.
+${draftTikTokCaptionGuidance(episodeNumber)}
 
 Trả DUY NHẤT JSON (không markdown):
 {

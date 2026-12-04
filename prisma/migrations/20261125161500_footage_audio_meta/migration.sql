@@ -1,0 +1,2 @@
+ALTER TABLE "FootageAsset" ADD COLUMN "hasAudioStream" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "FootageAsset" ADD COLUMN "audioMetaProbed" BOOLEAN NOT NULL DEFAULT false;

@@ -1,4 +1,4 @@
-import { IsDateString, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator'
+import { IsDateString, IsInt, IsOptional, IsString, MaxLength, Min, ValidateIf } from 'class-validator'
 
 export class UpdateAnalyticsDto {
   @IsOptional()
@@ -6,44 +6,52 @@ export class UpdateAnalyticsDto {
   recordedAt?: string
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  views?: number
+  views?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  likes?: number
+  likes?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  comments?: number
+  comments?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  shares?: number
+  shares?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  saves?: number
+  saves?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  clicks?: number
+  clicks?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  orders?: number
+  orders?: number | null
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  revenue?: number
+  revenue?: number | null
 
   @IsOptional()
   @IsString()

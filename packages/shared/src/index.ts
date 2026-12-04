@@ -252,8 +252,15 @@ export {
   normalizeTitleForDedupe,
   parseContentPillarFromNotes,
   resolveContentPillarForIdea,
+  buildIdeasByContentPillarCounts,
   type ContentPillar,
 } from './content-pillars'
+
+export {
+  coerceContentPillar,
+  defaultIdeaCategoryForPillar,
+  inferContentPillarFromTitle,
+} from './infer-content-pillar-from-title'
 
 export {
   CONTENT_GOALS,
@@ -269,6 +276,18 @@ export {
   type ContentGoal,
   type IdeaNotesMetadataInput,
 } from './idea-notes-metadata'
+
+export { maxLabEpisodeInNotesList, nextLabEpisodesAfterMax } from './idea-lab-episode'
+
+export {
+  PUBLISHING_PLATFORM_KEYS,
+  PUBLISHING_STUDIO_URL,
+  formatPublishCopyBlock,
+  isValidHttpUrl,
+  publishingStatusLabel,
+  type ContentPostPublishShape,
+  type PublishingPlatformKey,
+} from './publishing-display'
 
 export {
   VISUAL_STYLES,
@@ -325,6 +344,191 @@ export {
   resolveVideoDisplayTitle,
   resolveVideoTitleSnapshot,
 } from './video-title'
+
+export {
+  draftVisualConsistencyV2Guidance,
+  buildVisualConsistencyV2CopyBrief,
+  sceneOmitsHumanSubjects,
+  scriptHasExplicitCharacterProfile,
+  visualConsistencyV2CoverCopy,
+  VISUAL_CONSISTENCY_V2_COVER_COPY,
+  type SceneTextSlice,
+  type VisualConsistencyV2CopyOptions,
+} from './visual-consistency-v2'
+
+export {
+  FT_EPISODE_START,
+  FISHING_LAB_LOGO_STUDIO_PATH,
+  FISH_AND_TREE_LOGO_STUDIO_PATH,
+  resolveContentBrand,
+  resolveProductionEpisodeNumber,
+  parseEpisodeNumberFromTitle,
+  formatEpisodeLabel,
+  productionLogoNote,
+  productionSceneBrandingNote,
+  productionCoverDisplayTitle,
+  type ContentBrand,
+} from './content-brand'
+
+export {
+  parseVisualBibleFromIntroduction,
+  resolveCharacterProfileLock,
+  detectCharacterProfileConflicts,
+  buildCharacterLockImagePromptSuffix,
+  formatVisualBibleCopyBlock,
+  type ParsedVisualBible,
+  type CharacterProfileLock,
+} from './character-profile-v2'
+
+export {
+  aquariumFoamDiagnosisError,
+  crossSceneCausalDiagnosisWarnings,
+  draftScriptQualityGuardV1Guidance,
+  equipmentMaintenanceProtocolError,
+  mechanismCausalAccuracyError,
+  narrationVisualMaintenanceMismatch,
+  screenTextFeedingDomainAligned,
+} from './script-quality-guard-v1'
+export {
+  debugEnvironmentPlannerScores,
+  embedEnvironmentPlan,
+  planVisualEnvironment,
+  readEnvironmentPlan,
+  stripEnvironmentPlan,
+  environmentDescriptionConflictsPrimary,
+  resolveEnvironmentDescription,
+  normalizeEnvironmentPlan,
+  type EnvironmentPlan,
+  type EnvironmentPlanInput,
+  type EnvironmentPlannerDebug,
+  ENVIRONMENT_PRIMARY_PRESETS,
+} from './environment-planner-v2'
+export {
+  TIKTOK_CAPTION_V2_MAX_CHARS,
+  TIKTOK_CAPTION_V2_MIN_CHARS,
+  TIKTOK_HASHTAG_MAX,
+  TIKTOK_HASHTAG_MIN,
+  normalizeHashtagDisplay,
+  normalizeHashtagKey,
+  hasOpeningHook,
+  validateTikTokCaptionAndHashtagsV2,
+  validateTikTokCaptionV2,
+  validateTikTokHashtagsV2,
+  type TikTokCaptionScriptContext,
+} from './tiktok-caption-quality-guard'
+export { buildSafeTikTokCaptionFallback } from './tiktok-caption-fallback'
+export {
+  peLineAbsolutePerformanceError,
+  peFourAbrasionSuperiorityError,
+  peEightCastSuperiorityError,
+  peStrandCountDiameterConfusionError,
+  peLineEnglishVisualMismatchError,
+  validatePeLineDraftText,
+} from './script-quality-guard-pe-line'
+export {
+  draftLooksOffshoreDeep,
+  deepSeaUndergroundCurrentTermError,
+  offshoreReelTerminologyMismatchError,
+  offshoreReelTypeMismatchError,
+  reelSpindleAntiTwistClaimError,
+  validateOffshoreDeepDraftText,
+} from './script-quality-guard-offshore'
+export {
+  embedProductionLock,
+  readProductionLock,
+  stripProductionLock,
+  detectProductionLockDrift,
+  type ProductionLockV1,
+} from './production-lock'
+export { extractScriptIntroductionBody } from './script-introduction-body'
+export {
+  buildSceneImageContracts,
+  detectSceneContentConflicts,
+  formatSceneContractForPack,
+  normalizeMustNotShowForChatGptExport,
+  stripChatGptOverlayNegativeClauses,
+  stripFluxBackgroundNegativeClauses,
+  type SceneContentConflict,
+  type SceneImageContract,
+  type ProductionQaSceneInput,
+} from './scene-image-contract'
+export {
+  runProductionPreflight,
+  type ProductionPreflightReport,
+  type QaFinding,
+  type QaSeverity,
+} from './production-qa-preflight'
+export {
+  formatProductionPack,
+  PRODUCTION_LOGO_NOTE,
+  PRODUCTION_AI_IMAGE_INSTRUCTIONS,
+  PRODUCTION_CHATGPT_WORKFLOW,
+  PRODUCTION_CHATGPT_PER_SCENE_COMMANDS,
+  PRODUCTION_CHATGPT_SCENE_DATA_GUIDE,
+  PRODUCTION_CHATGPT_SEQUENTIAL_IMAGE_WORKFLOW,
+  PRODUCTION_CHATGPT_IMAGE_VISUAL_STANDARDS,
+  PRODUCTION_CONTENT_ANTI_DRIFT_RULES,
+  PRODUCTION_SNAPSHOT_SOURCE_RULES,
+  PRODUCTION_GLOBAL_RULES,
+  type ProductionPackFormatMeta,
+} from './production-pack'
+export {
+  sceneContractFingerprint,
+  coverContractFingerprint,
+  referencePackFingerprint,
+  imageQaCacheKeyMatches,
+  type ImageQaCacheLookup,
+} from './image-qa-cache'
+export {
+  sceneUsesVideoForRender,
+  sceneHasRenderAsset,
+  scenesMissingRenderAssets,
+  renderReadinessMessage,
+  type SceneRenderReadinessInput,
+} from './scene-render-readiness'
+export {
+  compileLockedSceneImagePrompt,
+  compileLockedCoverPrompt,
+  selectFindingsForCorrection,
+  compileCorrectionPromptBlock,
+} from './production-prompt-compiler'
+export {
+  buildProductionReferenceManifest,
+  formatProductionReferencePackBlock,
+  PRODUCTION_LOGO_RELATIVE_PATH,
+} from './production-reference-pack'
+export {
+  feedbackRulesForScript,
+  deriveRuleHintFromFinding,
+  type FeedbackKind,
+  type ProductionFeedbackRecord,
+} from './production-feedback'
+export {
+  IMAGE_QA_POLICY_VERSION,
+  buildImageQaFixPrompt,
+  buildImageQaVisionUserPrompt,
+  buildImageQaVisionSystemInstruction,
+  parseImageQaModelJson,
+  resolveImageQaStatus,
+  type ImageQaFinding,
+  type ImageQaModelResponse,
+  type ImageQaResolvedStatus,
+  type ImageQaUserApproval,
+  type ImageQaAssetKind,
+  type ImageQaRunStatus,
+} from './image-qa'
+export {
+  assessOfficialProductionExport,
+  buildOfficialProductionPack,
+  buildLockedScriptInput,
+  computeProductionSnapshotHash,
+  deriveProductionQaUiState,
+  sceneRowsFromProductionLock,
+  mergeScriptScenesWithProductionLock,
+  type ProductionPackResponse,
+  type ProductionExportAssessment,
+  type ProductionQaUiState,
+} from './production-export'
 
 export const defaultSettings = (): AppSettings => ({
   channelName: 'Fishing Lab',

@@ -3,9 +3,14 @@ import {
   dayKeyFromDate,
   dayKeyLocal,
   formatBytes,
+  formatDate,
+  formatDateFromLocalDate,
+  formatDateTime,
   formatDateTimeVn,
+  formatDateVn,
   formatDurationFromMs,
   formatDurationLabel,
+  formatTimeVn,
   todayInput,
   toDateInput,
 } from './format'
@@ -28,9 +33,19 @@ describe('local calendar dates', () => {
   })
 })
 
-describe('formatDateTimeVn', () => {
-  it('uses Asia/Ho_Chi_Minh', () => {
-    expect(formatDateTimeVn('2026-11-21T08:00:00.000Z')).toBe('21/11/2026 15:00')
+describe('VN date/time display', () => {
+  const iso = '2026-11-21T08:00:00.000Z'
+
+  it('uses Asia/Ho_Chi_Minh for date, time and datetime', () => {
+    expect(formatDateVn(iso)).toBe('21/11/2026')
+    expect(formatTimeVn(iso)).toBe('15:00')
+    expect(formatDateTimeVn(iso)).toBe('21/11/2026 15:00')
+    expect(formatDate(iso)).toBe('21/11/2026')
+    expect(formatDateTime(iso)).toBe('21/11/2026 15:00')
+  })
+
+  it('formats local calendar Date as DD/MM/YYYY', () => {
+    expect(formatDateFromLocalDate(new Date(2026, 2, 5))).toBe('05/03/2026')
   })
 })
 

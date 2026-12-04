@@ -1,4 +1,10 @@
+import { EDGE_TTS_MAX_RETRY_COUNT } from './tts.types'
+
 export const EDGE_QUOTA_BACKOFF_MS = [5_000, 15_000, 45_000] as const
+export const EDGE_TTS_MAX_ATTEMPTS = EDGE_TTS_MAX_RETRY_COUNT + 1
+
+export const EDGE_TTS_QUOTA_USER_MESSAGE =
+  'Edge TTS đang giới hạn tần suất (429). Đã thử tối đa 3 lần — vui lòng đợi vài phút rồi dựng video lại.'
 
 export function isAuthTtsError(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase()
@@ -54,6 +60,50 @@ export function ttsQuotaBackoffMs(failedAttempt: number) {
   return EDGE_QUOTA_BACKOFF_MS[index]!
 }
 
+export function ttsRetryAfterMs(error: unknown): number | null {
+  if (error && typeof error === 'object') {
+    const record = error as Record<string, unknown>
+    if (typeof record.retryAfterMs === 'number' && record.retryAfterMs > 0) {
+      return Math.min(Math.round(record.retryAfterMs), 120_000)
+    }
+    const response = record.response
+    if (response && typeof response === 'object') {
+      const headers = (response as { headers?: Record<string, string> }).headers
+      const header = headers?.['retry-after'] ?? headers?.['Retry-After']
+      const fromHeader = parseRetryAfterHeader(header)
+      if (fromHeader !== null) return fromHeader
+    }
+  }
+  const message = error instanceof Error ? error.message : String(error)
+  const match = /retry-after[:\s]+(\d+)/i.exec(message)
+  if (match) return Math.min(Number(match[1]) * 1000, 120_000)
+  return null
+}
+
+function parseRetryAfterHeader(value: string | undefined) {
+  if (!value?.trim()) return null
+  const seconds = Number(value.trim())
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 120_000)
+  return null
+}
+
+export function edgeTtsQuotaBackoffMs(error: unknown, failedAttempt: number) {
+  return ttsRetryAfterMs(error) ?? ttsQuotaBackoffMs(failedAttempt)
+}
+
+export function isEdgeQuotaTtsExhausted(error: unknown) {
+  return isEdgeQuotaTtsError(error)
+}
+
+export function formatEdgeTtsQuotaError(error: unknown, sceneLabel?: string) {
+  if (!isEdgeQuotaTtsError(error)) {
+    const message = error instanceof Error ? error.message : String(error)
+    return sceneLabel ? new Error(`${sceneLabel}: ${message}`) : new Error(message)
+  }
+  const prefix = sceneLabel ? `${sceneLabel} ` : ''
+  return new Error(`${prefix}${EDGE_TTS_QUOTA_USER_MESSAGE}`)
+}
+
 export type TtsRetryOptions = {
   retries: number
   timeoutMs: number
@@ -72,7 +122,7 @@ export async function withTtsRetry<T>(run: () => Promise<T>, options: TtsRetryOp
       const retry = attempt < attempts && isRetryableTtsError(error)
       if (!retry) throw error
       if (isEdgeQuotaTtsError(error)) {
-        await sleep(ttsQuotaBackoffMs(attempt))
+        await sleep(edgeTtsQuotaBackoffMs(error, attempt))
       }
     }
   }

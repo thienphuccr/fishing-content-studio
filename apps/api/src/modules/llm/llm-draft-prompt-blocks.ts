@@ -14,7 +14,12 @@ export function resolveDraftPromptPillar(input: {
 export const DRAFT_EPISTEMIC_GUIDANCE = `- Độ chính xác: không bịa số liệu, tên loài cụ thể, thông số kỹ thuật hoặc cơ chế khoa học chưa chắc.
 - Mỗi cảnh tách: điều quan sát được → giả thuyết/khả năng (có điều kiện) → bước kiểm tra thực tế nếu có.
 - Chưa chắc: nói ngắn gọn có điều kiện, hoặc bỏ chi tiết chưa xác minh — đừng thêm số/ tên để “cho hay”.
-- Không lạm dụng “có thể” xếp chồng để che nội dung thiếu căn cứ; cũng không khẳng định chắc như đã kiểm chứng khi chưa nêu bước quan sát/đo/đối chiếu trong narration.`
+- Không lạm dụng “có thể” xếp chồng để che nội dung thiếu căn cứ; cũng không khẳng định chắc như đã kiểm chứng khi chưa nêu bước quan sát/đo/đối chiếu trong narration.
+- Trước khi trả JSON: tự kiểm tra từng nhận định — chiều tác động (tăng/giảm) đúng, cơ chế vật lý/sinh học đúng, nhân quả và kỹ thuật thực hành khớp narration↔sceneVisual; sửa câu sai hướng (ví dụ hữu cơ trong nước đục thường giảm sức căng bề mặt, không tăng).`
+
+export const DRAFT_FINAL_JSON_SELF_CHECK = `- Trước khi trả JSON — một lượt tự kiểm (không in checklist ra ngoài):
+  • Kiến thức: kiểm chứng chiều tăng/giảm, cơ chế, trực tiếp/gián tiếp, thao tác & an toàn.
+  • Đồng nhất title, hook, narration, screenText, sceneVisual, imagePromptEn; narration không phải chữ overlay.`
 
 const PILLAR_TECHNICAL: Record<ContentPillar, string> = {
   FISHING: `- Trọng tâm pillar FISHING — kỹ thuật & tình huống câu (điểm thả, mồi, nhịp, quan sát nước/thời tiết). Thuật ngữ đúng bối cảnh hồ/ao/sông/kênh/biển.
@@ -27,6 +32,8 @@ const PILLAR_TECHNICAL: Record<ContentPillar, string> = {
 - Dấu hiệu hành vi/màu sắc ≠ chẩn đoán bệnh chắc — gợi bước quan sát, tách biệt cá (nếu phù hợp), kiểm tra nước trước khi kết luận.
 - An toàn điện/hóa chất khi xử lý nước; không bịa ppm/°C cụ thể nếu không nêu nguồn đo.`,
   FISH_FARMING: `- Trọng tâm pillar FISH_FARMING — ao nuôi, vận hành, mưa/bão, oxy, cho ăn, mật độ, thoát nước, an toàn lao động bờ ao.
+- Mô tả hình bám bờ ao/mặt nước ao — không đặt primary bàn thiết bị khi cả video là ao nuôi.
+- Phân tầng oxy/thiếu oxy: dấu hiệu ≠ kết luận chắc; không “luôn/sẽ/tuyệt đối” — nêu điều kiện (mật độ, thời tiết, sục khí).
 - Không bịa năng suất/giá thị trường; không thuật ngữ câu thể thao (fluoro, lure) trừ khi chủ đề là ao vừa câu vừa nuôi và user nêu rõ.
 - Dấu hiệu mặt nước/cá nổi ≠ chẩn đoán chắc — mô tả điều kiện môi trường và bước kiểm tra.`,
   FISH_DISCOVERY: `- Trọng tâm pillar FISH_DISCOVERY — sinh vật biển, sinh học cá, thực vật thủy sinh, hệ sinh thái, thiên nhiên nước ngọt/mặn; giải trí có kiến thức.
@@ -37,7 +44,7 @@ const PILLAR_TECHNICAL: Record<ContentPillar, string> = {
 
 const PILLAR_IMAGE_ENV: Record<ContentPillar, string> = {
   FISHING:
-    'realistic Vietnamese fishing environment (river bank, pond edge, canal, or coastal shore matching narration)',
+    'realistic Vietnamese fishing environment matching narration — river, canal, pond, or coast only when the topic needs that water; do not default every video to a freshwater lake',
   FISHING_GEAR:
     'realistic Vietnamese angler hands and tackle — rod, reel, line, lure, maintenance bench or bank setup matching narration',
   FISH_CARE:
@@ -92,6 +99,7 @@ export function draftSceneCountConstraintBlock(constraints: DraftSceneConstraint
 
 export function draftDurationBackendNote(): string {
   return `- durationSeconds: backend TỰ TÍNH từ độ dài narration (~11 ký tự/giây TTS) — có thể bỏ qua, để 0 hoặc gợi ý thô; KHÔNG chia thời lượng giả để khớp tổng giây mục tiêu.
+- durationSeconds must be a positive integer, never a decimal.
 - Ưu tiên câu ngắn đủ ý trong ngân sách ký tự; nhịp đọc tự nhiên; không nhồi filler; không đoạn văn dài mỗi cảnh.
 - Validator backend KHÔNG bắt khớp từng giây theo ngân sách ký tự — chỉ giới hạn render (timeline tổng, tối đa/cảnh).`
 }

@@ -15,10 +15,11 @@ function baseDraft(overrides: Partial<LlmDraft> = {}): LlmDraft {
     title: 'Câu đêm ven hồ',
     hook: 'Đèn pin soi mồi — đừng bật thẳng mặt nước.',
     cta: 'Bình luận chỗ bạn thường câu.',
-    caption: 'Đêm nay thử soi mồi khác tầng — nhiều người bỏ qua bước này.',
-    hashtags: ['#cauca', '#fishingvietnam', '#demu'],
+    caption:
+      '🎣 Đêm câu, bạn soi mồi kiểu nào?\n\nNhiều người bỏ qua tầng nước khác nhau khi soi đèn. Bạn hay dùng mẹo gì ở hồ?',
+    hashtags: ['#cauca', '#fishingvietnam', '#demu', '#fishinglab'],
     sharedVisualContext: 'Rod, night lake.',
-    scenes: [],
+    scenes: [{ narration: 'Soi mồi đêm cần quan sát tầng nước.', screenText: 'Soi mồi', visualDescription: 'x', imagePromptEn: 'x', durationSeconds: 5 }],
     ...overrides,
   }
 }
@@ -35,16 +36,22 @@ describe('TikTok metadata validators (5.8.10)', () => {
   })
 
   it('rejects caption copying title or hook', () => {
-    const d1 = baseDraft({ caption: 'Câu đêm ven hồ' })
+    const title =
+      'Câu đêm ven hồ — điểm soi mồi ban đêm nhiều người hay bỏ qua khi chọn vị trí câu dọc bờ hồ tự nhiên'
+    const d1 = baseDraft({ title, caption: title })
     expect(() => validateDraftTikTokMetadata(d1)).toThrow(/title/)
-    const d2 = baseDraft({ caption: d1.hook })
+    const hook =
+      'Đêm pin soi mồi — đừng bật thẳng mặt nước; quan sát tầng nước trước khi đổi điểm câu ban đêm ven hồ'
+    const d2 = baseDraft({ hook, caption: hook })
     expect(() => validateDraftTikTokMetadata(d2)).toThrow(/hook/)
   })
 
   it('rejects banned and duplicate hashtags', () => {
-    expect(() => validateDraftTikTokMetadata(baseDraft({ hashtags: ['#fyp', '#cauca', '#dem'] }))).toThrow(/spam/)
     expect(() =>
-      validateDraftTikTokMetadata(baseDraft({ hashtags: ['#cauca', '#cauca', '#demu'] })),
+      validateDraftTikTokMetadata(baseDraft({ hashtags: ['#fyp', '#cauca', '#dem', '#fishinglab'] })),
+    ).toThrow(/spam/)
+    expect(() =>
+      validateDraftTikTokMetadata(baseDraft({ hashtags: ['#cauca', '#cauca', '#demu', '#fishinglab'] })),
     ).toThrow(/trùng/)
   })
 

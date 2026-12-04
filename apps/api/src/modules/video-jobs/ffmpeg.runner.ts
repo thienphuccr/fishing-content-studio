@@ -5,9 +5,12 @@ import { defaultFontFile } from '../../media/default-font'
 import path from 'node:path'
 import { buildScriptImagesMuxVideoFilter } from '../../media/script-images-mux'
 import {
+  PORTRAIT_H,
+  PORTRAIT_W,
   SCRIPT_IMAGES_FPS,
   buildScriptImagesKenBurnsFilter,
 } from '../../media/vertical-portrait-fit'
+import { buildScriptRenderAmixFilter } from '../../media/script-audio-mix'
 import {
   buildSceneSegmentVideoFilter,
   buildXfadeFilterComplex,
@@ -179,6 +182,37 @@ export class FfmpegRunner {
     ])
   }
 
+  /** MP4 scene — giữ chuyển động nguồn; trim hoặc loop để khớp thời lượng cảnh; không Ken Burns. */
+  async renderScriptSceneFootageSegment(input: {
+    videoPath: string
+    outputPath: string
+    contentDurationSec: number
+    sourceDurationSec: number
+    sceneIndex: number
+    sceneCount: number
+    preset: VideoTransitionPreset
+    jobSeed: string
+  }) {
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const fileDuration = sceneVideoFileDurationSec(
+      input.contentDurationSec,
+      input.preset,
+      input.sceneIndex,
+      input.sceneCount,
+    )
+    const targetSec = Math.max(0.2, fileDuration)
+    const sourceSec = Math.max(0.05, input.sourceDurationSec)
+    const vf = `scale=${PORTRAIT_W}:${PORTRAIT_H}:force_original_aspect_ratio=increase,crop=${PORTRAIT_W}:${PORTRAIT_H},fps=${SCRIPT_IMAGES_FPS},format=yuv420p`
+
+    const args = ['-y']
+    if (sourceSec < targetSec - 0.08) {
+      const loops = Math.max(0, Math.ceil(targetSec / sourceSec) - 1)
+      args.push('-stream_loop', String(loops))
+    }
+    args.push('-i', input.videoPath, '-vf', vf, '-t', targetSec.toFixed(3), '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-r', '30', '-movflags', '+faststart', input.outputPath)
+    await this.run(this.ffmpegBin(), args)
+  }
+
   async concatScriptSceneVideos(input: {
     segmentPaths: string[]
     contentDurationsSec: number[]
@@ -240,6 +274,88 @@ export class FfmpegRunner {
     if (!/\bxfade\b/.test(filters)) {
       throw new Error('FFmpeg thiếu bộ lọc xfade. Không ghép chuyển cảnh được — chọn Không hiệu ứng hoặc nâng cấp FFmpeg.')
     }
+  }
+
+  /** Trích / lặp audio gốc từ clip MP4 cảnh — khớp durationSec (giây). */
+  async renderFootageSceneSourceAudioSegment(input: {
+    videoPath: string
+    durationSec: number
+    sourceDurationSec: number
+    volumePercent?: number
+    outputPath: string
+  }) {
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const targetSec = Math.max(0.2, input.durationSec)
+    const sourceSec = Math.max(0.05, input.sourceDurationSec)
+    const audio = await this.probeAudio(input.videoPath).catch(() => ({ codec: undefined, durationMs: 0 }))
+    if (!audio.codec) {
+      await this.renderSceneAudioSegment({ durationSec: targetSec, outputPath: input.outputPath })
+      return
+    }
+    const args = ['-y']
+    if (sourceSec < targetSec - 0.08) {
+      const loops = Math.max(0, Math.ceil(targetSec / sourceSec) - 1)
+      args.push('-stream_loop', String(loops))
+    }
+    const volume = Math.min(1, Math.max(0, (input.volumePercent ?? 20) / 100))
+    const af = volume > 0 ? `volume=${volume.toFixed(4)},apad` : 'volume=0,apad'
+    args.push(
+      '-i',
+      input.videoPath,
+      '-vn',
+      '-af',
+      af,
+      '-t',
+      targetSec.toFixed(3),
+      '-c:a',
+      'pcm_s16le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      input.outputPath,
+    )
+    await this.run(this.ffmpegBin(), args)
+  }
+
+  async mixScriptRenderAudioWav(input: {
+    voicePath: string
+    musicPath?: string | null
+    sourceMixPath?: string | null
+    durationSec: number
+    outputPath: string
+  }) {
+    await fs.promises.mkdir(path.dirname(input.outputPath), { recursive: true })
+    const seconds = Math.max(0.2, input.durationSec).toFixed(3)
+    const includeBgm = Boolean(input.musicPath)
+    const includeSource = Boolean(input.sourceMixPath)
+    if (!includeBgm && !includeSource) {
+      throw new Error('mixScriptRenderAudioWav cần nhạc nền và/hoặc audio nguồn.')
+    }
+    const filter = buildScriptRenderAmixFilter({
+      durationSec: input.durationSec,
+      includeBgm,
+      includeSourceAudio: includeSource,
+    })
+    const args = ['-y', '-i', input.voicePath]
+    if (includeBgm) args.push('-stream_loop', '-1', '-i', input.musicPath!)
+    if (includeSource) args.push('-i', input.sourceMixPath!)
+    args.push(
+      '-filter_complex',
+      filter,
+      '-map',
+      '[aout]',
+      '-t',
+      seconds,
+      '-c:a',
+      'pcm_s16le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      input.outputPath,
+    )
+    await this.run(this.ffmpegBin(), args)
   }
 
   async renderSceneAudioSegment(input: {

@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { isPrismaUniqueViolation } from '../../common/prisma-errors'
 import { Prisma } from '@prisma/client'
 import { orderByField, paginated, paginationArgs } from '../../common/pagination'
 import { PrismaService } from '../../database/prisma.service'
@@ -57,19 +58,31 @@ export class CalendarService {
 
   async create(userId: string, dto: CreatePostDto) {
     const scriptId = await this.ownedScriptId(userId, dto.scriptId)
-    return this.prisma.contentPost.create({
-      data: {
-        userId,
-        scriptId,
-        title: dto.title.trim(),
-        platform: dto.platform,
-        scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
-        publishedAt: dto.publishedAt ? new Date(dto.publishedAt) : null,
-        status: dto.status,
-        externalPostId: dto.externalPostId ?? null,
-        notes: dto.notes ?? '',
-      },
-    })
+    try {
+      return await this.prisma.contentPost.create({
+        data: {
+          userId,
+          scriptId,
+          title: dto.title.trim(),
+          platform: dto.platform,
+          scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
+          publishedAt: dto.publishedAt ? new Date(dto.publishedAt) : null,
+          status: dto.status,
+          externalPostId: dto.externalPostId ?? null,
+          notes: dto.notes ?? '',
+          caption: dto.caption ?? '',
+          hashtags: dto.hashtags ?? [],
+          postUrl: dto.postUrl ?? '',
+        },
+      })
+    } catch (error) {
+      if (scriptId && isPrismaUniqueViolation(error)) {
+        throw new ConflictException(
+          'Đã có bài đăng cho kịch bản và nền tảng này. Sửa bài hiện có trong lịch hoặc chi tiết kịch bản.',
+        )
+      }
+      throw error
+    }
   }
 
   async update(userId: string, id: string, dto: UpdatePostDto) {
@@ -90,6 +103,9 @@ export class CalendarService {
         ...(dto.status != null ? { status: dto.status } : {}),
         ...(dto.externalPostId !== undefined ? { externalPostId: dto.externalPostId } : {}),
         ...(dto.notes != null ? { notes: dto.notes } : {}),
+        ...(dto.caption != null ? { caption: dto.caption } : {}),
+        ...(dto.hashtags != null ? { hashtags: dto.hashtags } : {}),
+        ...(dto.postUrl != null ? { postUrl: dto.postUrl } : {}),
       },
     })
   }

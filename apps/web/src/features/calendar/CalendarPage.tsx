@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DataTable } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/Field'
 import { FilterBar, FilterSelect } from '@/components/ui/FilterBar'
 import { FormDialog } from '@/components/ui/FormDialog'
@@ -15,14 +16,23 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useToast } from '@/components/ui/Toast'
 import { useScripts } from '@/features/scripts/hooks'
 import { cn } from '@/lib/cn'
-import { dayKeyFromDate, dayKeyLocal, formatDateTime, fromDateTimeLocal, monthLabel, toDateTimeLocal } from '@/lib/format'
+import {
+  dayKeyFromDate,
+  dayKeyLocal,
+  formatDateFromLocalDate,
+  formatDateTime,
+  fromDateTimeLocal,
+  monthLabel,
+  toDateTimeLocal,
+} from '@/lib/format'
 import { POST_PLATFORM_LABEL, POST_STATUS_LABEL } from '@/lib/labels'
-import { emptyToNull } from '@/lib/params'
+import { emptyToNull, splitHashtags } from '@/lib/params'
+import { CalendarPlatformChip } from './CalendarPlatformChip'
 import { POST_PLATFORMS, POST_STATUSES, type ContentPost, type PostPlatform, type PostStatus } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { addDays, addMonths, isoDayEnd, isoDayStart, monthGrid, sameDay, startOfWeek, weekdayLabels } from './dates'
 import { usePostMutations, usePosts } from './hooks'
 import { postFormSchema, type PostFormValues } from './schema'
@@ -93,6 +103,9 @@ export function CalendarPage() {
       publishedAt: toDateTimeLocal(post.publishedAt),
       status: post.status,
       externalPostId: post.externalPostId ?? '',
+      caption: post.caption ?? '',
+      hashtags: (post.hashtags ?? []).join(' '),
+      postUrl: post.postUrl ?? '',
       notes: post.notes,
     })
     setEditing(post)
@@ -106,6 +119,9 @@ export function CalendarPage() {
     publishedAt: fromDateTimeLocal(values.publishedAt ?? ''),
     status: values.status,
     externalPostId: emptyToNull(values.externalPostId),
+    caption: values.caption?.trim() ?? '',
+    hashtags: splitHashtags(values.hashtags ?? ''),
+    postUrl: values.postUrl?.trim() ?? '',
     notes: values.notes,
   })
 
@@ -155,7 +171,7 @@ export function CalendarPage() {
           </Button>
           <p className="min-w-40 text-center text-sm font-semibold text-ink">
             {view === 'week'
-              ? `${startOfWeek(cursor).toLocaleDateString('vi-VN')} - ${addDays(startOfWeek(cursor), 6).toLocaleDateString('vi-VN')}`
+              ? `${formatDateFromLocalDate(startOfWeek(cursor))} - ${formatDateFromLocalDate(addDays(startOfWeek(cursor), 6))}`
               : monthLabel(cursor.getFullYear(), cursor.getMonth())}
           </p>
           <Button
@@ -343,12 +359,46 @@ export function CalendarPage() {
           </div>
           <div>
             <Label htmlFor="post-scheduled">Lên lịch</Label>
-            <Input id="post-scheduled" type="datetime-local" {...form.register('scheduledAt')} />
+            <Controller
+              name="scheduledAt"
+              control={form.control}
+              render={({ field }) => (
+                <DateTimePicker
+                  id="post-scheduled"
+                  value={field.value ?? ''}
+                  onBlur={field.onBlur}
+                  onChange={field.onChange}
+                />
+              )}
+            />
           </div>
           <div>
             <Label htmlFor="post-published">Đã đăng</Label>
-            <Input id="post-published" type="datetime-local" {...form.register('publishedAt')} />
+            <Controller
+              name="publishedAt"
+              control={form.control}
+              render={({ field }) => (
+                <DateTimePicker
+                  id="post-published"
+                  value={field.value ?? ''}
+                  onBlur={field.onBlur}
+                  onChange={field.onChange}
+                />
+              )}
+            />
           </div>
+        </div>
+        <div>
+          <Label htmlFor="post-caption">Caption</Label>
+          <Textarea id="post-caption" {...form.register('caption')} />
+        </div>
+        <div>
+          <Label htmlFor="post-hashtags">Hashtag (cách nhau bởi dấu cách)</Label>
+          <Input id="post-hashtags" {...form.register('hashtags')} />
+        </div>
+        <div>
+          <Label htmlFor="post-url">Link bài đăng</Label>
+          <Input id="post-url" type="url" placeholder="https://..." {...form.register('postUrl')} />
         </div>
         <div>
           <Label htmlFor="post-notes">Ghi chú</Label>
@@ -429,10 +479,11 @@ function MonthView({
                   <button
                     key={post.id}
                     type="button"
-                    className="block w-full truncate rounded-md bg-indigo-50 px-1.5 py-0.5 text-left text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-100"
+                    className="flex w-full items-center gap-1 truncate rounded-md bg-indigo-50 px-1 py-0.5 text-left text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-100"
                     onClick={() => onEdit(post)}
                   >
-                    {POST_PLATFORM_LABEL[post.platform]} · {post.title}
+                    <CalendarPlatformChip platform={post.platform} />
+                    <span className="truncate">{post.title}</span>
                   </button>
                 ))}
                 {dayPosts.length > 3 ? <p className="text-[11px] text-slate-400">+{dayPosts.length - 3}</p> : null}
@@ -473,8 +524,10 @@ function WeekView({
                 className="w-full rounded-xl bg-white p-2 text-left"
                 onClick={() => onEdit(post)}
               >
-                <p className="truncate text-xs font-medium text-ink">{post.title}</p>
-                <p className="text-[11px] text-slate-500">{POST_PLATFORM_LABEL[post.platform]}</p>
+                <p className="flex items-center gap-1 truncate text-xs font-medium text-ink">
+                  <CalendarPlatformChip platform={post.platform} />
+                  <span className="truncate">{post.title}</span>
+                </p>
               </button>
             ))}
           </div>
@@ -493,6 +546,9 @@ function emptyPost(scheduledAt = ''): PostFormValues {
     publishedAt: '',
     status: 'PLANNED',
     externalPostId: '',
+    caption: '',
+    hashtags: '',
+    postUrl: '',
     notes: '',
   }
 }

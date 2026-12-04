@@ -9,6 +9,7 @@ import { validateDraftNarrationDuration } from './llm-narration-duration'
 import { validateDraftNarrationQuality } from './llm-narration-quality'
 import { validateDraftNarrationVoice } from './llm-narration-voice'
 import { validateDraftTechnicalPlausibility } from './llm-technical-plausibility'
+import { validateDraftScriptQualityGuard } from './llm-script-quality-guard'
 import { validateDraftSeriesGuard, validateDraftTikTokMetadata } from './llm-tiktok-metadata'
 import type { LlmDraft } from './llm.types'
 
@@ -23,6 +24,7 @@ export type DraftPipelineStage =
   | 'quality_duration'
   | 'quality_scene'
   | 'quality_technical'
+  | 'quality_script_guard'
   | 'quality_tiktok'
   | 'quality_caption'
 
@@ -93,6 +95,7 @@ export function runDraftPipelineOnDraft(
   runStage('quality_duration', 'duration_limit', () => validateDraftNarrationDuration(draft, plan))
   runStage('quality_scene', 'scene_distinct', () => validateDraftSceneDistinctness(draft))
   runStage('quality_technical', 'technical_plausibility', () => validateDraftTechnicalPlausibility(draft))
+  runStage('quality_script_guard', 'script_quality_guard', () => validateDraftScriptQualityGuard(draft))
   runStage('quality_tiktok', 'tiktok_metadata', () => {
     validateDraftSeriesGuard(draft)
     validateDraftTikTokMetadata(draft)

@@ -109,6 +109,9 @@ model User {
   videoJobs            VideoJob[]
   generatedImageAssets GeneratedImageAsset[]
   draftRecoveries        DraftRecovery[]
+  imageQaRuns          ImageQaRun[]
+  imageQaFeedbacks     ImageQaFeedback[]
+  publishingSettings   UserPublishingSettings?
 }
 
 model Idea {
@@ -164,6 +167,8 @@ model Script {
   scenes            ScriptScene[]
   posts             ContentPost[]
   videoJobs         VideoJob[]
+  imageQaRuns       ImageQaRun[]
+  imageQaFeedbacks  ImageQaFeedback[]
 
   @@index([userId])
   @@index([userId, status])
@@ -201,6 +206,11 @@ model DraftRecovery {
   @@index([ideaId])
 }
 
+enum SceneRenderMediaKind {
+  IMAGE
+  VIDEO
+}
+
 model ScriptScene {
   id                String   @id @default(uuid())
   scriptId          String
@@ -212,6 +222,9 @@ model ScriptScene {
   imagePromptEn     String   @default("")
   screenText        String   @default("")
   transition        String   @default("")
+  renderMediaKind        SceneRenderMediaKind @default(IMAGE)
+  keepFootageAudio       Boolean              @default(false)
+  footageAudioVolumePercent Int               @default(20)
   footageAssetId         String?
   footage                FootageAsset? @relation(fields: [footageAssetId], references: [id], onDelete: SetNull)
   generatedImageAssetId  String?
@@ -251,6 +264,60 @@ model GeneratedImageAsset {
   @@index([userId, sceneId])
 }
 
+model ImageQaRun {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scriptId           String
+  script             Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  assetKind          String
+  sceneId            String?
+  imageAssetId       String?
+  coverStoredName    String   @default("")
+  assetContentHash   String
+  lockVersion        Int
+  snapshotHash       String
+  qaPolicyVersion    String
+  modelId            String
+  status             String
+  userApproval       String   @default("PENDING")
+  overrideReason     String   @default("")
+  summary            String   @default("")
+  findings           Json     @default("[]")
+  unverifiableChecks Json     @default("[]")
+  checkedAt          DateTime?
+  errorMessage       String   @default("")
+  contractFingerprint String  @default("")
+  referencePackHash  String   @default("")
+  promptTokens       Int      @default(0)
+  completionTokens   Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([userId, scriptId])
+  @@index([scriptId, assetKind, sceneId])
+  @@index([scriptId, imageAssetId])
+  @@index([scriptId, assetContentHash, snapshotHash, qaPolicyVersion])
+}
+
+model ImageQaFeedback {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scriptId    String
+  script      Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  sourceRunId String
+  kind        String
+  category    String
+  summary     String   @default("")
+  ruleHint    String   @default("")
+  sceneOrder  Int?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, scriptId])
+  @@index([scriptId, kind])
+}
+
 model ContentPost {
   id             String          @id @default(uuid())
   userId         String
@@ -258,6 +325,8 @@ model ContentPost {
   scriptId       String?
   script         Script?         @relation(fields: [scriptId], references: [id], onDelete: SetNull)
   title          String
+  caption        String          @default("")
+  hashtags       String[]        @default([])
   platform       PostPlatform
   scheduledAt    DateTime?
   publishedAt    DateTime?
@@ -275,6 +344,23 @@ model ContentPost {
   @@index([userId, platform])
   @@index([scheduledAt])
   @@index([scriptId])
+  @@index([userId, scriptId, platform])
+  @@unique([userId, scriptId, platform])
+}
+
+model UserPublishingSettings {
+  userId                  String   @id
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandName               String   @default("Fish & Tree")
+  tiktokChannelUrl        String   @default("")
+  facebookPageUrl         String   @default("")
+  youtubeChannelUrl       String   @default("")
+  websiteUrl              String   @default("")
+  platformTiktokEnabled   Boolean  @default(true)
+  platformFacebookEnabled Boolean  @default(true)
+  platformYoutubeEnabled  Boolean  @default(false)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 }
 
 model Product {
@@ -318,14 +404,14 @@ model PostAnalytics {
   contentPostId String
   contentPost   ContentPost @relation(fields: [contentPostId], references: [id], onDelete: Cascade)
   recordedAt    DateTime
-  views         Int         @default(0)
-  likes         Int         @default(0)
-  comments      Int         @default(0)
-  shares        Int         @default(0)
-  saves         Int         @default(0)
-  clicks        Int         @default(0)
-  orders        Int         @default(0)
-  revenue       Int         @default(0)
+  views         Int?
+  likes         Int?
+  comments      Int?
+  shares        Int?
+  saves         Int?
+  clicks        Int?
+  orders        Int?
+  revenue       Int?
   notes         String      @default("")
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -365,6 +451,8 @@ model FootageAsset {
   durationMs   Int        @default(0)
   width        Int        @default(0)
   height       Int        @default(0)
+  hasAudioStream   Boolean @default(false)
+  audioMetaProbed  Boolean @default(false)
   createdAt    DateTime   @default(now())
   jobs            VideoJob[]
   scriptScenes    ScriptScene[]

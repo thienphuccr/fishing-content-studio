@@ -1,4 +1,4 @@
-import { ScriptStatus } from '@prisma/client'
+import { PostPlatform, PostStatus, ScriptStatus } from '@prisma/client'
 import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator'
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto'
 
@@ -17,4 +17,12 @@ export class QueryScriptDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   ideaId?: string
+
+  @IsOptional()
+  @IsEnum(PostPlatform)
+  publishPlatform?: PostPlatform
+
+  @IsOptional()
+  @IsEnum(PostStatus)
+  publishPostStatus?: PostStatus
 }

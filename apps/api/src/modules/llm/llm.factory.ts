@@ -1,6 +1,12 @@
 import { FakeLlmAdapter } from './fake-llm.adapter'
 import { GeminiLlmAdapter } from './gemini.adapter'
-import { llmProvider, type LlmAdapter, type LlmDraftInput } from './llm.types'
+import type { TikTokCaptionScriptContext } from '@fcs/shared'
+import {
+  llmProvider,
+  type LlmAdapter,
+  type LlmDraftInput,
+  type TikTokCaptionLlmResult,
+} from './llm.types'
 
 export function createLlmAdapter(providerRaw = llmProvider()): LlmAdapter {
   const provider = (providerRaw || 'gemini').trim().toLowerCase()
@@ -22,7 +28,18 @@ export class ConfigLlmAdapter implements LlmAdapter {
     return this.adapter().suggestIdeas(input)
   }
 
+  classifyQuickIdeaTitle(title: string) {
+    return this.adapter().classifyQuickIdeaTitle(title)
+  }
+
   fetchDraftPayload(input: LlmDraftInput) {
     return this.adapter().fetchDraftPayload(input)
+  }
+
+  generateTikTokCaption(
+    prompt: string,
+    script: TikTokCaptionScriptContext,
+  ): Promise<TikTokCaptionLlmResult> {
+    return this.adapter().generateTikTokCaption(prompt, script)
   }
 }

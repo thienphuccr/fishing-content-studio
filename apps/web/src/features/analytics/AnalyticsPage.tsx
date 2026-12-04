@@ -5,8 +5,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DataTable } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { DateTimePicker } from '@/components/ui/DateTimePicker'
 import { FieldError, Input, Label, Select, Textarea } from '@/components/ui/Field'
-import { FilterBar } from '@/components/ui/FilterBar'
+import { FilterBar, FilterSelect } from '@/components/ui/FilterBar'
 import { FormDialog } from '@/components/ui/FormDialog'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -17,11 +18,13 @@ import { StatCard } from '@/components/ui/StatCard'
 import { useToast } from '@/components/ui/Toast'
 import { usePosts } from '@/features/calendar/hooks'
 import { formatDateTime, formatNumber, formatVnd, fromDateTimeLocal, toDateTimeLocal } from '@/lib/format'
+import { POST_PLATFORM_LABEL } from '@/lib/labels'
+import { POST_PLATFORMS } from '@/types/api'
 import type { PostAnalytics } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { BarChart3, Eye, Heart, MessageCircle, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { analyticsDateParams } from './api'
 import { useAnalytics, useAnalyticsMutations, useAnalyticsSummary } from './hooks'
 import { analyticsFormSchema, type AnalyticsFormValues } from './schema'
@@ -33,6 +36,7 @@ export function AnalyticsPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [contentPostId, setContentPostId] = useState('')
+  const [platform, setPlatform] = useState('')
   const [editing, setEditing] = useState<PostAnalytics | null | 'new'>(null)
   const [pendingDelete, setPendingDelete] = useState<PostAnalytics | null>(null)
 
@@ -43,8 +47,9 @@ export function AnalyticsPage() {
       from: dates.from,
       to: dates.to,
       contentPostId: contentPostId || undefined,
+      platform: (platform || undefined) as import('@/types/api').PostPlatform | undefined,
     }
-  }, [search, from, to, contentPostId])
+  }, [search, from, to, contentPostId, platform])
 
   const listQuery = {
     ...filters,
@@ -146,7 +151,7 @@ export function AnalyticsPage() {
       <PageHeader
         size="lg"
         title="Phân tích"
-        description="KPI và biểu đồ theo toàn bộ bộ lọc, không phụ thuộc trang bảng."
+        description="KPI và biểu đồ theo bộ lọc. Tổng lượt xem là cộng đa nền tảng / nhiều bản ghi, không phải người xem duy nhất."
         actions={
           <Button variant="soft" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
             Thêm số liệu
@@ -182,6 +187,14 @@ export function AnalyticsPage() {
                 aria-label="Đến ngày"
               />
             </label>
+            <FilterSelect label="Nền tảng" value={platform} onChange={(event) => { setPlatform(event.target.value); setPage(1) }}>
+              <option value="">Tất cả</option>
+              {POST_PLATFORMS.map((item) => (
+                <option key={item} value={item}>
+                  {POST_PLATFORM_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
             <label className="block min-w-0 w-full lg:max-w-64">
               <span className="mb-1 block text-[11px] font-medium text-muted">Bài đăng</span>
               <Select
@@ -207,9 +220,9 @@ export function AnalyticsPage() {
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           size="lg"
-          label="Lượt xem"
+          label="Lượt xem (tổng đa nền tảng)"
           value={totals?.totalViews ?? 0}
-          hint={`${formatNumber(totals?.totalRecords ?? 0)} bản ghi · ${formatNumber(totals?.publishedScripts ?? 0)} kịch bản đã đăng`}
+          hint={`Cộng theo bản ghi · ${formatNumber(totals?.totalRecords ?? 0)} mốc · không phải reach duy nhất`}
           icon={<Eye className="h-7 w-7 text-white" strokeWidth={2.25} />}
           tone="amber"
         />
@@ -267,14 +280,14 @@ export function AnalyticsPage() {
             rows={rows}
             columns={[
               { key: 'recordedAt', header: 'Thời điểm', render: (row) => formatDateTime(row.recordedAt) },
-              { key: 'views', header: 'Lượt xem', render: (row) => formatNumber(row.views) },
-              { key: 'likes', header: 'Thích', render: (row) => formatNumber(row.likes) },
-              { key: 'comments', header: 'Bình luận', render: (row) => formatNumber(row.comments) },
-              { key: 'shares', header: 'Chia sẻ', render: (row) => formatNumber(row.shares) },
-              { key: 'saves', header: 'Lưu', render: (row) => formatNumber(row.saves) },
-              { key: 'clicks', header: 'Nhấp', render: (row) => formatNumber(row.clicks) },
-              { key: 'orders', header: 'Đơn', render: (row) => formatNumber(row.orders) },
-              { key: 'revenue', header: 'Doanh thu', render: (row) => formatVnd(row.revenue) },
+              { key: 'views', header: 'Lượt xem', render: (row) => formatAnalyticsMetric(row.views) },
+              { key: 'likes', header: 'Thích', render: (row) => formatAnalyticsMetric(row.likes) },
+              { key: 'comments', header: 'Bình luận', render: (row) => formatAnalyticsMetric(row.comments) },
+              { key: 'shares', header: 'Chia sẻ', render: (row) => formatAnalyticsMetric(row.shares) },
+              { key: 'saves', header: 'Lưu', render: (row) => formatAnalyticsMetric(row.saves) },
+              { key: 'clicks', header: 'Nhấp', render: (row) => formatAnalyticsMetric(row.clicks) },
+              { key: 'orders', header: 'Đơn', render: (row) => formatAnalyticsMetric(row.orders) },
+              { key: 'revenue', header: 'Doanh thu', render: (row) => formatAnalyticsRevenue(row.revenue) },
               {
                 key: 'actions',
                 header: '',
@@ -326,8 +339,20 @@ export function AnalyticsPage() {
         </div>
         <div>
           <Label htmlFor="an-time">Thời điểm</Label>
-          <Input id="an-time" type="datetime-local" {...form.register('recordedAt')} />
+          <Controller
+            name="recordedAt"
+            control={form.control}
+            render={({ field }) => (
+              <DateTimePicker
+                id="an-time"
+                value={field.value ?? ''}
+                onBlur={field.onBlur}
+                onChange={field.onChange}
+              />
+            )}
+          />
         </div>
+        <p className="text-xs text-muted">Để trống = chưa nhập. Nhập 0 = đã nhập nhưng không có lượt/tương tác.</p>
         <div className="grid gap-4 sm:grid-cols-4">
           {(
             [
@@ -343,7 +368,23 @@ export function AnalyticsPage() {
           ).map(([field, label]) => (
             <div key={field}>
               <Label htmlFor={`an-${field}`}>{label}</Label>
-              <Input id={`an-${field}`} type="number" min={0} {...form.register(field, { valueAsNumber: true })} />
+              <Controller
+                name={field}
+                control={form.control}
+                render={({ field: metricField }) => (
+                  <Input
+                    id={`an-${field}`}
+                    type="number"
+                    min={0}
+                    value={metricField.value === null ? '' : metricField.value}
+                    onBlur={metricField.onBlur}
+                    onChange={(event) => {
+                      const raw = event.target.value
+                      metricField.onChange(raw === '' ? null : Number(raw))
+                    }}
+                  />
+                )}
+              />
             </div>
           ))}
         </div>
@@ -372,18 +413,28 @@ export function AnalyticsPage() {
   )
 }
 
+function formatAnalyticsMetric(value: number | null | undefined) {
+  if (value == null) return '—'
+  return formatNumber(value)
+}
+
+function formatAnalyticsRevenue(value: number | null | undefined) {
+  if (value == null) return '—'
+  return formatVnd(value)
+}
+
 function emptyAnalytics(): AnalyticsFormValues {
   return {
     contentPostId: '',
     recordedAt: '',
-    views: 0,
-    likes: 0,
-    comments: 0,
-    shares: 0,
-    saves: 0,
-    clicks: 0,
-    orders: 0,
-    revenue: 0,
+    views: null,
+    likes: null,
+    comments: null,
+    shares: null,
+    saves: null,
+    clicks: null,
+    orders: null,
+    revenue: null,
     notes: '',
   }
 }

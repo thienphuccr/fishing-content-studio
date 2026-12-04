@@ -88,7 +88,10 @@ const sceneItemGeminiSchemaPlain: Schema = {
   properties: {
     narration: { type: Type.STRING },
     screenText: { type: Type.STRING },
-    durationSeconds: { type: Type.NUMBER },
+    durationSeconds: {
+      type: Type.NUMBER,
+      description: 'Positive integer seconds only — never a decimal.',
+    },
     sceneVisual: buildSceneVisualGeminiSchema(),
     imagePromptEn: geminiStringProp(`English, ≥${IMAGE_PROMPT_EN_MIN} chars`),
   },
@@ -108,7 +111,10 @@ function buildSceneItemGeminiSchemaWithNarrationHints(
         description: `Vietnamese only. ONE beat per scene, 1–2 short sentences. ALL scenes combined ≤${hints.totalMaxChars} chars. Scene 1 ≤~${hints.scene1MaxChars}; middle ≤~${hints.typicalSceneMaxChars}. Not caption/imagePromptEn length.`,
       },
       screenText: { type: Type.STRING },
-      durationSeconds: { type: Type.NUMBER },
+      durationSeconds: {
+        type: Type.NUMBER,
+        description: 'Positive integer seconds only — never a decimal.',
+      },
       sceneVisual: buildSceneVisualGeminiSchema(),
       imagePromptEn: geminiStringProp(`English, ≥${IMAGE_PROMPT_EN_MIN} chars`),
     },

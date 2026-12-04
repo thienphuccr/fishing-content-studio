@@ -16,11 +16,20 @@ import { useToast } from '@/components/ui/Toast'
 import { useIdea, useIdeas } from '@/features/ideas/hooks'
 import { LlmProviderBadge } from '@/features/llm/LlmProviderBadge'
 import { formatDurationFromMs } from '@/lib/format'
-import { ScriptListTikTokPublishedCell, ScriptListTimeCell } from './script-timestamps'
-import { SCRIPT_PRODUCTION_MODE_LABEL, SCRIPT_STATUS_LABEL } from '@/lib/labels'
+import { getPublishingSettings } from '@/features/publishing/api'
+import { ScriptListPlatformPublishCell } from './ScriptListPlatformPublishCell'
+import { ScriptListTimeCell } from './script-timestamps'
+import { POST_PLATFORM_LABEL, POST_STATUS_LABEL, SCRIPT_PRODUCTION_MODE_LABEL, SCRIPT_STATUS_LABEL } from '@/lib/labels'
+import {
+  DEFAULT_LIST_SORT_PRESET,
+  LIST_SORT_PRESET_IDS,
+  LIST_SORT_PRESET_LABEL,
+  listSortFromPreset,
+  type ListSortPresetId,
+} from '@/lib/list-sort-presets'
 import { emptyToNull, splitHashtags } from '@/lib/params'
 import { useFootage } from '@/features/video/hooks'
-import { SCRIPT_STATUSES, type Script, type ScriptProductionMode, type ScriptStatus } from '@/types/api'
+import { POST_PLATFORMS, POST_STATUSES, SCRIPT_STATUSES, type PostPlatform, type PostStatus, type Script, type ScriptProductionMode, type ScriptStatus } from '@/types/api'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { FileText, Film, Link as LinkIcon, Plus, Sparkles } from 'lucide-react'
 import {
@@ -28,14 +37,17 @@ import {
   VISUAL_STYLES,
   VISUAL_STYLE_LABELS,
   previewDraftPlan,
+  extractScriptIntroductionBody,
   type VisualStyle,
 } from '@fcs/shared'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ApiErrorDetails } from '@/lib/api'
 import { useScriptMutations, useScripts } from './hooks'
 import { ScriptTableActions } from './ScriptTableActions'
+import { buildScriptEditPayload } from './script-edit-payload'
 import { scriptFormSchema, type ScriptFormValues } from './schema'
 
 export function ScriptsPage() {
@@ -48,9 +60,12 @@ export function ScriptsPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
-  const [sort, setSort] = useState('updatedAt')
-  const [order, setOrder] = useState<'asc' | 'desc'>('desc')
+  const [publishPlatform, setPublishPlatform] = useState('')
+  const [publishPostStatus, setPublishPostStatus] = useState('')
+  const [sortPreset, setSortPreset] = useState<ListSortPresetId>(DEFAULT_LIST_SORT_PRESET)
+  const { sort, order } = listSortFromPreset(sortPreset)
   const [editing, setEditing] = useState<Script | null | 'new'>(null)
+  const [editBaseline, setEditBaseline] = useState<ScriptFormValues | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Script | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiTopic, setAiTopic] = useState('')
@@ -89,8 +104,29 @@ export function ScriptsPage() {
     order,
     status: (status || undefined) as ScriptStatus | undefined,
     ideaId: ideaIdFilter || undefined,
+    publishPlatform: (publishPlatform || undefined) as PostPlatform | undefined,
+    publishPostStatus: (publishPostStatus || undefined) as PostStatus | undefined,
   }
   const { data, isLoading, isError, error, refetch } = useScripts(query)
+  const publishingSettings = useQuery({
+    queryKey: ['publishing-settings'],
+    queryFn: getPublishingSettings,
+    staleTime: 60_000,
+  })
+  const enabledPublishPlatforms = useMemo((): PostPlatform[] => {
+    const settings = publishingSettings.data
+    if (!settings) return ['TIKTOK', 'FACEBOOK_REELS']
+    const platforms: PostPlatform[] = []
+    if (settings.platformTiktokEnabled) platforms.push('TIKTOK')
+    if (settings.platformFacebookEnabled) platforms.push('FACEBOOK_REELS')
+    if (settings.platformYoutubeEnabled) platforms.push('YOUTUBE_SHORTS')
+    return platforms
+  }, [publishingSettings.data])
+  const platformColumnHeader: Record<PostPlatform, string> = {
+    TIKTOK: 'TikTok',
+    FACEBOOK_REELS: 'Facebook',
+    YOUTUBE_SHORTS: 'YouTube',
+  }
   const ideas = useIdeas({ page: 1, limit: 100, sort: 'title', order: 'asc' })
   const filteredIdeaQuery = useIdea(ideaIdFilter || null)
   const ideaFilterTitle =
@@ -114,15 +150,16 @@ export function ScriptsPage() {
 
   const openCreate = () => {
     form.reset(emptyScript())
+    setEditBaseline(null)
     setEditing('new')
   }
 
   const openEdit = (script: Script) => {
-    form.reset({
+    const values: ScriptFormValues = {
       title: script.title,
       ideaId: script.ideaId ?? '',
       hook: script.hook,
-      introduction: script.introduction,
+      introduction: extractScriptIntroductionBody(script.introduction ?? ''),
       mainContent: script.mainContent,
       conclusion: script.conclusion,
       caption: script.caption,
@@ -130,7 +167,9 @@ export function ScriptsPage() {
       estimatedDuration: script.estimatedDuration,
       voiceStyle: script.voiceStyle,
       status: script.status,
-    })
+    }
+    form.reset(values)
+    setEditBaseline(values)
     setEditing(script)
   }
 
@@ -148,23 +187,37 @@ export function ScriptsPage() {
     status: values.status,
   })
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    try {
-      if (editing === 'new') {
-        const created = await mutations.create.mutateAsync(toPayload(values))
-        toast.success('Đã tạo kịch bản')
+  const onSubmit = form.handleSubmit(
+    async (values) => {
+      try {
+        if (editing === 'new') {
+          const created = await mutations.create.mutateAsync(toPayload(values))
+          toast.success('Đã tạo kịch bản')
+          setEditing(null)
+          setEditBaseline(null)
+          navigate(`/scripts/${created.id}`, { state: { scriptsListReturn } })
+          return
+        }
+        if (editing && editBaseline) {
+          const payload = buildScriptEditPayload(editBaseline, values)
+          if (Object.keys(payload).length === 0) {
+            toast.success('Không có thay đổi.')
+            setEditing(null)
+            setEditBaseline(null)
+            return
+          }
+          await mutations.update.mutateAsync({ id: editing.id, payload })
+          toast.success('Đã cập nhật kịch bản')
+        }
         setEditing(null)
-        navigate(`/scripts/${created.id}`, { state: { scriptsListReturn } })
-        return
+        setEditBaseline(null)
+      } catch (caught) {
+        toast.error(caught instanceof Error ? caught.message : 'Không lưu được kịch bản')
       }
-      if (editing) {
-        await mutations.update.mutateAsync({ id: editing.id, payload: toPayload(values) })
-        toast.success('Đã cập nhật kịch bản')
-      }
-      setEditing(null)
-    } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : 'Không lưu được kịch bản')
-    }
+    },
+  (_errors) => {
+    const first = Object.values(_errors).find((entry) => entry?.message)
+    toast.error(first?.message ? String(first.message) : 'Kiểm tra lại các ô lỗi trong form.')
   })
 
   if (isLoading) return <LoadingState />
@@ -240,6 +293,50 @@ export function ScriptsPage() {
                 </option>
               ))}
             </FilterSelect>
+            <FilterSelect
+              label="Nền tảng xuất bản"
+              value={publishPlatform}
+              onChange={(event) => {
+                setPublishPlatform(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {POST_PLATFORMS.map((item) => (
+                <option key={item} value={item}>
+                  {POST_PLATFORM_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Trạng thái bài đăng"
+              value={publishPostStatus}
+              onChange={(event) => {
+                setPublishPostStatus(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {POST_STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {POST_STATUS_LABEL[item]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Sắp xếp"
+              value={sortPreset}
+              onChange={(event) => {
+                setSortPreset(event.target.value as ListSortPresetId)
+                setPage(1)
+              }}
+            >
+              {LIST_SORT_PRESET_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {LIST_SORT_PRESET_LABEL[id]}
+                </option>
+              ))}
+            </FilterSelect>
           </FilterBar>
         </CardToolbar>
 
@@ -257,16 +354,6 @@ export function ScriptsPage() {
       ) : (
         <DataTable
           rows={rows}
-          sort={sort}
-          order={order}
-          onSort={(key) => {
-            if (sort === key) setOrder((current) => (current === 'asc' ? 'desc' : 'asc'))
-            else {
-              setSort(key)
-              setOrder('asc')
-            }
-            setPage(1)
-          }}
           onRowClick={(row) => navigate(`/scripts/${row.id}`, { state: { scriptsListReturn } })}
           columns={[
             {
@@ -279,11 +366,10 @@ export function ScriptsPage() {
             {
               key: 'title',
               header: 'Tiêu đề',
-              sortable: true,
               render: (row) => (
-                <span className="inline-flex items-center gap-2 font-medium text-ink">
-                  <FileText className="h-4 w-4 text-indigo-600" />
-                  {row.title}
+                <span className="inline-flex min-w-0 items-center gap-2 font-medium text-ink">
+                  <FileText className="h-4 w-4 shrink-0 text-indigo-600" />
+                  <span className="truncate">{row.title}</span>
                 </span>
               ),
             },
@@ -295,34 +381,34 @@ export function ScriptsPage() {
             {
               key: 'status',
               header: 'Trạng thái',
-              sortable: true,
               render: (row) => <StatusBadge value={row.status} label={SCRIPT_STATUS_LABEL[row.status]} />,
             },
             {
               key: 'createdAt',
               header: 'Ngày tạo',
-              sortable: true,
               render: (row) => <ScriptListTimeCell iso={row.createdAt} />,
             },
             {
               key: 'updatedAt',
               header: 'Cập nhật',
-              sortable: true,
               className: 'hidden xl:table-cell',
               render: (row) => (
                 <ScriptListTimeCell
                   iso={row.updatedAt}
-                  title={`Lần sửa gần nhất (khác thời điểm xác nhận đăng TikTok)`}
+                  title="Lần sửa gần nhất (khác thời điểm xác nhận đăng)"
                 />
               ),
             },
-            {
-              key: 'tiktokPublished',
-              header: 'Đã đăng TikTok',
-              render: (row) => (
-                <ScriptListTikTokPublishedCell status={row.status} publishInfo={row.publishInfo} />
-              ),
-            },
+            ...enabledPublishPlatforms.map((platform) => ({
+              key: `published-${platform}`,
+              header: platformColumnHeader[platform],
+              className: 'px-2 text-center',
+              group: { id: 'published', label: 'Đã đăng' },
+              render: (row: Script) => {
+                const summary = row.platformPublishing?.find((item) => item.platform === platform)
+                return <ScriptListPlatformPublishCell row={summary} />
+              },
+            })),
             {
               key: 'actions',
               header: '',
@@ -356,7 +442,10 @@ export function ScriptsPage() {
       <FormDialog
         open={editing !== null}
         title={editing === 'new' ? 'Thêm kịch bản' : 'Sửa kịch bản'}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null)
+          setEditBaseline(null)
+        }}
         onSubmit={onSubmit}
         submitting={mutations.create.isPending || mutations.update.isPending}
         wide
@@ -403,7 +492,9 @@ export function ScriptsPage() {
         </div>
         <div>
           <Label htmlFor="script-intro">Mở đầu</Label>
+          <p className="mb-1 text-[11px] text-muted">Chỉ nội dung mở đầu (VISUAL_BIBLE, v.v.) — metadata hệ thống không hiển thị ở đây.</p>
           <Textarea id="script-intro" {...form.register('introduction')} />
+          <FieldError message={form.formState.errors.introduction?.message} />
         </div>
         <div>
           <Label htmlFor="script-main">Nội dung chính</Label>

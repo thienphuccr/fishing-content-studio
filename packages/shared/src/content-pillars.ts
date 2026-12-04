@@ -78,3 +78,17 @@ export function resolveContentPillarForIdea(input: { category: string; notes?: s
   if (fromNotes) return fromNotes
   return UNAMBIGUOUS_CATEGORY_PILLAR[input.category]
 }
+
+/** Đếm ý tưởng theo nhóm nội dung — mỗi ý tưởng tối đa một nhóm (đồng bộ trang Chủ đề). */
+export function buildIdeasByContentPillarCounts(
+  ideas: ReadonlyArray<{ category: string; notes?: string | null }>,
+): { counts: Record<ContentPillar, number>; unassigned: number } {
+  const counts = Object.fromEntries(CONTENT_PILLARS.map((pillar) => [pillar, 0])) as Record<ContentPillar, number>
+  let unassigned = 0
+  for (const idea of ideas) {
+    const pillar = resolveContentPillarForIdea({ category: idea.category, notes: idea.notes ?? '' })
+    if (pillar) counts[pillar] += 1
+    else unassigned += 1
+  }
+  return { counts, unassigned }
+}

@@ -54,8 +54,13 @@ export function LineChart({
     return <p className="py-8 text-center text-sm text-muted">Chưa có dữ liệu</p>
   }
 
-  const values = items.map((item) => Number(item[valueKey] ?? 0))
-  const max = Math.max(...values, 1)
+  const values = items.map((item) => {
+    const raw = item[valueKey]
+    if (raw === null || raw === undefined || raw === '') return null
+    return Number(raw)
+  })
+  const defined = values.filter((v): v is number => v !== null && Number.isFinite(v))
+  const max = Math.max(...defined, 1)
   const width = wide ? 1120 : 640
   const height = showAxes ? 240 : 180
   const padL = showAxes ? (wide ? 40 : 44) : 16
@@ -66,11 +71,23 @@ export function LineChart({
   const innerH = height - padT - padB
   const coords = values.map((value, index) => {
     const x = padL + (index * innerW) / Math.max(values.length - 1, 1)
+    if (value === null) return { x, y: null, value: null as number | null }
     const y = padT + innerH - (value / max) * innerH
     return { x, y, value }
   })
-  const line = coords.map((point) => `${point.x},${point.y}`).join(' ')
-  const area = `${padL},${padT + innerH} ${line} ${padL + innerW},${padT + innerH}`
+  const lineSegments: string[] = []
+  let segment: string[] = []
+  for (const point of coords) {
+    if (point.y === null) {
+      if (segment.length > 0) {
+        lineSegments.push(segment.join(' '))
+        segment = []
+      }
+      continue
+    }
+    segment.push(`${point.x},${point.y}`)
+  }
+  if (segment.length > 0) lineSegments.push(segment.join(' '))
   const ticks = [...new Set([0, Math.round(max / 2), max])]
   const xLabelEvery = Math.max(1, Math.ceil(items.length / 7))
 
@@ -113,17 +130,26 @@ export function LineChart({
               )
             })
           : null}
-        <polyline fill="rgba(71,120,245,0.10)" stroke="none" points={area} />
-        <polyline fill="none" stroke="#4778F5" strokeWidth="2.5" points={line} />
-        {coords.map((point, index) => (
-          <circle
-            key={items[index]?.date ? String(items[index].date) : index}
-            cx={point.x}
-            cy={point.y}
-            r={hover === index ? 5 : 3.5}
-            fill="#4778F5"
+        {lineSegments.map((segment, index) => (
+          <polyline
+            key={`line-${index}`}
+            fill="none"
+            stroke="#4778F5"
+            strokeWidth="2.5"
+            points={segment}
           />
         ))}
+        {coords.map((point, index) =>
+          point.y === null ? null : (
+            <circle
+              key={items[index]?.date ? String(items[index].date) : index}
+              cx={point.x}
+              cy={point.y}
+              r={hover === index ? 5 : 3.5}
+              fill="#4778F5"
+            />
+          ),
+        )}
         {showAxes
           ? items.map((item, index) => {
               if (index % xLabelEvery !== 0 && index !== items.length - 1) return null
@@ -146,7 +172,11 @@ export function LineChart({
       {showTooltip && hover !== null ? (
         <div className="pointer-events-none absolute top-2 right-2 rounded-[10px] border border-line bg-white px-3 py-1.5 text-xs shadow-[0_4px_12px_rgb(15_23_42/0.08)]">
           <p className="font-medium text-ink">{formatChartDay(items[hover]?.date)}</p>
-          <p className="text-muted">{formatNumber(values[hover] ?? 0)} lượt xem</p>
+          <p className="text-muted">
+            {values[hover] === null
+              ? 'Chưa có dữ liệu'
+              : `${formatNumber(values[hover] ?? 0)} lượt xem`}
+          </p>
         </div>
       ) : null}
     </div>
@@ -245,7 +275,7 @@ export function ColumnChart({
 function formatChartDay(value: string | number | undefined) {
   const raw = String(value ?? '')
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (match) return `${match[3]}/${match[2]}`
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`
   return raw
 }
 

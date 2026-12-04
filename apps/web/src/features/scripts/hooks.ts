@@ -8,10 +8,12 @@ import {
   deleteScript,
   generateSceneImage,
   uploadSceneImage,
+  uploadSceneFootage,
   generateScriptDraft,
   getScript,
   listScripts,
   markScriptPublished,
+  regenerateScriptTikTokCaption,
   deleteScriptTikTokCover,
   uploadScriptTikTokCover,
   reorderScenes,
@@ -46,7 +48,11 @@ export function useScriptMutations() {
     void client.invalidateQueries({ queryKey: queryKeys.dashboard })
     void client.invalidateQueries({ queryKey: ['video-jobs'] })
     void client.invalidateQueries({ queryKey: ['ideas'] })
-    if (scriptId) void client.invalidateQueries({ queryKey: queryKeys.script(scriptId) })
+    if (scriptId) {
+      void client.invalidateQueries({ queryKey: queryKeys.script(scriptId) })
+      void client.invalidateQueries({ queryKey: ['production-preflight', scriptId] })
+      void client.invalidateQueries({ queryKey: ['image-qa', scriptId] })
+    }
   }
 
   return {
@@ -61,6 +67,9 @@ export function useScriptMutations() {
     update: useMutation({
       mutationFn: ({ id, payload }: { id: string; payload: Partial<ScriptPayload> }) => updateScript(id, payload),
       onSuccess: (_data, vars) => invalidate(vars.id),
+    }),
+    regenerateTikTokCaption: useMutation({
+      mutationFn: (scriptId: string) => regenerateScriptTikTokCaption(scriptId),
     }),
     remove: useMutation({
       mutationFn: deleteScript,
@@ -106,6 +115,11 @@ export function useScriptMutations() {
     uploadSceneImage: useMutation({
       mutationFn: ({ scriptId, sceneId, file }: { scriptId: string; sceneId: string; file: File }) =>
         uploadSceneImage(scriptId, sceneId, file),
+      onSuccess: (_data, vars) => invalidate(vars.scriptId),
+    }),
+    uploadSceneFootage: useMutation({
+      mutationFn: ({ scriptId, sceneId, file }: { scriptId: string; sceneId: string; file: File }) =>
+        uploadSceneFootage(scriptId, sceneId, file),
       onSuccess: (_data, vars) => invalidate(vars.scriptId),
     }),
     markPublished: useMutation({

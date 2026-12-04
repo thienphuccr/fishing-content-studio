@@ -52,6 +52,8 @@ export interface Idea {
   scriptCount: number
   publishedScriptCount: number
   linkedScriptId?: string | null
+  tiktokUrl?: string | null
+  platformPublishing?: ScriptPlatformPublishSummary[]
 }
 
 export const SCRIPT_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED', 'ARCHIVED'] as const
@@ -62,8 +64,14 @@ export type ScriptProductionMode = (typeof SCRIPT_PRODUCTION_MODES)[number]
 
 export type ScriptSceneFootage = Pick<
   FootageAsset,
-  'id' | 'originalName' | 'durationMs' | 'format' | 'width' | 'height'
->
+  'id' | 'originalName' | 'durationMs' | 'format' | 'width' | 'height' | 'hasAudioStream' | 'audioMetaProbed'
+> & {
+  previewUrl?: string
+  sizeBytes?: number
+}
+
+export const SCENE_RENDER_MEDIA_KINDS = ['IMAGE', 'VIDEO'] as const
+export type SceneRenderMediaKind = (typeof SCENE_RENDER_MEDIA_KINDS)[number]
 
 export interface SceneGeneratedImage {
   id: string
@@ -88,6 +96,9 @@ export interface ScriptScene {
   imagePromptEn: string
   screenText: string
   transition: string
+  renderMediaKind: SceneRenderMediaKind
+  keepFootageAudio: boolean
+  footageAudioVolumePercent: number
   footageAssetId: string | null
   footage?: ScriptSceneFootage | null
   generatedImageAssetId: string | null
@@ -136,7 +147,18 @@ export interface Script {
   /** APPROVED: có video PREVIEW_READY + output hợp lệ; PUBLISHED: luôn true. */
   readyVideoForPublish?: boolean
   publishInfo?: ScriptPublishInfo | null
+  platformPublishing?: ScriptPlatformPublishSummary[]
   tiktokCover?: ScriptTikTokCover | null
+}
+
+export type ScriptPlatformPublishSummary = {
+  platform: PostPlatform
+  status: PostStatus
+  statusLabel: string
+  postUrl: string | null
+  contentPostId: string | null
+  publishedAt?: string | null
+  scheduledAt?: string | null
 }
 
 export const POST_PLATFORMS = ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'] as const
@@ -158,6 +180,8 @@ export interface ContentPost {
   userId: string
   scriptId: string | null
   title: string
+  caption?: string
+  hashtags?: string[]
   platform: PostPlatform
   scheduledAt: string | null
   publishedAt: string | null
@@ -209,14 +233,14 @@ export interface PostAnalytics {
   id: string
   contentPostId: string
   recordedAt: string
-  views: number
-  likes: number
-  comments: number
-  shares: number
-  saves: number
-  clicks: number
-  orders: number
-  revenue: number
+  views: number | null
+  likes: number | null
+  comments: number | null
+  shares: number | null
+  saves: number | null
+  clicks: number | null
+  orders: number | null
+  revenue: number | null
   notes: string
   createdAt: string
   updatedAt: string
@@ -238,10 +262,18 @@ export interface AnalyticsSummary {
 
 export interface AnalyticsDay {
   date: string
-  views: number
+  views: number | null
+  hasData?: boolean
   likes: number
   comments: number
   revenue: number
+}
+
+export type DashboardPublishingRow = {
+  platform: PostPlatform
+  published: number
+  scheduled: number
+  readyNotPublished: number
 }
 
 export const VIDEO_JOB_STATUSES = ['QUEUED', 'SYNTHESIZING', 'RENDERING', 'PREVIEW_READY', 'FAILED'] as const
@@ -260,6 +292,8 @@ export interface FootageAsset {
   durationMs: number
   width: number
   height: number
+  hasAudioStream?: boolean
+  audioMetaProbed?: boolean
   createdAt: string
   jobCount?: number
 }
@@ -319,11 +353,18 @@ export interface DashboardSummary {
   totalRevenue: number
   ideasByStatus: Partial<Record<IdeaStatus, number>>
   ideasByCategory: Partial<Record<IdeaCategory, number>>
+  ideasByContentPillar?: Partial<Record<string, number>>
+  ideasUnassignedContentPillar?: number
   scriptsByStatus: Partial<Record<ScriptStatus, number>>
   postsByStatus: Partial<Record<PostStatus, number>>
   postsByPlatform: Partial<Record<PostPlatform, number>>
+  publishedPostsByPlatform?: Partial<Record<PostPlatform, number>>
+  readyNotPublishedByPlatform?: Partial<Record<PostPlatform, number>>
+  enabledPlatforms?: PostPlatform[]
+  publishingByPlatform?: DashboardPublishingRow[]
   productsByStatus: Partial<Record<ProductStatus, number>>
   analyticsByDay: AnalyticsDay[]
+  analyticsByDayByPlatform?: Partial<Record<PostPlatform, AnalyticsDay[]>>
   upcomingPosts: ContentPost[]
   recentPosts: ContentPost[]
 }

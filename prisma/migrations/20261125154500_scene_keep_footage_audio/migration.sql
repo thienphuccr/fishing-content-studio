@@ -1,0 +1,1 @@
+ALTER TABLE "ScriptScene" ADD COLUMN "keepFootageAudio" BOOLEAN NOT NULL DEFAULT false;

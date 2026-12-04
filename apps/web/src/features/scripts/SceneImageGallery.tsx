@@ -22,6 +22,8 @@ type Props = {
   disabled?: boolean
   onSelect: (imageId: string) => Promise<void>
   onMutated: () => void
+  /** Controls only — parent supplies footer row layout (e.g. Script Detail). */
+  embedInFooter?: boolean
 }
 
 function Thumb({ imageId, alt, onClick }: { imageId: string; alt: string; onClick: () => void }) {
@@ -64,6 +66,7 @@ export function SceneImageGallery({
   disabled,
   onSelect,
   onMutated,
+  embedInFooter = false,
 }: Props) {
   const gallery = useQuery({
     queryKey: ['scene-generated-images', scriptId, sceneId],
@@ -113,13 +116,21 @@ export function SceneImageGallery({
 
   const count = sorted.length
   if (gallery.isLoading) {
-    return <p className="mt-1 text-[11px] text-muted">Đang tải danh sách ảnh…</p>
+    return (
+      <p className={embedInFooter ? 'text-[11px] text-muted' : 'mt-1 text-[11px] text-muted'}>
+        Đang tải danh sách ảnh…
+      </p>
+    )
   }
   if (!count) return null
 
+  const controlsClass = embedInFooter
+    ? 'flex max-w-full flex-wrap items-center gap-1'
+    : 'mt-1.5 flex max-w-full flex-wrap items-center gap-1'
+
   return (
     <>
-      <div className="mt-1.5 flex max-w-full flex-wrap items-center gap-1">
+      <div className={controlsClass}>
         {count > 1 ? (
           <Select
             className="h-8 min-w-0 max-w-[9.5rem] flex-1 px-2 py-1 text-[11px]"

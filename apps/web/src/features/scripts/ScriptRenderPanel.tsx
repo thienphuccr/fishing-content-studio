@@ -8,6 +8,7 @@ import { Clapperboard, Download, ExternalLink } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { renderReadinessMessage, sceneHasRenderAsset } from '@fcs/shared'
 import {
   VIDEO_TRANSITION_PRESET_OPTIONS,
   renderScriptVideo,
@@ -35,13 +36,12 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
 
   const readiness = useMemo(() => {
     if (!scenes.length) return { ok: false, reason: 'Cần ít nhất một cảnh.', silentSceneOrders: [] as number[] }
-    const missing = scenes.filter((scene) => !scene.generatedImage)
-    if (missing.length) {
-      return {
-        ok: false,
-        reason: `Thiếu ảnh ở cảnh: ${missing.map((scene) => scene.sceneOrder).join(', ')}.`,
-        silentSceneOrders: [],
-      }
+    const missingMsg = renderReadinessMessage(scenes)
+    if (missingMsg) {
+      return { ok: false, reason: missingMsg, silentSceneOrders: [] }
+    }
+    if (!scenes.every((scene) => sceneHasRenderAsset(scene))) {
+      return { ok: false, reason: 'Một hoặc nhiều cảnh chưa có tài nguyên render.', silentSceneOrders: [] }
     }
     const bad = scenes.find((scene) => !Number.isFinite(scene.duration) || scene.duration < 1)
     if (bad) {
@@ -112,14 +112,14 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
   return (
     <div className="ui-surface p-3 text-sm sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium text-ink">Dựng video từ ảnh (5.2)</p>
+        <p className="font-medium text-ink">Dựng video</p>
         <Button
           size="sm"
           icon={<Clapperboard className="h-4 w-4" />}
           onClick={() => void startRender()}
           disabled={!readiness.ok || busy || Boolean(processing)}
         >
-          {busy ? 'Đang tạo job...' : processing ? 'Đang render...' : 'Dựng video từ ảnh'}
+          {busy ? 'Đang tạo job...' : processing ? 'Đang render...' : 'Dựng video'}
         </Button>
       </div>
       <label className="mt-2 flex cursor-pointer items-center gap-2 text-ink">
@@ -148,7 +148,8 @@ export function ScriptRenderPanel({ scriptId, scenes, activeJobId, onJobId, onEr
         </select>
       </label>
       <p className="mt-1 text-muted">
-        Một preset cho toàn bộ video (mặc định Nhẹ nhàng). TTS giọng nữ vi-VN; thời lượng giữ theo từng cảnh.
+        Một preset cho toàn bộ video (mặc định Nhẹ nhàng). TTS giọng nữ vi-VN; thời lượng giữ theo từng cảnh. Nhạc
+        nền chung (nếu cấu hình file) phát xuyên suốt — không phụ thuộc cảnh ảnh hay MP4.
       </p>
       {!readiness.ok ? <p className="mt-2 text-amber-800">{readiness.reason}</p> : null}
       {readiness.ok && readiness.silentSceneOrders?.length ? (

@@ -18,6 +18,9 @@ export type PostPayload = {
   publishedAt?: string | null
   status?: PostStatus
   externalPostId?: string | null
+  caption?: string
+  hashtags?: string[]
+  postUrl?: string
   notes?: string
 }
 

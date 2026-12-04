@@ -1,4 +1,5 @@
-import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
+import { SceneRenderMediaKind } from '@prisma/client'
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
 
 export class UpdateSceneDto {
   @IsOptional()
@@ -41,6 +42,20 @@ export class UpdateSceneDto {
   @ValidateIf((_object, value) => value !== null)
   @IsUUID('4')
   footageAssetId?: string | null
+
+  @IsOptional()
+  @IsEnum(SceneRenderMediaKind)
+  renderMediaKind?: SceneRenderMediaKind
+
+  @IsOptional()
+  @IsBoolean()
+  keepFootageAudio?: boolean
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  footageAudioVolumePercent?: number
 
   @IsOptional()
   @ValidateIf((_object, value) => value !== null)

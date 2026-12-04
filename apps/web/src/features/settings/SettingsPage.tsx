@@ -1,5 +1,6 @@
 import { useAuth } from '@/app/providers/auth-context'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { SettingsPublishingSection } from './SettingsPublishingSection'
 
 export function SettingsPage() {
   const { user } = useAuth()
@@ -24,10 +25,8 @@ export function SettingsPage() {
           <Field label="Vai trò" value={user?.role === 'ADMIN' ? 'Admin' : 'Thành viên'} />
           <Field label="ID người dùng" value={user?.id ?? '—'} />
         </dl>
-        <p className="mt-5 text-sm text-muted">
-          Đổi mật khẩu và cài đặt kênh sẽ được thêm khi hệ thống hỗ trợ. Không lưu mật khẩu trên trình duyệt.
-        </p>
       </section>
+      <SettingsPublishingSection />
     </div>
   )
 }

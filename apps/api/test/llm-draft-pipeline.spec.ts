@@ -57,11 +57,15 @@ describe('draft pipeline wave 1', () => {
     expect(result.draft.hook).toBe(hook)
   })
 
-  it.each([220, 221, 400])('caption %i chars ends <=220', (len) => {
+  it.each([220, 221, 400])('caption %i chars ends <=%i max', (len, max = TIKTOK_CAPTION_MAX_CHARS) => {
     const base = buildFakeDraft({ topic: 'caption test', targetDurationSec: 30 })
-    const raw = { ...base, caption: longWords(len).slice(0, Math.max(20, len)) }
+    const pad = longWords(Math.max(0, len - 80))
+    const raw = {
+      ...base,
+      caption: `🎣 Caption test — bạn chọn hướng nào?\n\n${pad} Anh em thử cách nào ở hồ?`.slice(0, len),
+    }
     const result = runDraftPipelineFromOptions(raw, plan30)
-    expect(result.draft.caption.length).toBeLessThanOrEqual(TIKTOK_CAPTION_MAX_CHARS)
+    expect(result.draft.caption.length).toBeLessThanOrEqual(max)
   })
 
   it('schema missing field throws structural_parse', () => {
@@ -104,7 +108,8 @@ describe('draft pipeline wave 1', () => {
     const raw = {
       ...base,
       hook: 'Cá rô phi — môi trường ấm, nước đụng nhẹ.',
-      caption: 'Góc nuôi cá: độ mặn vừa phải, tránh sốc nhiệt.',
+      caption:
+        '🎣 Nuôi cá rô phi — bạn hay theo dõi độ mặn thế nào?\n\nGiữ môi trường ổn định giúp cá ít sốc. Bạn đang đo ppm mấy lần mỗi tuần?',
     }
     const result = runDraftPipelineFromOptions(raw, plan30)
     expect(result.draft.hook).toContain('rô')

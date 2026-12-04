@@ -13,6 +13,7 @@ import { ImageGenerationModule } from './modules/image-generation/image-generati
 import { VideoJobsModule } from './modules/video-jobs/video-jobs.module'
 import { WorkspaceModule } from './modules/workspace/workspace.module'
 import { HealthModule } from './modules/health/health.module'
+import { PublishingModule } from './modules/publishing/publishing.module'
 import { LlmModule } from './modules/llm/llm.module'
 import { PrismaModule } from './database/prisma.module'
 
@@ -28,6 +29,7 @@ import { PrismaModule } from './database/prisma.module'
     CalendarModule,
     ProductsModule,
     AnalyticsModule,
+    PublishingModule,
     FootageModule,
     ImageGenerationModule,
     VideoJobsModule,

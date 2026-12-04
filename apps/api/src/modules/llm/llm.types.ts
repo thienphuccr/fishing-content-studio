@@ -1,4 +1,4 @@
-import type { DraftDurationMode } from '@fcs/shared'
+import type { DraftDurationMode, TikTokCaptionScriptContext } from '@fcs/shared'
 
 export const LLM_ADAPTER = Symbol('LLM_ADAPTER')
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
@@ -19,6 +19,8 @@ export type LlmDraftInput = {
   /** Gợi ý số cảnh cho Fake/Gemini (từ resolveDraftPlan). */
   targetSceneCount?: number
   durationMode?: DraftDurationMode
+  /** labEpisode từ metadata idea — quyết định Fish & Tree từ #12. */
+  labEpisode?: number | null
   /** Ngữ cảnh Idea khi generate-draft từ ideaId (Phase 5.8.10). */
   ideaContext?: {
     title: string
@@ -109,10 +111,16 @@ export type LlmDraftFetchParseFailed = {
 }
 export type LlmDraftFetchResult = LlmDraftFetchSuccess | LlmDraftFetchParseFailed
 
+export type TikTokCaptionLlmResult = { caption: string; hashtags: string[] }
+
+export type ClassifyQuickIdeaAttempt = import('./llm-quick-idea-classify').ClassifyQuickIdeaAttempt
+
 export interface LlmAdapter {
   generateDraft(input: LlmDraftInput): Promise<unknown>
   suggestIdeas(input: SuggestIdeasInput): Promise<unknown>
+  classifyQuickIdeaTitle(title: string): Promise<ClassifyQuickIdeaAttempt>
   fetchDraftPayload(input: LlmDraftInput): Promise<LlmDraftFetchResult>
+  generateTikTokCaption(prompt: string, script: TikTokCaptionScriptContext): Promise<TikTokCaptionLlmResult>
 }
 
 export function llmProvider() {

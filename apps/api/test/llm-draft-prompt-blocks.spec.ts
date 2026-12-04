@@ -57,6 +57,11 @@ describe('draft prompt blocks by pillar (Wave 2A)', () => {
     expect(prompt).toMatch(/KHÔNG chia thời lượng giả/)
   })
 
+  it('states durationSeconds must be a positive integer', () => {
+    const prompt = buildScriptDraftPrompt({ ...baseInput, pillar: 'FISHING_GEAR' })
+    expect(prompt).toMatch(/durationSeconds must be a positive integer, never a decimal/i)
+  })
+
   it('includes narration character budget aligned with DraftPlan (Wave 3)', () => {
     const plan = resolveDraftPlan({ targetDurationSec: 30, maxScenes: 7 })
     const prompt = buildScriptDraftPrompt({ ...baseInput, pillar: 'FISH_DISCOVERY', durationMode: 'manual' })

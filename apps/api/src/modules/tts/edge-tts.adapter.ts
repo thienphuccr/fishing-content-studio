@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { assertAudibleWav, convertAudioToWav, probeAudioDurationMs } from './tts-media'
+import { ttsRetryAfterMs } from './tts-retry'
 import { DEFAULT_TTS_VOICE, ticksToMs, ttsTimeoutMs, type TtsAdapter, type TtsInput, type TtsResult, type TtsWord } from './tts.types'
 
 export const WORD_BOUNDARY_SLACK_MS = 250
@@ -58,7 +59,10 @@ export class EdgeTtsAdapter implements TtsAdapter {
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`Edge TTS thất bại: ${message}`)
+      const wrapped = new Error(`Edge TTS thất bại: ${message}`) as Error & { retryAfterMs?: number }
+      const retryAfterMs = ttsRetryAfterMs(error)
+      if (retryAfterMs) wrapped.retryAfterMs = retryAfterMs
+      throw wrapped
     }
     const audio = result.audio
     if (!audio || audio.byteLength < 32) {

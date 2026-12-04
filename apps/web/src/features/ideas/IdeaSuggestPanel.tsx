@@ -2,18 +2,20 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardFooter } from '@/components/ui/Card'
 import { Label, Select } from '@/components/ui/Field'
 import { useToast } from '@/components/ui/Toast'
-import { CONTENT_PILLAR_LABELS, CONTENT_PILLARS, isContentPillar, type ContentPillar } from '@/lib/content-pillars'
+import { CONTENT_PILLAR_LABELS, isContentPillar, type ContentPillar } from '@/lib/content-pillars'
+import { IdeaContentPillarSelect } from './IdeaContentPillarSelect'
 import { Sparkles } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LlmProviderBadge } from '@/features/llm/LlmProviderBadge'
-import { createIdeaFromSuggestion, suggestIdeas, type IdeaSuggestion } from './api'
+import { createIdeaFromSuggestion, createIdeasFromSuggestions, suggestIdeas, type IdeaSuggestion } from './api'
 export function IdeaSuggestPanel() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [pillar, setPillar] = useState<ContentPillar | ''>('')
   const [count, setCount] = useState(3)
   const [loading, setLoading] = useState(false)
+  const [savingAll, setSavingAll] = useState(false)
   const [suggestError, setSuggestError] = useState('')
   const [suggestions, setSuggestions] = useState<IdeaSuggestion[]>([])
 
@@ -39,10 +41,15 @@ export function IdeaSuggestPanel() {
     }
   }
 
+  const invalidateIdeas = () => {
+    void queryClient.invalidateQueries({ queryKey: ['ideas'] })
+    void queryClient.invalidateQueries({ queryKey: ['ideas', 'pillar-counts'] })
+  }
+
   const save = async (row: IdeaSuggestion) => {
     try {
       await createIdeaFromSuggestion(row)
-      void queryClient.invalidateQueries({ queryKey: ['ideas'] })
+      invalidateIdeas()
       toast.success('Đã lưu ý tưởng')
       setSuggestions((prev) => prev.filter((s) => s.title !== row.title))
     } catch (caught) {
@@ -50,29 +57,38 @@ export function IdeaSuggestPanel() {
     }
   }
 
+  const saveAll = async () => {
+    if (savingAll || suggestions.length === 0) return
+    setSavingAll(true)
+    try {
+      await createIdeasFromSuggestions(suggestions)
+      invalidateIdeas()
+      toast.success(`Đã lưu ${suggestions.length} ý tưởng (số tập FT liên tiếp)`)
+      setSuggestions([])
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Không lưu được hàng loạt')
+    } finally {
+      setSavingAll(false)
+    }
+  }
+
   return (
     <Card>
-      <div className="border-b border-border px-4 pt-3">
+      <div className="border-b border-line px-4 pt-3">
         <LlmProviderBadge />
       </div>
       <div className="grid gap-3 p-4 md:grid-cols-4 md:items-end">
         <div>
           <Label htmlFor="suggest-pillar">Nhóm nội dung</Label>
-          <Select
+          <IdeaContentPillarSelect
             id="suggest-pillar"
+            emptyLabel="Tất cả nhóm"
             value={pillar}
-            onChange={(e) => {
-              setPillar(e.target.value as ContentPillar | '')
+            onChange={(next) => {
+              setPillar(next as ContentPillar | '')
               if (suggestError) setSuggestError('')
             }}
-          >
-            <option value="">Tất cả nhóm</option>
-            {CONTENT_PILLARS.map((p) => (
-              <option key={p} value={p}>
-                {CONTENT_PILLAR_LABELS[p]}
-              </option>
-            ))}
-          </Select>
+          />
         </div>
         <div>
           <Label htmlFor="suggest-count">Số ý tưởng</Label>
@@ -114,9 +130,14 @@ export function IdeaSuggestPanel() {
       ) : null}
       {suggestions.length > 0 ? (
         <CardFooter>
-          <div className="flex w-full flex-col items-stretch gap-3 border-t border-border p-4">
+          <div className="flex w-full flex-col items-stretch gap-3 border-t border-line p-4">
+          <div className="flex justify-end">
+            <Button size="sm" variant="soft" disabled={savingAll} onClick={() => void saveAll()}>
+              {savingAll ? 'Đang lưu...' : 'Lưu tất cả'}
+            </Button>
+          </div>
           {suggestions.map((row) => (
-            <div key={row.title} className="rounded-lg border border-border p-3 text-sm">
+            <div key={row.title} className="rounded-lg border border-line p-3 text-sm">
               <p className="font-semibold text-foreground">{row.title}</p>
               <p className="mt-1 text-muted">{row.hook}</p>
               <p className="mt-1 text-xs text-muted">

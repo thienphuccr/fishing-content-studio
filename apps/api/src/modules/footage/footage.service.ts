@@ -64,6 +64,26 @@ export class FootageService {
     return row
   }
 
+  /** Một lần / clip — lưu hasAudioStream để UI và renderer. */
+  async ensureAudioMetaProbed(userId: string, id: string) {
+    const row = await this.getOwned(userId, id)
+    if (row.audioMetaProbed) return row
+    const filePath = footageFile(userId, row.id, row.storedName)
+    assertInsideStorage(filePath)
+    let hasAudioStream = false
+    try {
+      await fs.access(filePath)
+      const audio = await this.ffmpeg.probeAudio(filePath)
+      hasAudioStream = Boolean(audio.codec?.trim())
+    } catch {
+      hasAudioStream = false
+    }
+    return this.prisma.footageAsset.update({
+      where: { id: row.id },
+      data: { hasAudioStream, audioMetaProbed: true },
+    })
+  }
+
   async createFromUpload(userId: string, clip: UploadedClip | undefined) {
     if (!clip?.path) throw new BadRequestException('Cần chọn clip câu cá để tải lên.')
     try {
@@ -88,6 +108,8 @@ export class FootageService {
       await ensureDir(path.dirname(dest))
       await fs.copyFile(clip.path, dest)
       const stat = await fs.stat(dest)
+      const audioProbe = await this.ffmpeg.probeAudio(dest).catch(() => null)
+      const hasAudioStream = Boolean(audioProbe?.codec)
       return this.prisma.footageAsset.create({
         data: {
           id: assetId,
@@ -99,6 +121,8 @@ export class FootageService {
           width: probe.width,
           height: probe.height,
           durationMs: probe.durationMs,
+          hasAudioStream,
+          audioMetaProbed: true,
         },
       })
     } finally {

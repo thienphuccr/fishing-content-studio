@@ -23,3 +23,9 @@ export const ideaFormSchema = z.object({
 })
 
 export type IdeaFormValues = z.infer<typeof ideaFormSchema>
+
+export const ideaQuickFormSchema = z.object({
+  title: z.string().min(1, 'Nhập tiêu đề').max(200),
+})
+
+export type IdeaQuickFormValues = z.infer<typeof ideaQuickFormSchema>

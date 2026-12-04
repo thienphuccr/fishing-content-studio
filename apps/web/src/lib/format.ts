@@ -1,30 +1,9 @@
 /** Múi giờ hiển thị mặc định cho Fishing Content Studio. */
 export const DISPLAY_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
-export function formatDate(iso: string, locale = 'vi-VN'): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: DISPLAY_TIME_ZONE,
-    dateStyle: 'medium',
-  }).format(date)
-}
+const pad2 = (value: number) => String(value).padStart(2, '0')
 
-export function formatDateTime(iso: string, locale = 'vi-VN'): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: DISPLAY_TIME_ZONE,
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
-}
-
-/** dd/MM/yyyy HH:mm — Asia/Ho_Chi_Minh (dùng trong bảng Kịch bản). */
-export function formatDateTimeVn(iso: string | null | undefined): string | null {
-  if (!iso) return null
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
+function vnDisplayParts(date: Date) {
   const parts = new Intl.DateTimeFormat('vi-VN', {
     timeZone: DISPLAY_TIME_ZONE,
     day: '2-digit',
@@ -35,13 +14,55 @@ export function formatDateTimeVn(iso: string | null | undefined): string | null 
     hour12: false,
   }).formatToParts(date)
   const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
-  const day = pick('day')
-  const month = pick('month')
-  const year = pick('year')
-  const hour = pick('hour')
-  const minute = pick('minute')
+  return {
+    day: pick('day'),
+    month: pick('month'),
+    year: pick('year'),
+    hour: pick('hour'),
+    minute: pick('minute'),
+  }
+}
+
+/** DD/MM/YYYY — Asia/Ho_Chi_Minh. */
+export function formatDateVn(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  const { day, month, year } = vnDisplayParts(date)
   if (!day || !month || !year) return null
-  return `${day}/${month}/${year} ${hour}:${minute}`
+  return `${day}/${month}/${year}`
+}
+
+/** HH:mm (24h) — Asia/Ho_Chi_Minh. */
+export function formatTimeVn(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  const { hour, minute } = vnDisplayParts(date)
+  if (hour === '' || minute === '') return null
+  return `${hour}:${minute}`
+}
+
+export function formatDate(iso: string): string {
+  return formatDateVn(iso) ?? iso
+}
+
+export function formatDateTime(iso: string): string {
+  return formatDateTimeVn(iso) ?? iso
+}
+
+/** DD/MM/YYYY HH:mm — Asia/Ho_Chi_Minh. */
+export function formatDateTimeVn(iso: string | null | undefined): string | null {
+  const datePart = formatDateVn(iso)
+  if (!datePart) return null
+  const timePart = formatTimeVn(iso)
+  if (!timePart) return null
+  return `${datePart} ${timePart}`
+}
+
+/** DD/MM/YYYY từ `Date` lịch cục bộ (ô lịch tháng/tuần), không qua ISO UTC. */
+export function formatDateFromLocalDate(date: Date): string {
+  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`
 }
 
 export function formatNumber(value: number, locale = 'vi-VN'): string {

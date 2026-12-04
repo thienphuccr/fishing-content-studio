@@ -1,9 +1,12 @@
 import { apiClient } from '@/lib/api'
 import { compactParams } from '@/lib/params'
+import type { ProductionPackResponse } from '@fcs/shared'
 import type { VideoTransitionPresetChoice } from './video-transition-preset-labels'
 import type {
   ListQuery,
   Paginated,
+  PostPlatform,
+  PostStatus,
   Script,
   ScriptProductionMode,
   ScriptScene,
@@ -14,6 +17,8 @@ import type {
 export interface ScriptQuery extends ListQuery {
   status?: ScriptStatus
   ideaId?: string
+  publishPlatform?: PostPlatform
+  publishPostStatus?: PostStatus
 }
 
 export type ScriptPayload = {
@@ -21,6 +26,7 @@ export type ScriptPayload = {
   ideaId?: string | null
   hook?: string
   introduction?: string
+  introductionBody?: string
   mainContent?: string
   conclusion?: string
   caption?: string
@@ -41,6 +47,9 @@ export type ScenePayload = {
   transition?: string
   footageAssetId?: string | null
   generatedImageAssetId?: string | null
+  renderMediaKind?: import('@/types/api').SceneRenderMediaKind
+  keepFootageAudio?: boolean
+  footageAudioVolumePercent?: number
 }
 
 export async function listScripts(query: ScriptQuery) {
@@ -50,6 +59,110 @@ export async function listScripts(query: ScriptQuery) {
 
 export async function getScript(id: string) {
   const { data } = await apiClient.get<Script>(`/scripts/${id}`)
+  return data
+}
+
+export async function getProductionPack(scriptId: string) {
+  const { data } = await apiClient.get<ProductionPackResponse>(`/scripts/${scriptId}/production-pack`)
+  return data
+}
+
+export async function ensureProductionLock(scriptId: string) {
+  const { data } = await apiClient.post<{
+    action: string
+    reason?: string
+    lockVersion?: number
+    blockers?: number
+    message?: string
+  }>(`/scripts/${scriptId}/production-lock/ensure`)
+  return data
+}
+
+export type ImageQaSummary = {
+  lockVersion: number | null
+  snapshotHash: string | null
+  qaPolicyVersion: string
+  modelId: string
+  ready: boolean
+  blockCode?: string | null
+  blockMessage?: string | null
+  summary: {
+    total: number
+    pass: number
+    review: number
+    fail: number
+    unchecked: number
+    stale: number
+    error: number
+  }
+  metrics?: {
+    assetsFirstPassChecked: number
+    firstPassPassRate: number | null
+    assetsNeedingFix: number
+    totalCorrectionRuns: number
+    avgCorrectionsPerCheckedAsset: number | null
+    topErrorCategories: Array<{ category: string; count: number }>
+    confirmedFalsePositives: number
+  }
+  learnedRuleCount?: number
+  cover: { status: string; view: Record<string, unknown> | null } | null
+  scenes: Array<{
+    sceneId: string
+    sceneOrder: number
+    hasImage: boolean
+    status: string
+    view: Record<string, unknown> | null
+  }>
+}
+
+export async function getImageQaSummary(scriptId: string) {
+  const { data } = await apiClient.get<ImageQaSummary>(`/scripts/${scriptId}/image-qa`)
+  return data
+}
+
+export async function runImageQaCover(scriptId: string, force = false) {
+  const { data } = await apiClient.post(`/scripts/${scriptId}/image-qa/cover`, { force })
+  return data
+}
+
+export async function runImageQaScene(scriptId: string, sceneId: string, force = false) {
+  const { data } = await apiClient.post(`/scripts/${scriptId}/image-qa/scenes/${sceneId}`, { force })
+  return data
+}
+
+export async function runImageQaBatch(scriptId: string, force = false, onlyMissing = false) {
+  const { data } = await apiClient.post(`/scripts/${scriptId}/image-qa/batch`, { force, onlyMissing })
+  return data
+}
+
+export async function approvePassingImageQa(scriptId: string) {
+  const { data } = await apiClient.post(`/scripts/${scriptId}/image-qa/approve-passing`)
+  return data
+}
+
+export async function setImageQaApproval(
+  scriptId: string,
+  runId: string,
+  approval: 'APPROVED' | 'NEEDS_FIX' | 'OVERRIDE_FAIL' | 'PENDING',
+  overrideReason?: string,
+) {
+  const { data } = await apiClient.post(`/scripts/${scriptId}/image-qa/runs/${runId}/approval`, {
+    approval,
+    overrideReason,
+  })
+  return data
+}
+
+export async function recordImageQaFeedback(
+  scriptId: string,
+  runId: string,
+  kind: 'CONFIRMED_ERROR' | 'FALSE_POSITIVE' | 'FIXED_OK',
+  findingIndex?: number,
+) {
+  const { data } = await apiClient.post(`/scripts/${scriptId}/image-qa/runs/${runId}/feedback`, {
+    kind,
+    findingIndex,
+  })
   return data
 }
 
@@ -73,6 +186,21 @@ export async function generateScriptDraft(payload: GenerateDraftPayload) {
 
 export async function updateScript(id: string, payload: Partial<ScriptPayload>) {
   const { data } = await apiClient.patch<Script>(`/scripts/${id}`, payload)
+  return data
+}
+
+export type RegenerateTikTokCaptionResponse = {
+  caption: string
+  hashtags: string[]
+  meta: { source: 'gemini' | 'fallback'; warning: string | null }
+}
+
+export async function regenerateScriptTikTokCaption(scriptId: string) {
+  const { data } = await apiClient.post<RegenerateTikTokCaptionResponse>(
+    `/scripts/${scriptId}/regenerate-tiktok-caption`,
+    {},
+    { timeout: 90_000 },
+  )
   return data
 }
 
@@ -103,6 +231,13 @@ export async function deleteScriptTikTokCover(scriptId: string) {
     data: { confirm: true },
   })
   return data
+}
+
+export async function fetchScriptTikTokCoverMeta(scriptId: string) {
+  const { data } = await apiClient.get<{ tiktokCover: Script['tiktokCover'] }>(
+    `/scripts/${scriptId}/tiktok-cover`,
+  )
+  return data.tiktokCover
 }
 
 export async function fetchScriptTikTokCoverBlob(scriptId: string, cacheVersion?: string | null) {
@@ -180,6 +315,9 @@ export async function deleteSceneGeneratedImage(scriptId: string, sceneId: strin
 
 export type SceneImageProviderChoice = 'gemini' | 'cloudflare'
 
+/** Flux/Gemini = API Studio; Adobe = thủ công trên firefly.adobe.com (không gọi generate-image). */
+export type SceneImageWorkflowChoice = SceneImageProviderChoice | 'adobe'
+
 export type ImageGenerationConfig = {
   defaultProvider: SceneImageProviderChoice | 'fake'
   envImageProvider: string
@@ -209,6 +347,17 @@ export async function generateSceneImage(
     `/scripts/${scriptId}/scenes/${sceneId}/generate-image`,
     provider ? { provider } : {},
     { timeout: 120_000 },
+  )
+  return data
+}
+
+export async function uploadSceneFootage(scriptId: string, sceneId: string, file: File) {
+  const form = new FormData()
+  form.append('clip', file)
+  const { data } = await apiClient.post<import('@/types/api').ScriptScene>(
+    `/scripts/${scriptId}/scenes/${sceneId}/upload-footage`,
+    form,
+    { timeout: 180_000 },
   )
   return data
 }

@@ -1,13 +1,37 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   EDGE_QUOTA_BACKOFF_MS,
+  EDGE_TTS_QUOTA_USER_MESSAGE,
+  edgeTtsQuotaBackoffMs,
+  formatEdgeTtsQuotaError,
   isEdgeQuotaTtsError,
   isRetryableTtsError,
   ttsQuotaBackoffMs,
+  ttsRetryAfterMs,
   withTtsRetry,
 } from '../src/modules/tts/tts-retry'
 
 describe('Edge TTS quota retry (5.8.1)', () => {
+  it('detects HTTP 429 in server response', () => {
+    expect(isEdgeQuotaTtsError(new Error('Edge TTS thất bại: Unexpected server response: 429'))).toBe(true)
+  })
+
+  it('prefers Retry-After when present', () => {
+    const err = Object.assign(new Error('429'), { retryAfterMs: 12_000 })
+    expect(ttsRetryAfterMs(err)).toBe(12_000)
+    expect(edgeTtsQuotaBackoffMs(err, 1)).toBe(12_000)
+    expect(edgeTtsQuotaBackoffMs(new Error('429'), 1)).toBe(EDGE_QUOTA_BACKOFF_MS[0])
+  })
+
+  it('formats user-facing quota message after exhaustion', () => {
+    const wrapped = formatEdgeTtsQuotaError(
+      new Error('Edge TTS thất bại: Unexpected server response: 429'),
+      'Cảnh 1 TTS lỗi:',
+    )
+    expect(wrapped.message).toContain('Cảnh 1')
+    expect(wrapped.message).toContain(EDGE_TTS_QUOTA_USER_MESSAGE)
+  })
+
   it('detects ResourceExhausted and No free synthesizer', () => {
     expect(
       isEdgeQuotaTtsError(

@@ -8,9 +8,11 @@ import { ScriptsService } from './scripts.service'
 import { ScriptTikTokCoverService } from './script-tiktok-cover.service'
 import { DraftRecoveriesController } from './draft-recoveries.controller'
 import { DraftRecoveryService } from './draft-recovery.service'
+import { ImageQaModule } from '../image-qa/image-qa.module'
+import { PublishingModule } from '../publishing/publishing.module'
 
 @Module({
-  imports: [LlmModule, FootageModule, ImageGenerationModule, VideoJobsModule],
+  imports: [LlmModule, FootageModule, ImageGenerationModule, VideoJobsModule, ImageQaModule, PublishingModule],
   controllers: [ScriptsController, DraftRecoveriesController],
   providers: [ScriptsService, ScriptTikTokCoverService, DraftRecoveryService],
   exports: [ScriptsService, DraftRecoveryService],

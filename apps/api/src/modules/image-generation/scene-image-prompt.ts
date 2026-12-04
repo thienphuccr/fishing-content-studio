@@ -1,4 +1,10 @@
 import {
+  buildCharacterLockImagePromptSuffix,
+  readEnvironmentPlan,
+  resolveCharacterProfileLock,
+  sceneOmitsHumanSubjects,
+} from '@fcs/shared'
+import {
   buildCloudflarePromptFromImagePromptEn,
   buildGeminiImagePromptFromEn,
   GEMINI_IMAGE_HINTS,
@@ -16,6 +22,8 @@ export type ScenePromptInput = {
 export type CloudflarePromptContext = {
   scriptTitle?: string
   sceneOrder?: number
+  introduction?: string | null
+  allScenes?: ScenePromptInput[]
 }
 
 export type StructuredCloudflarePrompt = {
@@ -440,20 +448,54 @@ export function previewCloudflarePromptsForScript(
   }))
 }
 
+function withStoredEnvironmentPlan(prompt: string, introduction?: string | null): string {
+  const plan = readEnvironmentPlan(introduction ?? '')
+  if (!plan) return prompt
+  const note = `Environment lock: ${plan.primaryEnvironment}. ${plan.environmentDescription} Keep the same person, clothes, tackle, time of day and light. Do not switch this video to a lake, river, or sea unless the lock names that place.`
+  return `${prompt} ${note}`.replace(/\s+/g, ' ').trim().slice(0, CLOUDFLARE_PROMPT_MAX)
+}
+
+function appendCharacterLockToPrompt(base: string, scene: ScenePromptInput, context: CloudflarePromptContext): string {
+  if (
+    sceneOmitsHumanSubjects(scene.visualDescription, scene.imagePromptEn ?? '') &&
+    !/cần thủ|woman|man|angler/i.test(scene.visualDescription)
+  ) {
+    return base
+  }
+  const slices = (context.allScenes ?? [scene]).map((s, i) => ({
+    sceneOrder: s.sceneOrder ?? context.sceneOrder ?? i + 1,
+    visualDescription: s.visualDescription,
+    imagePromptEn: s.imagePromptEn ?? '',
+    narration: s.narration,
+  }))
+  const lock = resolveCharacterProfileLock(context.introduction, slices)
+  const suffix = buildCharacterLockImagePromptSuffix(lock, {
+    visualDescription: scene.visualDescription,
+    imagePromptEn: scene.imagePromptEn ?? '',
+  })
+  if (!suffix) return base
+  const merged = `${base} ${suffix}`
+  return merged.replace(/\s+/g, ' ').trim().slice(0, CLOUDFLARE_PROMPT_MAX)
+}
+
 export function buildSceneImagePromptForGemini(
   scene: ScenePromptInput,
   context: CloudflarePromptContext = {},
 ): string {
   const en = scene.imagePromptEn?.trim()
+  let base: string
   if (en) {
     try {
-      return buildGeminiImagePromptFromEn(en)
+      base = buildGeminiImagePromptFromEn(en)
     } catch {
-      // legacy fallback
+      base = buildSceneImagePrompt(scene, 'cloudflare', context)
+      base = `${base} ${GEMINI_IMAGE_HINTS}`.replace(/\s+/g, ' ').trim()
     }
+  } else {
+    base = buildSceneImagePrompt(scene, 'cloudflare', context)
+    base = `${base} ${GEMINI_IMAGE_HINTS}`.replace(/\s+/g, ' ').trim()
   }
-  const legacy = buildSceneImagePrompt(scene, 'cloudflare', context)
-  return `${legacy} ${GEMINI_IMAGE_HINTS}`.replace(/\s+/g, ' ').trim().slice(0, CLOUDFLARE_PROMPT_MAX)
+  return withStoredEnvironmentPlan(appendCharacterLockToPrompt(base, scene, context), context.introduction)
 }
 
 /** Prompt stored on the asset and sent to the image provider. */
@@ -469,7 +511,7 @@ export function buildSceneImagePrompt(
     const en = scene.imagePromptEn?.trim()
     if (en) {
       try {
-        return buildCloudflarePromptFromImagePromptEn(en)
+        return withStoredEnvironmentPlan(buildCloudflarePromptFromImagePromptEn(en), context.introduction)
       } catch {
         // imagePromptEn hỏng trong DB — fallback builder cũ
       }

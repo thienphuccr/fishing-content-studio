@@ -1,0 +1,24 @@
+---
+description: Efficient development and quota optimization
+alwaysApply: true
+---
+
+# Development Rules
+
+- Implement only the requested changes.
+- Inspect only relevant files and dependencies.
+- Reuse existing services, hooks, components, types and utilities.
+- Prefer the smallest correct implementation.
+- Keep code concise, readable and maintainable.
+- Avoid unnecessary abstractions, wrappers and duplicate logic.
+- Do not refactor unrelated code.
+- Do not add dependencies unless necessary.
+- Do not expand the feature scope.
+- Do not produce lengthy plans or explanations.
+- Do not run full test suites, E2E or repeated builds unless requested.
+- Run only essential targeted validation.
+- Never call paid AI APIs for testing without permission.
+- Preserve existing functionality and user data.
+- The user performs manual UAT.
+- Report changed files, result and any remaining blocker in 3–5 lines.
+- Stop when the requested task is complete.

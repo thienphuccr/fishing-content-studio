@@ -312,9 +312,12 @@ describe('CRUD, validation, pagination, nested ownership, dashboard', () => {
     expect(dashB.ideasByCategory.PRODUCT_PROMOTION ?? 0).toBe(0)
     expect(Array.isArray(dashA.analyticsByDay)).toBe(true)
     expect(dashA.analyticsByDay).toHaveLength(14)
-    expect(dashA.analyticsByDay.reduce((sum: number, row: { views: number }) => sum + row.views, 0)).toBeGreaterThanOrEqual(
-      50,
-    )
+    expect(
+      dashA.analyticsByDay.reduce(
+        (sum: number, row: { views: number | null }) => sum + (row.views ?? 0),
+        0,
+      ),
+    ).toBeGreaterThanOrEqual(50)
   })
 
   async function login(email: string) {

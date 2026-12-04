@@ -57,7 +57,7 @@ export function ScriptTikTokCoverPreview({
     <img
       src={blobUrl}
       alt={alt}
-      className={cn('max-h-full w-full object-cover', className)}
+      className={cn('h-full w-full max-h-full', className ?? 'object-cover')}
     />
   )
 }

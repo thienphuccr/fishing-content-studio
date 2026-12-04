@@ -3,7 +3,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Modal } from '@/components/ui/Modal'
 import { formatBytes, formatDateTime } from '@/lib/format'
 import type { Script } from '@/types/api'
-import { Download, ImagePlus, Trash2 } from 'lucide-react'
+import { Copy, Download, ImagePlus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ScriptTikTokCoverPreview } from './ScriptTikTokCoverPreview'
 import { downloadScriptTikTokCover } from './api'
@@ -15,6 +15,8 @@ type ScriptTikTokCoverDialogProps = {
   onClose: () => void
   onUpload: (file: File) => Promise<void>
   onDelete: () => Promise<void>
+  onCopyAdobePrompt?: () => void | Promise<void>
+  copyAdobeBusy?: boolean
 }
 
 export function ScriptTikTokCoverDialog({
@@ -24,6 +26,8 @@ export function ScriptTikTokCoverDialog({
   onClose,
   onUpload,
   onDelete,
+  onCopyAdobePrompt,
+  copyAdobeBusy,
 }: ScriptTikTokCoverDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -51,7 +55,7 @@ export function ScriptTikTokCoverDialog({
               scriptId={script.id}
               hasCover
               cacheKey={cacheKey}
-              className="h-full w-full"
+              className="h-full w-full object-cover"
             />
           ) : (
             <div className="flex h-full min-h-[280px] items-center justify-center px-4 text-center text-xs text-muted">
@@ -82,6 +86,17 @@ export function ScriptTikTokCoverDialog({
           >
             {hasCover ? 'Thay ảnh' : 'Tải ảnh lên'}
           </Button>
+          {onCopyAdobePrompt ? (
+            <Button
+              type="button"
+              variant="outline"
+              icon={<Copy className="h-4 w-4" />}
+              disabled={busy || copyAdobeBusy}
+              onClick={() => void onCopyAdobePrompt()}
+            >
+              {copyAdobeBusy ? 'Đang copy…' : 'Copy prompt Adobe'}
+            </Button>
+          ) : null}
           {hasCover ? (
             <>
               <Button

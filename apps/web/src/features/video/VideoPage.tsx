@@ -25,6 +25,7 @@ import { videoJobCanDelete } from './video-job-delete'
 import { videoJobDisplayTitle, videoJobIdeaTitle, videoJobScriptTitle } from './video-job-label'
 import { DEFAULT_VIDEO_VOICE, fetchVideoOutputBlob } from './api'
 import { useFootage, useFootageMutations, useVideoJobMutations, useVideoJobs } from './hooks'
+import { VideoJobScriptCoverThumb } from './VideoJobScriptCoverThumb'
 
 export function VideoPage() {
   const toast = useToast()
@@ -195,115 +196,6 @@ export function VideoPage() {
 
       <Card>
         <CardToolbar>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Thư viện clip</h2>
-              <p className="mt-1 text-sm text-muted">Clip đã tải được dùng lại cho nhiều video job.</p>
-            </div>
-            <FilterBar>
-              <SearchInput
-                value={footageSearch}
-                onChange={(value) => {
-                  setFootageSearch(value)
-                  setFootagePage(1)
-                }}
-                placeholder="Tìm tên clip..."
-              />
-            </FilterBar>
-          </div>
-        </CardToolbar>
-        {footage.isLoading ? (
-          <LoadingState />
-        ) : footage.isError ? (
-          <ErrorState
-            message={footage.error instanceof Error ? footage.error.message : 'Không tải được thư viện'}
-            onRetry={() => void footage.refetch()}
-          />
-        ) : footageRows.length === 0 ? (
-          <EmptyState
-            icon={<Film className="h-5 w-5" />}
-            title="Chưa có clip trong thư viện"
-            description="Tải clip câu cá thật để tái sử dụng khi tạo video."
-            action={
-              <Button variant="secondary" onClick={() => setUploading(true)}>
-                Tải clip
-              </Button>
-            }
-          />
-        ) : (
-          <DataTable
-            rows={footageRows}
-            sort="createdAt"
-            order="desc"
-            columns={[
-              {
-                key: 'originalName',
-                header: 'Clip',
-                className: 'max-w-xs',
-                render: (row: FootageAsset) => (
-                  <span className="block truncate" title={row.originalName}>
-                    {row.originalName}
-                  </span>
-                ),
-              },
-              {
-                key: 'format',
-                header: 'Định dạng',
-                render: (row) => (row.format || '—').toUpperCase(),
-              },
-              {
-                key: 'resolution',
-                header: 'Độ phân giải',
-                render: (row) => (row.width ? `${row.width}×${row.height}` : '—'),
-              },
-              {
-                key: 'durationMs',
-                header: 'Thời lượng',
-                render: (row) => (row.durationMs ? formatDurationLabel(row.durationMs / 1000) : '—'),
-              },
-              {
-                key: 'sizeBytes',
-                header: 'Dung lượng',
-                render: (row) => formatBytes(row.sizeBytes),
-              },
-              {
-                key: 'createdAt',
-                header: 'Tải lúc',
-                render: (row) => formatDateTime(row.createdAt),
-              },
-              {
-                key: 'actions',
-                header: '',
-                render: (row) => (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<Trash2 className="h-4 w-4" />}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      setPendingDelete(row)
-                    }}
-                  >
-                    Xóa
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        )}
-        <CardFooter>
-          <Pagination
-            page={footage.data?.pagination.page ?? footagePage}
-            totalPages={footage.data?.pagination.totalPages ?? 0}
-            total={footage.data?.pagination.total ?? 0}
-            limit={footage.data?.pagination.limit ?? 10}
-            onPage={setFootagePage}
-          />
-        </CardFooter>
-      </Card>
-
-      <Card>
-        <CardToolbar>
           {scriptIdFilter ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-sm">
               <p className="text-muted">
@@ -317,9 +209,12 @@ export function VideoPage() {
               </Button>
             </div>
           ) : null}
-          <FilterBar>
-            <p className="text-sm text-muted">Video job theo tài khoản đang đăng nhập.</p>
-          </FilterBar>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-sm font-semibold text-ink">Danh sách video đã dựng</h2>
+            <FilterBar>
+              <p className="text-sm text-muted">Video job theo tài khoản đang đăng nhập.</p>
+            </FilterBar>
+          </div>
         </CardToolbar>
         {jobRows.length === 0 ? (
           <EmptyState
@@ -344,9 +239,12 @@ export function VideoPage() {
                 header: 'Tên video',
                 className: 'max-w-xs',
                 render: (row: VideoJob) => (
-                  <span className="block truncate font-medium text-ink" title={videoJobDisplayTitle(row)}>
-                    {videoJobDisplayTitle(row)}
-                  </span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <VideoJobScriptCoverThumb scriptId={row.script?.id ?? row.scriptId} />
+                    <span className="min-w-0 truncate font-medium text-ink" title={videoJobDisplayTitle(row)}>
+                      {videoJobDisplayTitle(row)}
+                    </span>
+                  </div>
                 ),
               },
               {
@@ -469,6 +367,113 @@ export function VideoPage() {
             onPage={setJobPage}
           />
         </CardFooter>
+      </Card>
+
+      <Card>
+        <CardToolbar>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Thư viện clip</h2>
+              <p className="mt-1 text-sm text-muted">Clip đã tải được dùng lại cho nhiều video job.</p>
+            </div>
+            <FilterBar>
+              <SearchInput
+                value={footageSearch}
+                onChange={(value) => {
+                  setFootageSearch(value)
+                  setFootagePage(1)
+                }}
+                placeholder="Tìm tên clip..."
+              />
+            </FilterBar>
+          </div>
+        </CardToolbar>
+        {footage.isLoading ? (
+          <LoadingState />
+        ) : footage.isError ? (
+          <ErrorState
+            message={footage.error instanceof Error ? footage.error.message : 'Không tải được thư viện'}
+            onRetry={() => void footage.refetch()}
+          />
+        ) : footageRows.length === 0 ? (
+          <EmptyState
+            compact
+            icon={<Film className="h-4 w-4" />}
+            title="Chưa có clip trong thư viện"
+            description="Dùng nút Tải clip ở trên khi cần thêm clip câu cá."
+          />
+        ) : (
+          <DataTable
+            rows={footageRows}
+            sort="createdAt"
+            order="desc"
+            columns={[
+              {
+                key: 'originalName',
+                header: 'Clip',
+                className: 'max-w-xs',
+                render: (row: FootageAsset) => (
+                  <span className="block truncate" title={row.originalName}>
+                    {row.originalName}
+                  </span>
+                ),
+              },
+              {
+                key: 'format',
+                header: 'Định dạng',
+                render: (row) => (row.format || '—').toUpperCase(),
+              },
+              {
+                key: 'resolution',
+                header: 'Độ phân giải',
+                render: (row) => (row.width ? `${row.width}×${row.height}` : '—'),
+              },
+              {
+                key: 'durationMs',
+                header: 'Thời lượng',
+                render: (row) => (row.durationMs ? formatDurationLabel(row.durationMs / 1000) : '—'),
+              },
+              {
+                key: 'sizeBytes',
+                header: 'Dung lượng',
+                render: (row) => formatBytes(row.sizeBytes),
+              },
+              {
+                key: 'createdAt',
+                header: 'Tải lúc',
+                render: (row) => formatDateTime(row.createdAt),
+              },
+              {
+                key: 'actions',
+                header: '',
+                render: (row) => (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 className="h-4 w-4" />}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setPendingDelete(row)
+                    }}
+                  >
+                    Xóa
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
+        {footageRows.length > 0 ? (
+          <CardFooter>
+            <Pagination
+              page={footage.data?.pagination.page ?? footagePage}
+              totalPages={footage.data?.pagination.totalPages ?? 0}
+              total={footage.data?.pagination.total ?? 0}
+              limit={footage.data?.pagination.limit ?? 10}
+              onPage={setFootagePage}
+            />
+          </CardFooter>
+        ) : null}
       </Card>
 
       <FormDialog

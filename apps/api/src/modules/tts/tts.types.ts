@@ -37,7 +37,14 @@ export function ttsTimeoutMs() {
   return Number.isFinite(raw) && raw > 0 ? raw : 60_000
 }
 
+export const EDGE_TTS_MAX_RETRY_COUNT = 2
+
 export function ttsMaxRetries() {
   const raw = Number(process.env.TTS_MAX_RETRIES)
   return Number.isFinite(raw) && raw >= 0 ? Math.min(raw, 5) : 2
+}
+
+/** Tối đa 3 lần gọi Edge (1 lần đầu + 2 retry). */
+export function edgeTtsMaxRetries() {
+  return Math.min(ttsMaxRetries(), EDGE_TTS_MAX_RETRY_COUNT)
 }
